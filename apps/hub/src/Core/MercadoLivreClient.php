@@ -189,13 +189,15 @@ final class MercadoLivreClient
      * (recursoDescontinuado()), busca item por item.
      *
      * @param array<int, string> $ids
-     * @return array{itens: array<string, array>, erro: ?array}
-     *         "itens" so traz os encontrados (ID => corpo); "erro" e a
-     *         primeira resposta de erro que nao deu pra contornar.
+     * @return array{itens: array<string, array>, falhas: array<string, array{status:int, body:array}>, erro: ?array}
+     *         "itens": os encontrados (ID => corpo); "falhas": por ID, a
+     *         resposta de quem nao veio (ex.: 403 de anuncio de outro
+     *         vendedor); "erro": falha geral que impediu continuar.
      */
     public function detalhesDeItens(array $ids): array
     {
         $itens = [];
+        $falhas = [];
         $loteRecusado = false;
 
         foreach (array_chunk(array_values(array_unique($ids)), self::MULTIGET_MAX) as $lote) {
@@ -204,15 +206,24 @@ final class MercadoLivreClient
 
                 if ($resposta['status'] === 200) {
                     foreach (array_values($resposta['body']) as $i => $entrada) {
-                        if (isset($lote[$i]) && (int) ($entrada['code'] ?? 0) === 200 && is_array($entrada['body'] ?? null)) {
-                            $itens[$lote[$i]] = $entrada['body'];
+                        if (!isset($lote[$i])) {
+                            continue;
+                        }
+
+                        $codigo = (int) ($entrada['code'] ?? 0);
+                        $corpo = is_array($entrada['body'] ?? null) ? $entrada['body'] : [];
+
+                        if ($codigo === 200 && !empty($corpo['id'])) {
+                            $itens[$lote[$i]] = $corpo;
+                        } else {
+                            $falhas[$lote[$i]] = ['status' => $codigo, 'body' => $corpo];
                         }
                     }
                     continue;
                 }
 
                 if (!self::recursoDescontinuado($resposta)) {
-                    return ['itens' => $itens, 'erro' => $resposta];
+                    return ['itens' => $itens, 'falhas' => $falhas, 'erro' => $resposta];
                 }
 
                 $loteRecusado = true;
@@ -221,15 +232,38 @@ final class MercadoLivreClient
             foreach ($lote as $id) {
                 $resposta = $this->buscarItem($id);
 
-                if ($resposta['status'] === 200) {
+                if ($resposta['status'] === 200 && !empty($resposta['body']['id'])) {
                     $itens[$id] = $resposta['body'];
-                } elseif ($resposta['status'] !== 404) {
-                    return ['itens' => $itens, 'erro' => $resposta];
+                } else {
+                    $falhas[$id] = $resposta;
                 }
             }
         }
 
-        return ['itens' => $itens, 'erro' => null];
+        return ['itens' => $itens, 'falhas' => $falhas, 'erro' => null];
+    }
+
+    /** Produto do catalogo (nome, fotos, atributos, filhos, buy box). @return array{status:int, body:array} */
+    public function produtoCatalogo(string $produtoId): array
+    {
+        return $this->request('GET', '/products/' . rawurlencode($produtoId));
+    }
+
+    /** "User product" (MLBU...): o produto do vendedor por tras do anuncio. @return array{status:int, body:array} */
+    public function userProduct(string $id): array
+    {
+        return $this->request('GET', '/user-products/' . rawurlencode($id));
+    }
+
+    /** Busca produtos do catalogo pelo codigo de barras (EAN/GTIN). @return array{status:int, body:array} */
+    public function buscarProdutosPorCodigo(string $siteId, string $codigo, int $limite = 5): array
+    {
+        return $this->request('GET', '/products/search?' . http_build_query([
+            'status' => 'active',
+            'site_id' => $siteId,
+            'product_identifier' => $codigo,
+            'limit' => $limite,
+        ]));
     }
 
     /** Descricao do anuncio (texto puro em "plain_text"). @return array{status:int, body:array} */

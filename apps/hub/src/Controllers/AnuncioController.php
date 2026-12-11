@@ -109,8 +109,8 @@ final class AnuncioController extends Controller
 
     /**
      * Comparativo com ate 5 anuncios concorrentes (JSON) - aberto no
-     * popup de assets/js/comparar.js. "concorrentes" (opcional): links ou
-     * codigos colados pelo vendedor, separados por linha/virgula/espaco.
+     * popup de assets/js/comparar.js. "modo" (auto, titulo, ean, texto,
+     * links) e "termo" escolhem como pesquisar os concorrentes.
      */
     public function comparar(string $id): void
     {
@@ -133,13 +133,13 @@ final class AnuncioController extends Controller
             $this->jsonResponse(['ok' => false, 'erro' => 'A conta do Mercado Livre deste anúncio precisa ser reconectada (Contas Mercado Livre).'], 409);
         }
 
-        $texto = mb_substr((string) $this->request->input('concorrentes', ''), 0, 3000, 'UTF-8');
-        $entradas = array_slice(preg_split('/[\s,;]+/u', $texto, -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, ComparadorConcorrentes::MAX_CONCORRENTES);
+        $modo = (string) $this->request->input('modo', 'auto');
+        $termo = mb_substr(trim((string) $this->request->input('termo', '')), 0, 3000, 'UTF-8');
 
         session_write_close();
         @set_time_limit(90);
 
-        $resultado = (new ComparadorConcorrentes($api))->comparar($anuncio->mlItemId, $entradas);
+        $resultado = (new ComparadorConcorrentes($api))->comparar($anuncio->mlItemId, $modo, $termo);
 
         // Aproveita a leitura do proprio anuncio pra atualizar a copia local.
         if (!empty($resultado['meu_item_bruto']['id'])) {

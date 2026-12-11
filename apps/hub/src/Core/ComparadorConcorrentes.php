@@ -6,33 +6,45 @@ namespace Hub\Core;
 
 /**
  * Comparativo de um anuncio do vendedor com ate 5 anuncios de outros
- * vendedores do mesmo item - o que o concorrente tem e o meu nao
- * (frete gratis, Full, fotos, video, ficha tecnica, garantia, palavras
- * no titulo...), onde o meu ja esta na frente, e uma lista de melhorias
- * em ordem de importancia.
+ * vendedores do mesmo item - o que o concorrente tem e o meu nao, onde o
+ * meu ja esta na frente, e uma lista de melhorias em ordem de
+ * importancia.
  *
- * Como os concorrentes sao encontrados (em ordem, ate juntar 5):
- *   1. o mesmo produto do catalogo (catalog_product_id): sao exatamente
- *      os anuncios que disputam a mesma pagina de produto;
- *   2. busca no site pelo titulo, na mesma categoria;
- *   3. se a busca for recusada pra este app: busca de produtos do
- *      catalogo pelo titulo e pega os anuncios desses produtos.
- * O vendedor tambem pode colar os links/codigos dos concorrentes que
- * quer comparar (substitui a busca automatica).
+ * ENCONTRAR concorrentes (modo "auto", em ordem, ate juntar 5):
+ *   1. o mesmo produto do catalogo do meu anuncio (catalog_product_id);
+ *   2. o codigo de barras (EAN/GTIN) do meu anuncio -> produtos do
+ *      catalogo com esse codigo;
+ *   3. busca de anuncios no site pelo titulo, na mesma categoria;
+ *   4. busca de produtos do catalogo pelo titulo (e por um titulo mais
+ *      curto, se nao achar), ordenados pela semelhanca com o meu titulo.
+ * O vendedor tambem pode escolher como pesquisar: titulo (editavel),
+ * EAN, texto livre ou links/codigos dos anuncios concorrentes.
  *
- * Tudo que nao e essencial (descricao, ficha da categoria, reputacao do
- * vendedor) e opcional: se a API recusar, o comparativo sai sem aquela
- * informacao em vez de falhar inteiro.
+ * LER os concorrentes: o Mercado Livre pode recusar os detalhes completos
+ * (/items) de anuncios de outros vendedores pra este app - visto em
+ * producao. Por isso cada concorrente guarda os dados que vieram de onde
+ * ele foi encontrado (lista de anuncios do produto no catalogo, produto
+ * do catalogo, resultado da busca, "user product" MLBU...) e, se a
+ * leitura completa for recusada, o comparativo usa esses dados parciais:
+ * o que nao der pra saber aparece como "nao disponivel" (e fica de fora
+ * das contas), em vez de virar um "nao" falso.
+ *
+ * Cada tentativa vai pra lista "passos" (diagnostico mostrado no popup),
+ * com a resposta do Mercado Livre quando ele recusa.
  */
 final class ComparadorConcorrentes
 {
     public const MAX_CONCORRENTES = 5;
+    public const MODOS = ['auto', 'titulo', 'ean', 'texto', 'links'];
 
     private const TITULO_BOM = 50;
     private const FOTOS_BOAS = 6;
 
     /** Atributos que nao contam como "ficha tecnica" preenchida. */
     private const ATRIBUTOS_IGNORADOS = ['ITEM_CONDITION', 'SELLER_SKU'];
+
+    /** Atributos que guardam o codigo de barras. */
+    private const ATRIBUTOS_CODIGO = ['GTIN', 'EAN', 'UPC', 'ISBN'];
 
     private const PALAVRAS_VAZIAS = [
         'de', 'da', 'do', 'das', 'dos', 'com', 'sem', 'para', 'pra', 'por', 'em', 'no', 'na', 'nos', 'nas',
@@ -62,15 +74,31 @@ final class ComparadorConcorrentes
     /** Nome legivel dos atributos (vem da ficha da categoria ou dos itens). */
     private array $nomesAtributos = [];
 
+    /** @var array<int, array{texto:string, ok:bool}> diagnostico */
+    private array $passos = [];
+
+    /** @var array<string, array> ID do anuncio => dados parciais (formato de /items) */
+    private array $candidatos = [];
+
+    /** @var array<string, string> ID do anuncio => "user product" (MLBU...) do link colado */
+    private array $userProductDoItem = [];
+
+    /** @var array<string, ?array> cache de produtos do catalogo */
+    private array $produtos = [];
+
+    private string $meuId = '';
+    private int $meuVendedor = 0;
+    private string $siteId = 'MLB';
+
     public function __construct(private readonly MercadoLivreClient $api)
     {
     }
 
     /**
-     * @param array<int, string> $entradasManuais links ou codigos colados pelo vendedor
-     * @return array{ok:bool, erro?:string, meu_item?:array}
+     * @param string $modo  auto | titulo | ean | texto | links
+     * @param string $termo o texto/EAN/links informados (modos diferentes de "auto")
      */
-    public function comparar(string $meuItemId, array $entradasManuais = []): array
+    public function comparar(string $meuItemId, string $modo = 'auto', string $termo = ''): array
     {
         $resposta = $this->api->buscarItem($meuItemId);
 
@@ -79,248 +107,585 @@ final class ComparadorConcorrentes
         }
 
         $meu = $resposta['body'];
-        $meuVendedor = (int) ($meu['seller_id'] ?? 0);
-        $siteId = (string) ($meu['site_id'] ?? 'MLB');
+        $this->meuId = (string) $meu['id'];
+        $this->meuVendedor = (int) ($meu['seller_id'] ?? 0);
+        $this->siteId = (string) ($meu['site_id'] ?? 'MLB');
+        $modo = in_array($modo, self::MODOS, true) ? $modo : 'auto';
+        $termo = trim($termo);
 
-        if ($entradasManuais !== []) {
-            [$ids, $origem, $avisos] = $this->idsManuais($entradasManuais, $meu['id'], $meuVendedor);
-        } else {
-            [$ids, $origem, $avisos] = $this->idsAutomaticos($meu, $siteId, $meuVendedor);
+        if ($modo !== 'auto' && $termo === '') {
+            $modo = 'auto';
         }
 
-        if ($ids === []) {
-            return [
+        $sugestoes = ['titulo' => $this->textoDeBusca((string) ($meu['title'] ?? ''), 8), 'ean' => $this->codigoDeBarras($meu) ?? ''];
+        $base = [
+            'modo' => $modo,
+            'termo' => $termo,
+            'sugestoes' => $sugestoes,
+            'meu_item_bruto' => $meu,
+        ];
+
+        match ($modo) {
+            'links' => $this->buscarPorLinks($termo),
+            'ean' => $this->buscarPorCodigo(preg_replace('/\D+/', '', $termo) ?? ''),
+            'titulo', 'texto' => $this->buscarPorTexto($termo, $modo === 'titulo' ? (string) ($meu['category_id'] ?? '') : null),
+            default => $this->buscarAutomatico($meu, $sugestoes),
+        };
+
+        if ($this->candidatos === []) {
+            return $base + [
                 'ok' => false,
-                'erro' => trim(($entradasManuais !== []
-                    ? 'Nenhum dos links/códigos informados é de um anúncio de outro vendedor. '
-                    : 'Não encontramos concorrentes automaticamente para este anúncio. Cole abaixo os links dos anúncios concorrentes que você quer comparar. ') . implode(' ', $avisos)),
-                'meu_item' => ['id' => $meu['id'], 'titulo' => (string) ($meu['title'] ?? '')],
+                'erro' => $modo === 'links'
+                    ? 'Nenhum dos links/códigos informados é de um anúncio de outro vendedor que o Mercado Livre deixou consultar.'
+                    : 'Não encontramos concorrentes com essa pesquisa. Tente outra forma de busca abaixo (título mais curto, EAN ou os links dos anúncios).',
+                'passos' => $this->passos,
             ];
         }
 
-        $detalhes = $this->api->detalhesDeItens($ids);
-
-        if ($detalhes['itens'] === [] && $detalhes['erro'] !== null) {
-            return ['ok' => false, 'erro' => 'Não foi possível ler os anúncios concorrentes: ' . MercadoLivreClient::mensagemErro($detalhes['erro'])];
-        }
-
-        $concorrentes = [];
-
-        foreach ($ids as $id) {
-            if (isset($detalhes['itens'][$id]) && (int) ($detalhes['itens'][$id]['seller_id'] ?? 0) !== $meuVendedor) {
-                $concorrentes[] = $detalhes['itens'][$id];
-            }
-        }
+        $concorrentes = $this->lerConcorrentes(array_slice(array_keys($this->candidatos), 0, self::MAX_CONCORRENTES));
 
         if ($concorrentes === []) {
-            return ['ok' => false, 'erro' => 'Os anúncios concorrentes encontrados não puderam ser lidos (podem ter sido finalizados).', 'meu_item' => ['id' => $meu['id'], 'titulo' => (string) ($meu['title'] ?? '')]];
+            return $base + [
+                'ok' => false,
+                'erro' => 'Encontramos concorrentes, mas o Mercado Livre não liberou os dados deles. Veja os detalhes em "Como procuramos".',
+                'passos' => $this->passos,
+            ];
         }
 
         $obrigatorios = $this->atributosDaCategoria((string) ($meu['category_id'] ?? ''));
         $vendedores = $this->vendedores($concorrentes);
 
-        $fichaMinha = $this->ficha($meu, null);
+        $fichaMinha = $this->ficha($meu + ['_completo' => true], null);
         $fichas = array_map(fn (array $item) => $this->ficha($item, $vendedores[(int) ($item['seller_id'] ?? 0)] ?? null), $concorrentes);
 
-        if (count($fichas) < self::MAX_CONCORRENTES && $entradasManuais === []) {
-            $avisos[] = sprintf('Encontramos %d concorrente(s) para este item.', count($fichas));
+        $avisos = [];
+
+        if (count($fichas) < self::MAX_CONCORRENTES) {
+            $avisos[] = sprintf('Encontramos %d concorrente(s) com essa pesquisa.', count($fichas));
         }
 
-        $atributos = $this->compararAtributos($meu, $concorrentes, $obrigatorios);
+        if (array_filter($fichas, static fn ($f) => $f['parcial']) !== []) {
+            $avisos[] = 'O Mercado Livre não liberou todos os dados de alguns concorrentes: o que não deu pra saber aparece como "n/d" e não entra nas contas.';
+        }
+
+        $atributos = $this->compararAtributos($fichaMinha, $fichas, $obrigatorios);
         $palavras = $this->compararTitulos($fichaMinha, $fichas);
 
         [$melhorias, $fortes] = $this->analisar($fichaMinha, $fichas, $atributos, $palavras);
 
-        return [
+        return $base + [
             'ok' => true,
-            'origem' => $origem,
-            'avisos' => array_values(array_filter($avisos)),
+            'avisos' => $avisos,
+            'passos' => $this->passos,
             'meu' => $this->fichaPublica($fichaMinha),
             'concorrentes' => array_map(fn (array $f) => $this->fichaPublica($f), $fichas),
             'linhas' => $this->linhas($fichaMinha, $fichas),
             'atributos' => $atributos,
             'palavras' => $palavras,
             'melhorias' => $melhorias,
-            'fortes' => $fortes,
-            'meu_item_bruto' => $meu,
+            'fortes' => $fichaMinha['parcial'] ? [] : $fortes,
         ];
     }
 
     /**
-     * Le "MLB1234567890", "MLB-1234567890" ou links de anuncio/produto
-     * (".../p/MLB123?...wid=MLB456"). Codigo de produto do catalogo vira o
-     * primeiro anuncio de outro vendedor daquele produto.
+     * Le um link ou codigo colado. Exemplos:
+     *   MLB1234567890 / MLB-1234567890            -> anuncio
+     *   .../p/MLB123...                             -> produto do catalogo
+     *   .../up/MLBU123...                           -> "user product"
+     *   ...?wid=MLB456 (em links de /p/ e /up/)     -> o anuncio escolhido
      *
-     * @return array{tipo: 'item'|'produto', id: string}|null
+     * @return array{item: ?string, produto: ?string, user_product: ?string}|null
      */
     public static function interpretarEntrada(string $entrada): ?array
     {
-        $entrada = trim($entrada);
+        $texto = strtoupper(trim($entrada));
 
-        if ($entrada === '') {
+        if ($texto === '') {
             return null;
         }
 
-        $maiusculo = strtoupper($entrada);
+        $item = null;
+        $produto = null;
+        $userProduct = null;
 
-        // Link de pagina de produto com o anuncio escolhido (wid / item_id).
-        if (preg_match('/(?:WID|ITEM_ID)=(ML[A-Z])-?(\d{6,})/', $maiusculo, $m)) {
-            return ['tipo' => 'item', 'id' => $m[1] . $m[2]];
+        if (preg_match('/(?:WID|ITEM_ID)=(ML[A-Z])-?(\d{6,})/', $texto, $m)) {
+            $item = $m[1] . $m[2];
         }
 
-        // Pagina de produto do catalogo: /p/MLB12345.
-        if (preg_match('#/P/(ML[A-Z]\d{5,})#', $maiusculo, $m)) {
-            return ['tipo' => 'produto', 'id' => $m[1]];
+        if (preg_match('#/UP/(ML[A-Z]U\d{5,})#', $texto, $m) || preg_match('/\b(ML[A-Z]U\d{5,})\b/', $texto, $m)) {
+            $userProduct = $m[1];
         }
 
-        if (preg_match('/\b(ML[A-Z])-?(\d{6,})/', $maiusculo, $m)) {
-            return ['tipo' => 'item', 'id' => $m[1] . $m[2]];
+        if (preg_match('#/P/(ML[A-Z]\d{5,})#', $texto, $m)) {
+            $produto = $m[1];
         }
 
-        return null;
+        if ($item === null && $produto === null) {
+            // Codigo solto ou link de anuncio (produto.mercadolivre.com.br/MLB-123-...).
+            $semUp = preg_replace('/ML[A-Z]U\d+/', '', $texto) ?? $texto;
+
+            if (preg_match('/\b(ML[A-Z])-?(\d{6,})/', $semUp, $m)) {
+                $item = $m[1] . $m[2];
+            }
+        }
+
+        if ($item === null && $produto === null && $userProduct === null) {
+            return null;
+        }
+
+        return ['item' => $item, 'produto' => $produto, 'user_product' => $userProduct];
     }
 
     // ------------------------------------------------------------------
-    // Encontrar concorrentes
+    // Estrategias de busca
     // ------------------------------------------------------------------
 
-    /** @return array{0: array<int, string>, 1: string, 2: array<int, string>} */
-    private function idsManuais(array $entradas, string $meuId, int $meuVendedor): array
+    private function buscarAutomatico(array $meu, array $sugestoes): void
     {
-        $ids = [];
-        $avisos = [];
-
-        foreach (array_slice($entradas, 0, self::MAX_CONCORRENTES) as $entrada) {
-            $lido = self::interpretarEntrada((string) $entrada);
-
-            if ($lido === null) {
-                $avisos[] = 'Não reconhecemos "' . mb_substr((string) $entrada, 0, 60, 'UTF-8') . '".';
-                continue;
-            }
-
-            if ($lido['tipo'] === 'item') {
-                if ($lido['id'] !== $meuId) {
-                    $ids[] = $lido['id'];
-                }
-                continue;
-            }
-
-            $doProduto = $this->idsDoProduto($lido['id'], $meuVendedor, array_merge($ids, [$meuId]), 1);
-
-            if ($doProduto === []) {
-                $avisos[] = 'O produto ' . $lido['id'] . ' não tem anúncios de outros vendedores.';
-            }
-
-            $ids = array_merge($ids, $doProduto);
-        }
-
-        return [array_values(array_unique($ids)), 'manual', $avisos];
-    }
-
-    /** @return array{0: array<int, string>, 1: string, 2: array<int, string>} */
-    private function idsAutomaticos(array $meu, string $siteId, int $meuVendedor): array
-    {
-        $ids = [];
-        $origens = [];
-        $avisos = [];
-        $ignorar = [(string) $meu['id']];
         $produtoId = (string) ($meu['catalog_product_id'] ?? '');
 
         if ($produtoId !== '') {
-            $ids = $this->idsDoProduto($produtoId, $meuVendedor, $ignorar, self::MAX_CONCORRENTES);
-
-            if ($ids !== []) {
-                $origens[] = 'catalogo';
-            }
+            $n = $this->expandirProduto($produtoId, self::MAX_CONCORRENTES);
+            $this->passo("Mesmo produto do catálogo ({$produtoId}): {$n} concorrente(s).", $n > 0);
+        } else {
+            $this->passo('Seu anúncio não está ligado a um produto do catálogo.', false);
         }
 
-        $texto = $this->textoDeBusca((string) ($meu['title'] ?? ''));
-
-        if (count($ids) < self::MAX_CONCORRENTES && $texto !== '') {
-            $busca = $this->api->buscarNoSite($siteId, $texto, (string) ($meu['category_id'] ?? ''), 30);
-
-            if ($busca['status'] === 200) {
-                foreach (($busca['body']['results'] ?? []) as $resultado) {
-                    $id = (string) ($resultado['id'] ?? '');
-                    $vendedor = (int) ($resultado['seller']['id'] ?? $resultado['seller_id'] ?? 0);
-
-                    if ($id === '' || $vendedor === $meuVendedor || in_array($id, $ignorar, true) || in_array($id, $ids, true)) {
-                        continue;
-                    }
-
-                    $ids[] = $id;
-
-                    if (count($ids) >= self::MAX_CONCORRENTES) {
-                        break;
-                    }
-                }
-
-                $origens[] = 'busca';
-            } else {
-                // Busca publica recusada (ou fora do ar): tenta achar o
-                // produto no catalogo pelo titulo.
-                $produtos = $this->api->buscarProdutosCatalogo($siteId, $texto, 5);
-
-                if ($produtos['status'] === 200) {
-                    foreach (($produtos['body']['results'] ?? []) as $produto) {
-                        $pid = (string) ($produto['id'] ?? '');
-
-                        if ($pid === '' || $pid === $produtoId) {
-                            continue;
-                        }
-
-                        $faltam = self::MAX_CONCORRENTES - count($ids);
-                        $ids = array_merge($ids, $this->idsDoProduto($pid, $meuVendedor, array_merge($ignorar, $ids), $faltam));
-
-                        if (count($ids) >= self::MAX_CONCORRENTES) {
-                            break;
-                        }
-                    }
-
-                    $origens[] = 'catalogo';
-                } else {
-                    $avisos[] = 'A busca automática do Mercado Livre não respondeu (' . MercadoLivreClient::mensagemErro($busca) . ').';
-                }
-            }
+        if (!$this->completo() && $sugestoes['ean'] !== '') {
+            $this->buscarPorCodigo($sugestoes['ean']);
+        } elseif ($sugestoes['ean'] === '') {
+            $this->passo('Seu anúncio não tem código de barras (EAN/GTIN) na ficha técnica.', false);
         }
 
-        return [array_slice(array_values(array_unique($ids)), 0, self::MAX_CONCORRENTES), implode('+', array_unique($origens)) ?: 'busca', $avisos];
+        if (!$this->completo() && $sugestoes['titulo'] !== '') {
+            $this->buscarPorTexto((string) ($meu['title'] ?? ''), (string) ($meu['category_id'] ?? ''));
+        }
     }
 
-    /** @return array<int, string> */
-    private function idsDoProduto(string $produtoId, int $meuVendedor, array $ignorar, int $limite): array
+    private function buscarPorCodigo(string $codigo): void
     {
-        $resposta = $this->api->itensDoProdutoCatalogo($produtoId, 20);
+        if (strlen($codigo) < 8) {
+            $this->passo('Código de barras inválido: informe o EAN/GTIN com 8 a 14 dígitos.', false);
 
-        if ($resposta['status'] !== 200) {
-            return [];
+            return;
         }
 
-        $ids = [];
+        $resposta = $this->api->buscarProdutosPorCodigo($this->siteId, $codigo, 5);
 
-        foreach (($resposta['body']['results'] ?? []) as $resultado) {
-            $id = (string) ($resultado['item_id'] ?? $resultado['id'] ?? '');
+        if ($resposta['status'] !== 200) {
+            $this->passo("Catálogo pelo código de barras {$codigo}: " . $this->recusa($resposta), false);
+        } else {
+            $produtos = $resposta['body']['results'] ?? [];
+            $n = 0;
 
-            if ($id === '' || (int) ($resultado['seller_id'] ?? 0) === $meuVendedor || in_array($id, $ignorar, true) || in_array($id, $ids, true)) {
+            foreach (array_slice(is_array($produtos) ? $produtos : [], 0, 3) as $produto) {
+                $n += $this->expandirProduto((string) ($produto['id'] ?? ''), $this->faltam(), $produto);
+
+                if ($this->completo()) {
+                    break;
+                }
+            }
+
+            $this->passo(sprintf('Catálogo pelo código de barras %s: %d produto(s), %d concorrente(s).', $codigo, is_array($produtos) ? count($produtos) : 0, $n), $n > 0);
+        }
+
+        // O EAN tambem costuma achar anuncios na busca comum.
+        if (!$this->completo()) {
+            $this->buscarNoSite($codigo, null, 'Busca de anúncios pelo código de barras');
+        }
+    }
+
+    /** Busca por texto: anuncios no site e produtos do catalogo (texto completo e reduzido). */
+    private function buscarPorTexto(string $texto, ?string $categoriaId): void
+    {
+        $completo = $this->textoDeBusca($texto, 8);
+        $curto = $this->textoDeBusca($texto, 4);
+
+        if ($completo === '') {
+            return;
+        }
+
+        $this->buscarNoSite($completo, $categoriaId, 'Busca de anúncios por "' . $completo . '"');
+
+        if (!$this->completo() && $categoriaId !== null && $categoriaId !== '') {
+            // Sem a categoria: anuncios do mesmo item as vezes estao em outra.
+            $this->buscarNoSite($completo, null, 'Busca de anúncios sem filtrar a categoria');
+        }
+
+        if (!$this->completo()) {
+            $this->buscarNoCatalogo($completo);
+        }
+
+        if (!$this->completo() && $curto !== $completo) {
+            $this->buscarNoSite($curto, $categoriaId, 'Busca de anúncios por "' . $curto . '"');
+
+            if (!$this->completo()) {
+                $this->buscarNoCatalogo($curto);
+            }
+        }
+    }
+
+    private function buscarNoSite(string $texto, ?string $categoriaId, string $rotulo): void
+    {
+        $resposta = $this->api->buscarNoSite($this->siteId, $texto, $categoriaId, 30);
+
+        if ($resposta['status'] !== 200) {
+            $this->passo($rotulo . ': ' . $this->recusa($resposta), false);
+
+            return;
+        }
+
+        $n = 0;
+
+        foreach (($resposta['body']['results'] ?? []) as $r) {
+            if (!is_array($r) || $this->completo()) {
                 continue;
             }
 
-            $ids[] = $id;
+            $parcial = [
+                'id' => (string) ($r['id'] ?? ''),
+                'seller_id' => (int) ($r['seller']['id'] ?? $r['seller_id'] ?? 0),
+                'title' => $r['title'] ?? null,
+                'price' => $r['price'] ?? null,
+                'original_price' => $r['original_price'] ?? null,
+                'listing_type_id' => $r['listing_type_id'] ?? null,
+                'shipping' => $r['shipping'] ?? null,
+                'condition' => $r['condition'] ?? null,
+                'permalink' => $r['permalink'] ?? null,
+                'thumbnail' => $r['thumbnail'] ?? null,
+                'catalog_product_id' => $r['catalog_product_id'] ?? null,
+                'catalog_listing' => $r['catalog_listing'] ?? null,
+                'sold_quantity' => $r['sold_quantity'] ?? null,
+            ];
 
-            if (count($ids) >= $limite) {
+            $n += $this->adicionar($parcial) ? 1 : 0;
+        }
+
+        $this->passo(sprintf('%s: %d resultado(s), %d concorrente(s) novo(s).', $rotulo, count($resposta['body']['results'] ?? []), $n), $n > 0);
+    }
+
+    private function buscarNoCatalogo(string $texto): void
+    {
+        $resposta = $this->api->buscarProdutosCatalogo($this->siteId, $texto, 10);
+
+        if ($resposta['status'] !== 200) {
+            $this->passo('Catálogo por "' . $texto . '": ' . $this->recusa($resposta), false);
+
+            return;
+        }
+
+        $produtos = array_values(array_filter($resposta['body']['results'] ?? [], 'is_array'));
+
+        // Os mais parecidos com o texto primeiro.
+        $alvo = self::palavras($texto);
+        usort($produtos, static fn ($a, $b) => self::semelhanca($alvo, (string) ($b['name'] ?? '')) <=> self::semelhanca($alvo, (string) ($a['name'] ?? '')));
+
+        $n = 0;
+
+        foreach (array_slice($produtos, 0, 4) as $produto) {
+            $n += $this->expandirProduto((string) ($produto['id'] ?? ''), $this->faltam(), $produto);
+
+            if ($this->completo()) {
                 break;
             }
         }
 
-        return $ids;
+        $this->passo(sprintf('Catálogo por "%s": %d produto(s), %d concorrente(s).', $texto, count($produtos), $n), $n > 0);
     }
 
-    /** Titulo sem pontuacao, com no maximo 8 palavras - busca muito longa nao acha nada. */
-    private function textoDeBusca(string $titulo): string
+    private function buscarPorLinks(string $texto): void
     {
-        $palavras = preg_split('/[^\p{L}\p{N}]+/u', $titulo, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $entradas = preg_split('/[\s,;]+/u', $texto, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $usados = 0;
 
-        return implode(' ', array_slice($palavras, 0, 8));
+        foreach ($entradas as $entrada) {
+            if ($usados >= self::MAX_CONCORRENTES) {
+                break;
+            }
+
+            $lido = self::interpretarEntrada($entrada);
+
+            if ($lido === null) {
+                // Pedacos soltos de um link quebrado em linhas: ignora calado
+                // se nao tem cara de codigo.
+                if (preg_match('/ML[A-Z]/i', $entrada)) {
+                    $this->passo('Não reconhecemos "' . mb_substr($entrada, 0, 60, 'UTF-8') . '".', false);
+                }
+                continue;
+            }
+
+            $usados++;
+
+            if ($lido['item'] !== null) {
+                if ($lido['item'] === $this->meuId) {
+                    $this->passo('O link ' . $lido['item'] . ' é do seu próprio anúncio.', false);
+                    continue;
+                }
+
+                if ($lido['user_product'] !== null) {
+                    $this->userProductDoItem[$lido['item']] = $lido['user_product'];
+                }
+
+                $this->adicionar(['id' => $lido['item']]);
+                $this->passo('Link informado: anúncio ' . $lido['item'] . '.', true);
+                continue;
+            }
+
+            if ($lido['produto'] !== null) {
+                $n = $this->expandirProduto($lido['produto'], 1);
+                $this->passo("Link de produto {$lido['produto']}: {$n} anúncio(s) de outro vendedor.", $n > 0);
+                continue;
+            }
+
+            // So o MLBU: le o "user product" e cai no produto do catalogo dele.
+            $up = $this->api->userProduct((string) $lido['user_product']);
+            $pid = $up['status'] === 200 ? (string) ($up['body']['catalog_product_id'] ?? '') : '';
+
+            if ($pid !== '') {
+                $n = $this->expandirProduto($pid, 1);
+                $this->passo("Link {$lido['user_product']}: produto {$pid}, {$n} anúncio(s).", $n > 0);
+            } else {
+                $this->passo("Link {$lido['user_product']}: " . ($up['status'] === 200 ? 'sem produto do catálogo ligado.' : $this->recusa($up)) . ' Copie o link com "wid=MLB..." ou o código MLB do anúncio.', false);
+            }
+        }
+    }
+
+    /**
+     * Anuncios de outros vendedores de um produto do catalogo. Se o
+     * produto nao tem anuncios proprios (produto "pai"), tenta os filhos;
+     * se a lista de anuncios for recusada, usa o vencedor do buy box.
+     */
+    private function expandirProduto(string $produtoId, int $limite, ?array $dadosProduto = null, int $nivel = 0): int
+    {
+        if ($produtoId === '' || $limite <= 0) {
+            return 0;
+        }
+
+        $produto = $dadosProduto ?? $this->produto($produtoId);
+
+        if ($dadosProduto !== null && !isset($this->produtos[$produtoId])) {
+            $this->produtos[$produtoId] = $dadosProduto;
+        }
+
+        $resposta = $this->api->itensDoProdutoCatalogo($produtoId, 20);
+        $n = 0;
+
+        if ($resposta['status'] === 200) {
+            foreach (($resposta['body']['results'] ?? []) as $r) {
+                if ($n >= $limite || !is_array($r)) {
+                    break;
+                }
+
+                $n += $this->adicionar($this->doProduto($r, $produtoId, $produto)) ? 1 : 0;
+            }
+        } elseif ($resposta['status'] !== 404) {
+            $this->passo("Anúncios do produto {$produtoId}: " . $this->recusa($resposta), false);
+        }
+
+        if ($n === 0 && is_array($produto['buy_box_winner'] ?? null)) {
+            $n += $this->adicionar($this->doProduto($produto['buy_box_winner'], $produtoId, $produto)) ? 1 : 0;
+        }
+
+        if ($n < $limite && $nivel === 0) {
+            $filhos = $produto['children_ids'] ?? [];
+
+            foreach (array_slice(is_array($filhos) ? $filhos : [], 0, 4) as $filho) {
+                $n += $this->expandirProduto((string) $filho, $limite - $n, null, 1);
+
+                if ($n >= $limite) {
+                    break;
+                }
+            }
+        }
+
+        return $n;
+    }
+
+    /** Anuncio vindo de /products/{id}/items (ou buy box), com os dados do produto. */
+    private function doProduto(array $r, string $produtoId, ?array $produto): array
+    {
+        $parcial = [
+            'id' => (string) ($r['item_id'] ?? $r['id'] ?? ''),
+            'seller_id' => (int) ($r['seller_id'] ?? 0),
+            'price' => $r['price'] ?? null,
+            'original_price' => $r['original_price'] ?? null,
+            'listing_type_id' => $r['listing_type_id'] ?? null,
+            'shipping' => $r['shipping'] ?? null,
+            'condition' => $r['condition'] ?? null,
+            'catalog_listing' => true,
+            'catalog_product_id' => $produtoId,
+        ];
+
+        if (array_key_exists('sale_terms', $r) || array_key_exists('warranty', $r)) {
+            $parcial['sale_terms'] = is_array($r['sale_terms'] ?? null) ? $r['sale_terms'] : [];
+            $parcial['warranty'] = $r['warranty'] ?? null;
+        }
+
+        // Anuncio de catalogo usa o titulo, as fotos e a ficha do produto.
+        if ($produto !== null) {
+            $parcial['title'] = $produto['name'] ?? null;
+
+            if (is_array($produto['pictures'] ?? null) && $produto['pictures'] !== []) {
+                $parcial['pictures'] = $produto['pictures'];
+                $parcial['thumbnail'] = (string) ($produto['pictures'][0]['url'] ?? $produto['pictures'][0]['secure_url'] ?? '');
+            }
+
+            if (is_array($produto['attributes'] ?? null) && $produto['attributes'] !== []) {
+                $parcial['attributes'] = $produto['attributes'];
+            }
+        }
+
+        return $parcial;
+    }
+
+    private function produto(string $produtoId): ?array
+    {
+        if (!array_key_exists($produtoId, $this->produtos)) {
+            $resposta = $this->api->produtoCatalogo($produtoId);
+            $this->produtos[$produtoId] = $resposta['status'] === 200 && is_array($resposta['body']) ? $resposta['body'] : null;
+        }
+
+        return $this->produtos[$produtoId];
+    }
+
+    /** Guarda um concorrente (ou completa os dados de um ja guardado). */
+    private function adicionar(array $parcial): bool
+    {
+        $id = strtoupper((string) ($parcial['id'] ?? ''));
+
+        if ($id === '' || $id === $this->meuId || (int) ($parcial['seller_id'] ?? 0) === $this->meuVendedor && $this->meuVendedor > 0) {
+            return false;
+        }
+
+        $parcial = array_filter($parcial, static fn ($v) => $v !== null);
+        $parcial['id'] = $id;
+
+        if (isset($this->candidatos[$id])) {
+            $this->candidatos[$id] += $parcial;
+
+            return false;
+        }
+
+        if ($this->completo()) {
+            return false;
+        }
+
+        // Um anuncio por vendedor: varios do mesmo concorrente nao ajudam.
+        $vendedor = (int) ($parcial['seller_id'] ?? 0);
+
+        if ($vendedor > 0) {
+            foreach ($this->candidatos as $c) {
+                if ((int) ($c['seller_id'] ?? 0) === $vendedor) {
+                    return false;
+                }
+            }
+        }
+
+        $this->candidatos[$id] = $parcial;
+
+        return true;
+    }
+
+    private function completo(): bool
+    {
+        return count($this->candidatos) >= self::MAX_CONCORRENTES;
+    }
+
+    private function faltam(): int
+    {
+        return self::MAX_CONCORRENTES - count($this->candidatos);
+    }
+
+    // ------------------------------------------------------------------
+    // Leitura dos concorrentes
+    // ------------------------------------------------------------------
+
+    /** @return array<int, array> itens no formato de /items (completos ou parciais) */
+    private function lerConcorrentes(array $ids): array
+    {
+        $detalhes = $this->api->detalhesDeItens($ids);
+        $recusas = [];
+        $itens = [];
+
+        foreach ($ids as $id) {
+            if (isset($detalhes['itens'][$id])) {
+                $item = $detalhes['itens'][$id];
+
+                if ((int) ($item['seller_id'] ?? 0) === $this->meuVendedor) {
+                    continue;
+                }
+
+                $itens[] = $item + ['_completo' => true];
+                continue;
+            }
+
+            $falha = $detalhes['falhas'][$id] ?? $detalhes['erro'];
+
+            if ($falha !== null) {
+                $recusas[] = $this->recusa($falha);
+            }
+
+            $parcial = $this->candidatos[$id];
+
+            // Link com "user product" (MLBU): completa com titulo/fotos/ficha dele.
+            if (isset($this->userProductDoItem[$id])) {
+                $parcial = $this->completarComUserProduct($parcial, $this->userProductDoItem[$id]);
+            }
+
+            if (!isset($parcial['price']) && !isset($parcial['title'])) {
+                $this->passo("Anúncio {$id}: sem dados disponíveis.", false);
+                continue;
+            }
+
+            $itens[] = $parcial + ['_completo' => false];
+        }
+
+        if ($recusas !== []) {
+            $this->passo(sprintf(
+                'Leitura completa de %d concorrente(s) recusada pelo Mercado Livre (%s). Usamos os dados do catálogo/busca.',
+                count($recusas),
+                implode('; ', array_unique($recusas))
+            ), false);
+        } elseif ($itens !== []) {
+            $this->passo('Leitura completa dos concorrentes: ok.', true);
+        }
+
+        return $itens;
+    }
+
+    private function completarComUserProduct(array $parcial, string $userProductId): array
+    {
+        $up = $this->api->userProduct($userProductId);
+
+        if ($up['status'] !== 200) {
+            $this->passo("User product {$userProductId}: " . $this->recusa($up), false);
+
+            return $parcial;
+        }
+
+        $corpo = $up['body'];
+        $pid = (string) ($corpo['catalog_product_id'] ?? '');
+
+        // Com produto do catalogo: os dados de preco/frete vem da lista de anuncios dele.
+        if ($pid !== '') {
+            $lista = $this->api->itensDoProdutoCatalogo($pid, 50);
+
+            foreach (($lista['status'] === 200 ? $lista['body']['results'] ?? [] : []) as $r) {
+                if (is_array($r) && strtoupper((string) ($r['item_id'] ?? '')) === $parcial['id']) {
+                    $parcial += array_filter($this->doProduto($r, $pid, $this->produto($pid)), static fn ($v) => $v !== null);
+                    break;
+                }
+            }
+        }
+
+        $parcial += array_filter([
+            'title' => $corpo['name'] ?? null,
+            'seller_id' => isset($corpo['user_id']) ? (int) $corpo['user_id'] : null,
+            'pictures' => is_array($corpo['pictures'] ?? null) && $corpo['pictures'] !== [] ? $corpo['pictures'] : null,
+            'attributes' => is_array($corpo['attributes'] ?? null) && $corpo['attributes'] !== [] ? $corpo['attributes'] : null,
+        ], static fn ($v) => $v !== null);
+
+        return $parcial;
     }
 
     // ------------------------------------------------------------------
@@ -425,56 +790,71 @@ final class ComparadorConcorrentes
     }
 
     // ------------------------------------------------------------------
-    // Ficha de cada anuncio
+    // Ficha de cada anuncio (null = nao sabemos)
     // ------------------------------------------------------------------
 
     private function ficha(array $item, ?array $vendedor): array
     {
-        $shipping = is_array($item['shipping'] ?? null) ? $item['shipping'] : [];
-        $preco = (float) ($item['price'] ?? 0);
+        $completo = !empty($item['_completo']);
+        $shipping = is_array($item['shipping'] ?? null) ? $item['shipping'] : null;
+        $preco = isset($item['price']) && is_numeric($item['price']) ? (float) $item['price'] : null;
         $original = isset($item['original_price']) && is_numeric($item['original_price']) ? (float) $item['original_price'] : null;
-        $atributos = $this->fichaAtributos($item);
+        $tipo = isset($item['listing_type_id']) ? (string) $item['listing_type_id'] : null;
+        $logistica = $shipping !== null && isset($shipping['logistic_type']) ? (string) $shipping['logistic_type'] : null;
+        $titulo = trim((string) ($item['title'] ?? ''));
+        $id = (string) ($item['id'] ?? '');
 
-        $garantia = [];
+        $garantia = null;
 
-        foreach (($item['sale_terms'] ?? []) as $termo) {
-            if (in_array($termo['id'] ?? '', ['WARRANTY_TYPE', 'WARRANTY_TIME'], true) && !empty($termo['value_name'])) {
-                $garantia[] = (string) $termo['value_name'];
+        if ($completo || array_key_exists('sale_terms', $item) || array_key_exists('warranty', $item)) {
+            $partes = [];
+
+            foreach ((is_array($item['sale_terms'] ?? null) ? $item['sale_terms'] : []) as $termo) {
+                if (in_array($termo['id'] ?? '', ['WARRANTY_TYPE', 'WARRANTY_TIME'], true) && !empty($termo['value_name'])) {
+                    $partes[] = (string) $termo['value_name'];
+                }
             }
+
+            if ($partes === [] && !empty($item['warranty'])) {
+                $partes[] = (string) $item['warranty'];
+            }
+
+            $garantia = implode(' · ', $partes);
         }
 
-        if ($garantia === [] && !empty($item['warranty'])) {
-            $garantia[] = (string) $item['warranty'];
-        }
+        $promocao = null;
 
-        $logistica = (string) ($shipping['logistic_type'] ?? '');
-        $titulo = (string) ($item['title'] ?? '');
+        if ($completo || array_key_exists('original_price', $item)) {
+            $promocao = $original !== null && $preco !== null && $original > $preco ? $original : 0.0;
+        } elseif ($preco !== null) {
+            $promocao = 0.0; // resultado de busca/catalogo sem original_price: sem promocao
+        }
 
         return [
-            'id' => (string) ($item['id'] ?? ''),
+            'id' => $id,
+            'parcial' => !$completo,
             'titulo' => $titulo,
-            'permalink' => (string) ($item['permalink'] ?? ''),
+            'permalink' => (string) ($item['permalink'] ?? '') ?: self::linkDoAnuncio($id),
             'thumbnail' => (string) ($item['secure_thumbnail'] ?? $item['thumbnail'] ?? ''),
             'vendedor' => $vendedor['nickname'] ?? '',
             'reputacao' => $vendedor['reputacao'] ?? '',
             'preco' => $preco,
-            'preco_original' => $original !== null && $original > $preco ? $original : null,
-            'tipo' => (string) ($item['listing_type_id'] ?? ''),
-            'tipo_label' => self::TIPOS[(string) ($item['listing_type_id'] ?? '')] ?? (string) ($item['listing_type_id'] ?? '-'),
-            'premium' => in_array($item['listing_type_id'] ?? '', ['gold_pro', 'gold_premium'], true),
-            'frete_gratis' => !empty($shipping['free_shipping']),
-            'logistica' => $logistica,
-            'logistica_label' => self::LOGISTICAS[$logistica] ?? ($logistica !== '' ? $logistica : '-'),
-            'full' => $logistica === 'fulfillment',
-            'fotos' => is_array($item['pictures'] ?? null) ? count($item['pictures']) : 0,
-            'video' => !empty($item['video_id']),
-            'titulo_len' => mb_strlen($titulo, 'UTF-8'),
-            'descricao_len' => $this->tamanhoDescricao((string) ($item['id'] ?? '')),
-            'atributos' => $atributos,
-            'variacoes' => is_array($item['variations'] ?? null) ? count($item['variations']) : 0,
-            'garantia' => implode(' · ', $garantia),
-            'condicao' => (string) ($item['condition'] ?? ''),
-            'catalogo' => !empty($item['catalog_listing']),
+            // 0.0 = sem promocao; null = nao sabemos
+            'preco_original' => $promocao,
+            'tipo_label' => $tipo !== null ? (self::TIPOS[$tipo] ?? $tipo) : null,
+            'premium' => $tipo !== null ? in_array($tipo, ['gold_pro', 'gold_premium'], true) : null,
+            'frete_gratis' => $shipping !== null && array_key_exists('free_shipping', $shipping) ? (bool) $shipping['free_shipping'] : null,
+            'logistica_label' => $logistica !== null ? (self::LOGISTICAS[$logistica] ?? $logistica) : null,
+            'full' => $logistica !== null ? $logistica === 'fulfillment' : null,
+            'fotos' => is_array($item['pictures'] ?? null) ? count($item['pictures']) : null,
+            'video' => $completo ? !empty($item['video_id']) : null,
+            'titulo_len' => $titulo !== '' ? mb_strlen($titulo, 'UTF-8') : null,
+            'descricao_len' => $completo ? $this->tamanhoDescricao($id) : null,
+            'atributos' => is_array($item['attributes'] ?? null) ? $this->fichaAtributos($item) : null,
+            'variacoes' => $completo ? (is_array($item['variations'] ?? null) ? count($item['variations']) : 0) : null,
+            'garantia' => $garantia,
+            'condicao' => isset($item['condition']) ? (string) $item['condition'] : null,
+            'catalogo' => array_key_exists('catalog_listing', $item) ? !empty($item['catalog_listing']) : null,
             'vendidos' => isset($item['sold_quantity']) && is_numeric($item['sold_quantity']) ? (int) $item['sold_quantity'] : null,
         ];
     }
@@ -484,136 +864,14 @@ final class ComparadorConcorrentes
     {
         return [
             'id' => $f['id'],
-            'titulo' => $f['titulo'],
+            'titulo' => $f['titulo'] !== '' ? $f['titulo'] : $f['id'],
             'permalink' => $f['permalink'],
             'thumbnail' => $f['thumbnail'],
             'vendedor' => $f['vendedor'],
             'reputacao' => $f['reputacao'],
             'preco' => $f['preco'],
+            'parcial' => $f['parcial'],
         ];
-    }
-
-    // ------------------------------------------------------------------
-    // Comparacoes
-    // ------------------------------------------------------------------
-
-    /**
-     * Uma linha por criterio: o texto de cada celula e se ela e "sim"
-     * (ponto positivo), "nao" (falta) ou "neutro".
-     */
-    private function linhas(array $meu, array $outros): array
-    {
-        $todos = array_merge([$meu], $outros);
-        $precos = array_map(static fn ($f) => $f['preco'], $outros);
-        $mediana = self::mediana($precos);
-        $maxAtributos = max(array_map(static fn ($f) => count($f['atributos']), $todos));
-        $medianaFotos = self::mediana(array_map(static fn ($f) => $f['fotos'], $outros));
-
-        $celula = static fn (string $texto, string $estado = 'neutro') => ['texto' => $texto, 'estado' => $estado];
-        $linhas = [];
-
-        $celulasPreco = [];
-
-        foreach ($todos as $i => $f) {
-            $texto = self::moeda($f['preco']);
-
-            if ($i === 0) {
-                $estado = $mediana > 0 && $f['preco'] > $mediana * 1.1 ? 'nao' : ($mediana > 0 && $f['preco'] <= $mediana ? 'sim' : 'neutro');
-                $celulasPreco[] = $celula($texto, $estado);
-                continue;
-            }
-
-            if ($meu['preco'] > 0) {
-                $dif = ($f['preco'] - $meu['preco']) / $meu['preco'] * 100;
-
-                if (abs($dif) >= 0.5) {
-                    $texto .= sprintf(' (%s%s%%)', $dif > 0 ? '+' : '−', number_format(abs($dif), 0, ',', '.'));
-                }
-            }
-
-            // "alerta": concorrente mais barato que voce.
-            $celulasPreco[] = $celula($texto, $f['preco'] < $meu['preco'] ? 'alerta' : 'neutro');
-        }
-
-        $linhas[] = ['criterio' => 'Preço', 'celulas' => $celulasPreco];
-
-        $linhas[] = ['criterio' => 'Promoção (preço "de/por")', 'celulas' => array_map(fn ($f) => $f['preco_original'] !== null
-            ? $celula('De ' . self::moeda($f['preco_original']) . ' (−' . number_format((1 - $f['preco'] / $f['preco_original']) * 100, 0) . '%)', 'sim')
-            : $celula('Sem promoção', 'nao'), $todos)];
-
-        $linhas[] = ['criterio' => 'Tipo de anúncio', 'celulas' => array_map(fn ($f) => $celula($f['tipo_label'] . ($f['premium'] ? ' (parcela sem juros)' : ''), $f['premium'] ? 'sim' : 'neutro'), $todos)];
-        $linhas[] = ['criterio' => 'Frete grátis', 'celulas' => array_map(fn ($f) => $celula($f['frete_gratis'] ? 'Sim' : 'Não', $f['frete_gratis'] ? 'sim' : 'nao'), $todos)];
-        $linhas[] = ['criterio' => 'Envio', 'celulas' => array_map(fn ($f) => $celula($f['logistica_label'], $f['full'] ? 'sim' : 'neutro'), $todos)];
-        $linhas[] = ['criterio' => 'Fotos', 'celulas' => array_map(fn ($f) => $celula((string) $f['fotos'], $f['fotos'] >= max(self::FOTOS_BOAS, $medianaFotos) ? 'sim' : 'nao'), $todos)];
-        $linhas[] = ['criterio' => 'Vídeo / clip', 'celulas' => array_map(fn ($f) => $celula($f['video'] ? 'Sim' : 'Não', $f['video'] ? 'sim' : 'nao'), $todos)];
-        $linhas[] = ['criterio' => 'Título (caracteres)', 'celulas' => array_map(fn ($f) => $celula((string) $f['titulo_len'], $f['titulo_len'] >= self::TITULO_BOM ? 'sim' : ($f['titulo_len'] < 40 ? 'nao' : 'neutro')), $todos)];
-        $linhas[] = ['criterio' => 'Descrição (caracteres)', 'celulas' => array_map(fn ($f) => $f['descricao_len'] === null
-            ? $celula('Não consultada')
-            : ($f['descricao_len'] === 0 ? $celula('Sem descrição', 'nao') : $celula(number_format($f['descricao_len'], 0, ',', '.'), $f['descricao_len'] >= 500 ? 'sim' : ($f['descricao_len'] < 200 ? 'nao' : 'neutro'))), $todos)];
-        $linhas[] = ['criterio' => 'Ficha técnica (atributos)', 'celulas' => array_map(fn ($f) => $celula((string) count($f['atributos']), $maxAtributos > 0 && count($f['atributos']) >= $maxAtributos * 0.9 ? 'sim' : 'nao'), $todos)];
-        $linhas[] = ['criterio' => 'Garantia', 'celulas' => array_map(fn ($f) => $f['garantia'] !== '' ? $celula($f['garantia'], 'sim') : $celula('Não informada', 'nao'), $todos)];
-        $linhas[] = ['criterio' => 'Variações', 'celulas' => array_map(fn ($f) => $celula($f['variacoes'] > 0 ? (string) $f['variacoes'] : 'Não'), $todos)];
-        $linhas[] = ['criterio' => 'Condição', 'celulas' => array_map(fn ($f) => $celula(['new' => 'Novo', 'used' => 'Usado', 'refurbished' => 'Recondicionado'][$f['condicao']] ?? ($f['condicao'] ?: '-')), $todos)];
-        $linhas[] = ['criterio' => 'Catálogo', 'celulas' => array_map(fn ($f) => $celula($f['catalogo'] ? 'Sim' : 'Não', $f['catalogo'] ? 'sim' : 'neutro'), $todos)];
-
-        if (array_filter($todos, static fn ($f) => $f['vendidos'] !== null) !== []) {
-            $linhas[] = ['criterio' => 'Vendidos', 'celulas' => array_map(fn ($f) => $celula($f['vendidos'] !== null ? number_format($f['vendidos'], 0, ',', '.') : '-'), $todos)];
-        }
-
-        return $linhas;
-    }
-
-    /**
-     * Atributos preenchidos por algum concorrente (ou obrigatorios na
-     * categoria), com o valor de cada um. Os que faltam no meu vem
-     * primeiro, dos mais usados pelos concorrentes pros menos.
-     */
-    private function compararAtributos(array $meu, array $concorrentes, array $obrigatorios): array
-    {
-        $fichaMinha = $this->fichaAtributos($meu);
-        $fichas = array_map(fn ($c) => $this->fichaAtributos($c), $concorrentes);
-        $ids = array_keys($fichaMinha);
-
-        foreach ($fichas as $f) {
-            $ids = array_merge($ids, array_keys($f));
-        }
-
-        foreach ($obrigatorios as $id => $obrigatorio) {
-            if ($obrigatorio) {
-                $ids[] = $id;
-            }
-        }
-
-        $linhas = [];
-
-        foreach (array_unique($ids) as $id) {
-            $valores = array_map(static fn ($f) => $f[$id] ?? null, $fichas);
-            $qtd = count(array_filter($valores, static fn ($v) => $v !== null));
-            $obrigatorio = $obrigatorios[$id] ?? false;
-
-            // Atributo que so o meu tem e nao e obrigatorio nao interessa aqui.
-            if ($qtd === 0 && !$obrigatorio) {
-                continue;
-            }
-
-            $linhas[] = [
-                'id' => $id,
-                'nome' => $this->nomesAtributos[$id] ?? $id,
-                'obrigatorio' => $obrigatorio,
-                'meu' => $fichaMinha[$id] ?? null,
-                'concorrentes' => $valores,
-                'qtd' => $qtd,
-            ];
-        }
-
-        usort($linhas, static function ($a, $b) {
-            $faltaA = $a['meu'] === null ? 0 : 1;
-            $faltaB = $b['meu'] === null ? 0 : 1;
-
-            return [$faltaA, !$a['obrigatorio'], -$a['qtd'], $a['nome']] <=> [$faltaB, !$b['obrigatorio'], -$b['qtd'], $b['nome']];
-        });
-
-        return $linhas;
     }
 
     /** @return array<string, string> */
@@ -634,9 +892,142 @@ final class ComparadorConcorrentes
         return $atributos;
     }
 
+    // ------------------------------------------------------------------
+    // Comparacoes
+    // ------------------------------------------------------------------
+
+    /**
+     * Uma linha por criterio: o texto de cada celula e o estado - "sim"
+     * (ponto positivo), "nao" (falta), "alerta" (concorrente mais barato),
+     * "neutro" ou "nd" (nao disponivel).
+     */
+    private function linhas(array $meu, array $outros): array
+    {
+        $todos = array_merge([$meu], $outros);
+        $conhecidos = static fn (string $campo) => array_values(array_filter(array_map(static fn ($f) => $f[$campo], $outros), static fn ($v) => $v !== null));
+
+        $mediana = self::mediana($conhecidos('preco'));
+        $medianaFotos = self::mediana($conhecidos('fotos'));
+        $contagemAtributos = array_map(static fn ($f) => $f['atributos'] === null ? null : count($f['atributos']), $todos);
+        $maxAtributos = max(array_merge([0], array_filter($contagemAtributos, static fn ($v) => $v !== null)));
+
+        $nd = ['texto' => 'n/d', 'estado' => 'nd'];
+        $celula = static fn (string $texto, string $estado = 'neutro') => ['texto' => $texto, 'estado' => $estado];
+        $coluna = static fn (string $campo, callable $montar) => array_map(static fn ($f) => $f[$campo] === null ? $nd : $montar($f[$campo], $f), $todos);
+        $linhas = [];
+
+        $celulasPreco = [];
+
+        foreach ($todos as $i => $f) {
+            if ($f['preco'] === null) {
+                $celulasPreco[] = $nd;
+                continue;
+            }
+
+            $texto = self::moeda($f['preco']);
+
+            if ($i === 0) {
+                $estado = $mediana > 0 && $f['preco'] > $mediana * 1.1 ? 'nao' : ($mediana > 0 && $f['preco'] <= $mediana ? 'sim' : 'neutro');
+                $celulasPreco[] = $celula($texto, $estado);
+                continue;
+            }
+
+            if ($meu['preco'] !== null && $meu['preco'] > 0) {
+                $dif = ($f['preco'] - $meu['preco']) / $meu['preco'] * 100;
+
+                if (abs($dif) >= 0.5) {
+                    $texto .= sprintf(' (%s%s%%)', $dif > 0 ? '+' : '−', number_format(abs($dif), 0, ',', '.'));
+                }
+            }
+
+            $celulasPreco[] = $celula($texto, $meu['preco'] !== null && $f['preco'] < $meu['preco'] ? 'alerta' : 'neutro');
+        }
+
+        $linhas[] = ['criterio' => 'Preço', 'celulas' => $celulasPreco];
+
+        $linhas[] = ['criterio' => 'Promoção (preço "de/por")', 'celulas' => $coluna('preco_original', fn ($original, $f) => $original > 0
+            ? $celula('De ' . self::moeda($original) . ' (−' . number_format((1 - $f['preco'] / $original) * 100, 0) . '%)', 'sim')
+            : $celula('Sem promoção', 'nao'))];
+
+        $linhas[] = ['criterio' => 'Tipo de anúncio', 'celulas' => $coluna('tipo_label', fn ($label, $f) => $celula($label . ($f['premium'] ? ' (parcela sem juros)' : ''), $f['premium'] ? 'sim' : 'neutro'))];
+        $linhas[] = ['criterio' => 'Frete grátis', 'celulas' => $coluna('frete_gratis', fn ($v) => $celula($v ? 'Sim' : 'Não', $v ? 'sim' : 'nao'))];
+        $linhas[] = ['criterio' => 'Envio', 'celulas' => $coluna('logistica_label', fn ($label, $f) => $celula($label, $f['full'] ? 'sim' : 'neutro'))];
+        $linhas[] = ['criterio' => 'Fotos', 'celulas' => $coluna('fotos', fn ($v) => $celula((string) $v, $v >= max(self::FOTOS_BOAS, $medianaFotos) ? 'sim' : 'nao'))];
+        $linhas[] = ['criterio' => 'Vídeo / clip', 'celulas' => $coluna('video', fn ($v) => $celula($v ? 'Sim' : 'Não', $v ? 'sim' : 'nao'))];
+        $linhas[] = ['criterio' => 'Título (caracteres)', 'celulas' => $coluna('titulo_len', fn ($v) => $celula((string) $v, $v >= self::TITULO_BOM ? 'sim' : ($v < 40 ? 'nao' : 'neutro')))];
+        $linhas[] = ['criterio' => 'Descrição (caracteres)', 'celulas' => $coluna('descricao_len', fn ($v) => $v === 0
+            ? $celula('Sem descrição', 'nao')
+            : $celula(number_format($v, 0, ',', '.'), $v >= 500 ? 'sim' : ($v < 200 ? 'nao' : 'neutro')))];
+        $linhas[] = ['criterio' => 'Ficha técnica (atributos)', 'celulas' => $coluna('atributos', fn ($v) => $celula((string) count($v), $maxAtributos > 0 && count($v) >= $maxAtributos * 0.9 ? 'sim' : 'nao'))];
+        $linhas[] = ['criterio' => 'Garantia', 'celulas' => $coluna('garantia', fn ($v) => $v !== '' ? $celula($v, 'sim') : $celula('Não informada', 'nao'))];
+        $linhas[] = ['criterio' => 'Variações', 'celulas' => $coluna('variacoes', fn ($v) => $celula($v > 0 ? (string) $v : 'Não'))];
+        $linhas[] = ['criterio' => 'Condição', 'celulas' => $coluna('condicao', fn ($v) => $celula(['new' => 'Novo', 'used' => 'Usado', 'refurbished' => 'Recondicionado'][$v] ?? ($v ?: '-')))];
+        $linhas[] = ['criterio' => 'Catálogo', 'celulas' => $coluna('catalogo', fn ($v) => $celula($v ? 'Sim' : 'Não', $v ? 'sim' : 'neutro'))];
+
+        if (array_filter($todos, static fn ($f) => $f['vendidos'] !== null) !== []) {
+            $linhas[] = ['criterio' => 'Vendidos', 'celulas' => $coluna('vendidos', fn ($v) => $celula(number_format($v, 0, ',', '.')))];
+        }
+
+        return $linhas;
+    }
+
+    /**
+     * Atributos preenchidos por algum concorrente (ou obrigatorios na
+     * categoria). Valor de cada concorrente: texto, null (nao preencheu)
+     * ou false (ficha dele nao disponivel). Os que faltam no meu vem
+     * primeiro.
+     */
+    private function compararAtributos(array $meu, array $fichas, array $obrigatorios): array
+    {
+        $minha = $meu['atributos'] ?? [];
+        $ids = array_keys($minha);
+
+        foreach ($fichas as $f) {
+            $ids = array_merge($ids, array_keys($f['atributos'] ?? []));
+        }
+
+        foreach ($obrigatorios as $id => $obrigatorio) {
+            if ($obrigatorio) {
+                $ids[] = $id;
+            }
+        }
+
+        $linhas = [];
+
+        foreach (array_unique($ids) as $id) {
+            $valores = array_map(static fn ($f) => $f['atributos'] === null ? false : ($f['atributos'][$id] ?? null), $fichas);
+            $qtd = count(array_filter($valores, static fn ($v) => is_string($v)));
+            $obrigatorio = $obrigatorios[$id] ?? false;
+
+            // Atributo que so o meu tem e nao e obrigatorio nao interessa aqui.
+            if ($qtd === 0 && !$obrigatorio) {
+                continue;
+            }
+
+            $linhas[] = [
+                'id' => $id,
+                'nome' => $this->nomesAtributos[$id] ?? $id,
+                'obrigatorio' => $obrigatorio,
+                'meu' => $minha[$id] ?? null,
+                'concorrentes' => $valores,
+                'qtd' => $qtd,
+            ];
+        }
+
+        usort($linhas, static function ($a, $b) {
+            $faltaA = $a['meu'] === null ? 0 : 1;
+            $faltaB = $b['meu'] === null ? 0 : 1;
+
+            return [$faltaA, !$a['obrigatorio'], -$a['qtd'], $a['nome']] <=> [$faltaB, !$b['obrigatorio'], -$b['qtd'], $b['nome']];
+        });
+
+        return $linhas;
+    }
+
     /** Palavras que aparecem nos titulos dos concorrentes e nao no meu. */
     private function compararTitulos(array $meu, array $outros): array
     {
+        $outros = array_values(array_filter($outros, static fn ($f) => $f['titulo'] !== ''));
         $minhas = array_flip(self::palavras($meu['titulo']));
         $contagem = [];
         $exemplo = [];
@@ -646,7 +1037,6 @@ final class ComparadorConcorrentes
                 $contagem[$palavra] = ($contagem[$palavra] ?? 0) + 1;
             }
 
-            // Guarda a grafia original (com acento) pra mostrar.
             foreach (preg_split('/[^\p{L}\p{N}]+/u', $f['titulo'], -1, PREG_SPLIT_NO_EMPTY) ?: [] as $original) {
                 $exemplo[self::normalizar($original)] ??= mb_strtolower($original, 'UTF-8');
             }
@@ -667,92 +1057,108 @@ final class ComparadorConcorrentes
 
         return [
             'faltando' => array_slice($faltando, 0, 12),
-            'meu_len' => $meu['titulo_len'],
+            'meu_len' => $meu['titulo_len'] ?? 0,
             'media_len' => $tamanhos !== [] ? (int) round(array_sum($tamanhos) / count($tamanhos)) : 0,
         ];
     }
 
     /**
-     * Lista de melhorias (com prioridade) e pontos fortes.
+     * Lista de melhorias (com prioridade) e pontos fortes. Cada criterio
+     * so conta os concorrentes em que ele e conhecido.
      *
      * @return array{0: array<int, array{nivel:string, titulo:string, detalhe:string}>, 1: array<int, string>}
      */
     private function analisar(array $meu, array $outros, array $atributos, array $palavras): array
     {
-        $n = count($outros);
-        $quantos = static fn (callable $teste) => count(array_filter($outros, $teste));
-        $metade = max(1, (int) ceil($n / 2));
         $melhorias = [];
         $fortes = [];
         $add = static function (string $nivel, string $titulo, string $detalhe) use (&$melhorias) {
             $melhorias[] = ['nivel' => $nivel, 'titulo' => $titulo, 'detalhe' => $detalhe];
         };
+        // [quantos tem, de quantos sabemos] pra um teste num campo.
+        $conta = static function (string $campo, callable $teste) use ($outros): array {
+            $conhecidos = array_filter($outros, static fn ($f) => $f[$campo] !== null);
+
+            return [count(array_filter($conhecidos, $teste)), count($conhecidos)];
+        };
 
         // Preco
-        $precos = array_map(static fn ($f) => $f['preco'], $outros);
+        $precos = array_values(array_filter(array_map(static fn ($f) => $f['preco'], $outros), static fn ($p) => $p !== null));
         $mediana = self::mediana($precos);
         $menor = $precos !== [] ? min($precos) : 0;
 
-        if ($mediana > 0 && $meu['preco'] > $mediana * 1.1) {
-            $add('alta', 'Preço acima dos concorrentes', sprintf(
-                'Seu preço (%s) está %s%% acima da mediana dos concorrentes (%s). O menor preço encontrado é %s.',
-                self::moeda($meu['preco']),
-                number_format(($meu['preco'] / $mediana - 1) * 100, 0, ',', '.'),
-                self::moeda($mediana),
-                self::moeda($menor)
-            ));
-        } elseif ($menor > 0 && $meu['preco'] <= $menor) {
-            $fortes[] = 'Você tem o menor preço entre os anúncios comparados.';
-        } elseif ($mediana > 0 && $meu['preco'] <= $mediana) {
-            $fortes[] = 'Seu preço está abaixo da mediana dos concorrentes.';
+        if ($meu['preco'] !== null && $mediana > 0) {
+            if ($meu['preco'] > $mediana * 1.1) {
+                $add('alta', 'Preço acima dos concorrentes', sprintf(
+                    'Seu preço (%s) está %s%% acima da mediana dos concorrentes (%s). O menor preço encontrado é %s.',
+                    self::moeda($meu['preco']),
+                    number_format(($meu['preco'] / $mediana - 1) * 100, 0, ',', '.'),
+                    self::moeda($mediana),
+                    self::moeda($menor)
+                ));
+            } elseif ($meu['preco'] <= $menor) {
+                $fortes[] = 'Você tem o menor preço entre os anúncios comparados.';
+            } elseif ($meu['preco'] <= $mediana) {
+                $fortes[] = 'Seu preço está abaixo da mediana dos concorrentes.';
+            }
         }
 
         // Frete gratis
-        $comFrete = $quantos(static fn ($f) => $f['frete_gratis']);
+        [$comFrete, $n] = $conta('frete_gratis', static fn ($f) => $f['frete_gratis']);
 
-        if (!$meu['frete_gratis'] && $comFrete >= $metade) {
-            $add('alta', 'Ofereça frete grátis', "{$comFrete} de {$n} concorrentes oferecem frete grátis e você não. Isso pesa na posição da busca e na decisão de compra.");
-        } elseif ($meu['frete_gratis'] && $comFrete < $metade) {
-            $fortes[] = 'Você oferece frete grátis e a maioria dos concorrentes não.';
+        if ($n > 0 && $meu['frete_gratis'] !== null) {
+            if (!$meu['frete_gratis'] && $comFrete >= (int) ceil($n / 2)) {
+                $add('alta', 'Ofereça frete grátis', "{$comFrete} de {$n} concorrentes oferecem frete grátis e você não. Isso pesa na posição da busca e na decisão de compra.");
+            } elseif ($meu['frete_gratis'] && $comFrete < (int) ceil($n / 2)) {
+                $fortes[] = 'Você oferece frete grátis e a maioria dos concorrentes não.';
+            }
         }
 
         // Full
-        $comFull = $quantos(static fn ($f) => $f['full']);
+        [$comFull, $n] = $conta('full', static fn ($f) => $f['full']);
 
-        if (!$meu['full'] && $comFull >= 2) {
-            $add('media', 'Avalie enviar pelo Full', "{$comFull} de {$n} concorrentes usam o Mercado Envios Full (entrega mais rápida e destaque na busca).");
-        } elseif ($meu['full'] && $comFull < $metade) {
-            $fortes[] = 'Seu anúncio está no Full, com entrega mais rápida que a maioria.';
+        if ($n > 0 && $meu['full'] !== null) {
+            if (!$meu['full'] && $comFull >= 2) {
+                $add('media', 'Avalie enviar pelo Full', "{$comFull} de {$n} concorrentes usam o Mercado Envios Full (entrega mais rápida e destaque na busca).");
+            } elseif ($meu['full'] && $comFull < (int) ceil($n / 2)) {
+                $fortes[] = 'Seu anúncio está no Full, com entrega mais rápida que a maioria.';
+            }
         }
 
         // Tipo de anuncio
-        $premium = $quantos(static fn ($f) => $f['premium']);
+        [$premium, $n] = $conta('premium', static fn ($f) => $f['premium']);
 
-        if (!$meu['premium'] && $premium >= $metade) {
+        if ($n > 0 && $meu['premium'] === false && $premium >= (int) ceil($n / 2)) {
             $add('media', 'Considere o anúncio Premium', "{$premium} de {$n} concorrentes são Premium (parcelamento sem juros e mais exposição).");
         }
 
         // Fotos
-        $medianaFotos = (int) round(self::mediana(array_map(static fn ($f) => $f['fotos'], $outros)));
-        $alvoFotos = max(self::FOTOS_BOAS, $medianaFotos);
+        $fotos = array_values(array_filter(array_map(static fn ($f) => $f['fotos'], $outros), static fn ($v) => $v !== null));
 
-        if ($meu['fotos'] < $alvoFotos) {
-            $add($meu['fotos'] < 3 ? 'alta' : 'media', 'Adicione mais fotos', "Você tem {$meu['fotos']} foto(s); os concorrentes têm em média {$medianaFotos}. Mostre detalhes, embalagem, medidas e o produto em uso.");
-        } elseif ($meu['fotos'] > $medianaFotos) {
-            $fortes[] = "Você tem mais fotos ({$meu['fotos']}) que a maioria dos concorrentes.";
+        if ($fotos !== [] && $meu['fotos'] !== null) {
+            $medianaFotos = (int) round(self::mediana($fotos));
+
+            if ($meu['fotos'] < max(self::FOTOS_BOAS, $medianaFotos)) {
+                $add($meu['fotos'] < 3 ? 'alta' : 'media', 'Adicione mais fotos', "Você tem {$meu['fotos']} foto(s); os concorrentes têm em média {$medianaFotos}. Mostre detalhes, embalagem, medidas e o produto em uso.");
+            } elseif ($meu['fotos'] > $medianaFotos) {
+                $fortes[] = "Você tem mais fotos ({$meu['fotos']}) que a maioria dos concorrentes.";
+            }
         }
 
         // Video
-        $comVideo = $quantos(static fn ($f) => $f['video']);
+        [$comVideo, $n] = $conta('video', static fn ($f) => $f['video']);
 
-        if (!$meu['video'] && $comVideo > 0) {
-            $add('baixa', 'Adicione um vídeo/clip', "{$comVideo} de {$n} concorrentes têm vídeo no anúncio.");
-        } elseif ($meu['video'] && $comVideo < $metade) {
-            $fortes[] = 'Seu anúncio tem vídeo e a maioria dos concorrentes não.';
+        if ($n > 0 && $meu['video'] !== null) {
+            if (!$meu['video'] && $comVideo > 0) {
+                $add('baixa', 'Adicione um vídeo/clip', "{$comVideo} de {$n} concorrentes têm vídeo no anúncio.");
+            } elseif ($meu['video'] && $comVideo < (int) ceil($n / 2)) {
+                $fortes[] = 'Seu anúncio tem vídeo e a maioria dos concorrentes não.';
+            }
         }
 
         // Titulo
-        if ($meu['titulo_len'] < 40 || ($palavras['media_len'] - $meu['titulo_len']) >= 10) {
+        if ($palavras['media_len'] > 0 && $meu['titulo_len'] !== null
+            && ($meu['titulo_len'] < 40 || ($palavras['media_len'] - $meu['titulo_len']) >= 10)) {
             $add('media', 'Use melhor o título', "Seu título tem {$meu['titulo_len']} caracteres; os concorrentes usam em média {$palavras['media_len']}. Inclua marca, modelo e as características que o comprador pesquisa.");
         }
 
@@ -789,16 +1195,16 @@ final class ComparadorConcorrentes
         }
 
         // Garantia
-        $comGarantia = $quantos(static fn ($f) => $f['garantia'] !== '');
+        [$comGarantia, $n] = $conta('garantia', static fn ($f) => $f['garantia'] !== '');
 
-        if ($meu['garantia'] === '' && $comGarantia > 0) {
+        if ($n > 0 && $meu['garantia'] === '' && $comGarantia > 0) {
             $add('baixa', 'Informe a garantia', "{$comGarantia} de {$n} concorrentes informam garantia no anúncio.");
         }
 
         // Promocao
-        $emPromocao = $quantos(static fn ($f) => $f['preco_original'] !== null);
+        [$emPromocao, $n] = $conta('preco_original', static fn ($f) => $f['preco_original'] > 0);
 
-        if ($meu['preco_original'] === null && $emPromocao >= $metade) {
+        if ($n > 0 && $meu['preco_original'] !== null && $meu['preco_original'] <= 0 && $emPromocao >= (int) ceil($n / 2)) {
             $add('baixa', 'Concorrentes estão em promoção', "{$emPromocao} de {$n} concorrentes mostram preço \"de/por\". Avalie criar uma promoção ou desconto.");
         }
 
@@ -809,6 +1215,67 @@ final class ComparadorConcorrentes
     }
 
     // ------------------------------------------------------------------
+
+    private function passo(string $texto, bool $ok): void
+    {
+        $this->passos[] = ['texto' => $texto, 'ok' => $ok];
+    }
+
+    /** Resumo de uma resposta de erro pro diagnostico. */
+    private function recusa(array $resposta): string
+    {
+        $status = (int) ($resposta['status'] ?? 0);
+
+        if ($status === 0) {
+            return 'sem resposta do Mercado Livre';
+        }
+
+        return MercadoLivreClient::mensagemErro($resposta);
+    }
+
+    /** Primeiro EAN/GTIN valido da ficha do anuncio. */
+    private function codigoDeBarras(array $item): ?string
+    {
+        foreach (($item['attributes'] ?? []) as $atributo) {
+            if (!in_array($atributo['id'] ?? '', self::ATRIBUTOS_CODIGO, true)) {
+                continue;
+            }
+
+            foreach (preg_split('/[^0-9]+/', (string) ($atributo['value_name'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $codigo) {
+                if (strlen($codigo) >= 8 && strlen($codigo) <= 14) {
+                    return $codigo;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Titulo sem pontuacao, com no maximo N palavras - busca muito longa nao acha nada. */
+    private function textoDeBusca(string $titulo, int $maxPalavras): string
+    {
+        $palavras = preg_split('/[^\p{L}\p{N}]+/u', $titulo, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return implode(' ', array_slice($palavras, 0, $maxPalavras));
+    }
+
+    private static function linkDoAnuncio(string $id): string
+    {
+        return preg_match('/^(ML[A-Z])(\d+)$/', $id, $m) ? 'https://produto.mercadolivre.com.br/' . $m[1] . '-' . $m[2] : '';
+    }
+
+    /** Fracao das palavras do alvo que aparecem no nome (0..1). */
+    private static function semelhanca(array $alvo, string $nome): float
+    {
+        if ($alvo === []) {
+            return 0.0;
+        }
+
+        $nomePalavras = array_flip(self::palavras($nome));
+        $iguais = count(array_filter($alvo, static fn ($p) => isset($nomePalavras[$p])));
+
+        return $iguais / count($alvo);
+    }
 
     /** @return array<int, string> */
     private static function palavras(string $titulo): array
