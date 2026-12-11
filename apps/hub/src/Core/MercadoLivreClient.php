@@ -221,13 +221,17 @@ final class MercadoLivreClient
                 continue;
             }
 
-            if (array_key_exists('code', $entrada) || array_key_exists('body', $entrada)) {
-                $item = ['code' => (int) ($entrada['code'] ?? 200), 'body' => is_array($entrada['body'] ?? null) ? $entrada['body'] : []];
+            // Formatos: {code, body} (/items?ids=), {id, status_code, body}
+            // (/items/bulk) ou o proprio item.
+            if (array_key_exists('code', $entrada) || array_key_exists('status_code', $entrada) || array_key_exists('body', $entrada)) {
+                $corpoItem = is_array($entrada['body'] ?? null) ? $entrada['body'] : [];
+                $codigo = $entrada['status_code'] ?? $entrada['code'] ?? $corpoItem['status'] ?? null;
+                $item = ['code' => is_numeric($codigo) ? (int) $codigo : (!empty($corpoItem['id']) ? 200 : 0), 'body' => $corpoItem];
             } else {
                 $item = ['code' => 200, 'body' => $entrada]; // o proprio item
             }
 
-            $id = strtoupper((string) ($item['body']['id'] ?? ''));
+            $id = strtoupper((string) ($item['body']['id'] ?? (array_key_exists('body', $entrada) ? ($entrada['id'] ?? '') : '')));
 
             if ($id !== '' && preg_match('/^ML[A-Z]\d+$/', $id)) {
                 $porId[$id] = $item;
@@ -387,7 +391,7 @@ final class MercadoLivreClient
      */
     public function referenciasDePreco(string $itemId): array
     {
-        $resposta = ['status' => 0, 'body' => []];
+        $primeira = null;
 
         foreach (['/suggestions/items/', '/marketplace/benchmarks/items/'] as $base) {
             $caminho = $base . rawurlencode($itemId) . '/details';
@@ -396,9 +400,12 @@ final class MercadoLivreClient
             if ($resposta['status'] === 200 || in_array($resposta['status'], [401, 429], true)) {
                 return $resposta;
             }
+
+            $primeira ??= $resposta;
         }
 
-        return $resposta;
+        // A recusa do caminho principal explica mais que a do alternativo.
+        return $primeira ?? ['status' => 0, 'body' => []];
     }
 
     /**
