@@ -17,6 +17,86 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 192 - 2026-12-11
+
+**Novo produto: KADOSYS Hub (Fase 1 - gestão de anúncios do Mercado Livre)**
+
+Início de um novo app na plataforma, `apps/hub` (`hub.kadosys.com.br`),
+pra vendedores do Mercado Livre gerenciarem os próprios anúncios.
+Segue a mesma receita do Food/Academias/Barbearias: app 100% autocontido
+(namespace `Hub\`, próprio `composer.json`/`vendor`, próprio
+`src/Core/*` clonado do Food), banco único `kadosys1_hub` com isolamento
+lógico por `loja_id` (o tenant aqui se chama **loja**).
+
+**O que entra nesta Fase 1:**
+- Esqueleto + cobrança da própria loja com a Kadosys (mesmo motor do
+  Food: trial de 7 dias, Pix avulso, cartão recorrente via Mercado Pago,
+  webhook, tela de bloqueio, faturas, crons) + landing pública com copy
+  própria e aviso de contagem regressiva do teste grátis no painel.
+- **Conexão com o Mercado Livre via OAuth 2.0** (com PKCE e `state`
+  anti-CSRF): o vendedor autoriza no próprio site do Mercado Livre, sem
+  passar senha. `access_token`/`refresh_token` ficam **criptografados**
+  no banco (`Hub\Core\Cripto`, libsodium) e são **renovados
+  sozinhos** antes de vencer (o do ML dura 6h e o refresh token é de uso
+  único - o novo substitui o antigo a cada renovação). Se o vendedor
+  revogar o acesso, a conta vira "expirada" com aviso no painel e botão
+  **Reconectar**. Limite de contas por plano: Essencial 1, Plus 3,
+  Premium 10.
+- **Sincronização dos anúncios** em passos de 100 (AJAX com barra de
+  progresso), pra nunca estourar o tempo de requisição da hospedagem
+  mesmo com milhares de anúncios; começa sozinha logo depois de
+  conectar. Anúncios que somem da listagem são consultados um a um pra
+  pegar o status real (finalizado/excluído).
+- **Anúncios**: lista com busca (título, MLB, SKU), filtros (conta,
+  status, estoque zerado/baixo), ordenação e paginação; edição rápida
+  de preço/estoque direto na linha; pausar/reativar; tela de detalhe com
+  histórico de alterações (quem, quando, de quanto pra quanto). Toda
+  edição vai primeiro pra API do Mercado Livre e só é gravada se o ML
+  aceitar (erro do ML aparece pro usuário). Respeita as regras do ML:
+  anúncio com variações recebe o preço em todas as variações e não
+  edita estoque por aqui; anúncio no Full não edita estoque.
+- **Painel** com ativos, pausados, sem estoque, estoque baixo, vendidos,
+  valor em estoque, lista "precisam de atenção", mais vendidos e estado
+  das contas.
+- Cron novo `cron/sincronizar_anuncios.php` (sincronização diária de
+  todas as contas, também mantém o refresh token vivo).
+
+**Testado**: MariaDB local do zero (`install.sql`) + servidor falso que
+imita a API do Mercado Livre (OAuth com PKCE, refresh de uso único,
+busca em scan, multiget, PUT) - via curl e Playwright (Chromium real):
+conexão, sincronização de 250 anúncios em 3 passos, edição de preço/
+estoque, variações, bloqueio do Full, erro de validação do ML,
+pausar/reativar (com modal), renovação automática do token, token
+revogado → "expirada" → reconectar, limite do plano, isolamento entre
+lojas e cadastro com trial. `php -l` limpo, sem warnings no log.
+Corrigido durante o teste: a conexão com o banco agora usa o mesmo
+fuso do PHP (America/Sao_Paulo), senão os horários de token/sincronização
+ficavam misturados com o UTC do MySQL.
+
+**Deploy (passo novo, igual Food/Academias)**:
+1. cPanel > Domínios: `hub.kadosys.com.br` apontando pra
+   `public_html/apps/hub/public` (sem compartilhar a raiz).
+2. Criar o banco `kadosys1_hub` (usuário `kadosys1_michael`) e rodar
+   `apps/hub/database/install.sql` uma única vez.
+3. Variáveis de ambiente (ou `config/*.local.php` direto no servidor):
+   `DB_PASSWORD`, `APP_URL=https://hub.kadosys.com.br`, as mesmas do
+   Mercado Pago (`MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`)
+   e as do aplicativo do Mercado Livre: `ML_CLIENT_ID`,
+   `ML_CLIENT_SECRET`.
+4. Criar o aplicativo em developers.mercadolivre.com.br com URI de
+   redirect `https://hub.kadosys.com.br/dashboard/mercadolivre/callback`
+   e escopos de leitura, escrita e `offline_access`.
+5. Cron Jobs: os dois crons de cobrança (como no Food) +
+   `php /home/kadosys1/public_html/apps/hub/cron/sincronizar_anuncios.php`
+   1x por dia.
+
+**Próximas fases (a combinar)**: perguntas dos compradores, vendas/
+pedidos, métricas de visitas e saúde do anúncio, calculadora de
+margem com as tarifas do ML, edição em massa, notificações em tempo real
+(webhook do ML) e integração com o Super Admin.
+
+---
+
 ## Ajuste 191 - 2026-08-05
 
 **KADOSYS Academias: alerta de risco de evasão**
