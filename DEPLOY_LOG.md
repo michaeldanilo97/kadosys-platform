@@ -17,6 +17,27 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 204 - 2026-12-11
+
+**KADOSYS Hub: comparador consulta o "preço para ganhar" do anúncio de catálogo**
+
+- O teste em produção confirmou que as páginas do site não podem ser
+  lidas pelo servidor: o Mercado Livre manda para "verificação de conta"
+  (`/gz/account-verification`).
+- Novo caminho oficial da API: `GET /items/{id}/price_to_win?siteId=MLB&version=v2`
+  no **seu** anúncio, quando ele está ligado ao catálogo. O diagnóstico
+  mostra:
+  - se você está ganhando, dividindo ou perdendo o "Comprar agora", ou se
+    só está listado sem disputar;
+  - o preço para ganhar;
+  - qual anúncio ganha e a que preço. Ele entra como concorrente.
+- Os "boosts" que faltam (frete grátis, Full, parcelamento sem juros,
+  Flex...) aparecem no topo das melhorias, como sugestão do próprio
+  Mercado Livre.
+- Novo método `MercadoLivreClient::precoParaGanhar()`.
+
+---
+
 ## Ajuste 203 - 2026-12-11
 
 **KADOSYS Hub: consultas em lote migradas para /items/bulk**
