@@ -17,6 +17,26 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 197 - 2026-12-11
+
+**KADOSYS Hub: comparador lida com limite de requisições e busca proibida**
+
+- O diagnóstico "Como procuramos" em produção mostrou:
+  - a **busca de anúncios do site** é **proibida (403)** para o app;
+  - a **busca no catálogo** voltou **429 "local_rate_limited"**: o
+    endpoint está liberado, mas foi chamado rápido demais.
+- Leituras que voltam **429** agora esperam e tentam de novo: até 2
+  vezes, 1 s e depois 2 s, respeitando o `Retry-After`.
+- Depois do primeiro 403, a busca de anúncios do site fica **pulada por
+  6 horas**, sem gastar requisições.
+- Texto só com números (8 a 14 dígitos) nos modos Título ou Texto é
+  pesquisado como **código de barras (EAN)**.
+- O título curto só é tentado se o título completo não achar nada.
+- **Testado** contra o servidor falso da API com busca do site proibida,
+  catálogo voltando 429 e leitura de concorrentes recusada.
+
+---
+
 ## Ajuste 196 - 2026-12-11
 
 **KADOSYS Hub: comparador encontra concorrentes mesmo com a API restrita**
