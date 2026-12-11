@@ -26,7 +26,78 @@ final class PaginaPublicaMl
     public function __construct(
         private readonly string $base = 'https://produto.mercadolivre.com.br/',
         private readonly int $timeout = 8,
+        private readonly string $baseSite = 'https://www.mercadolivre.com.br/',
     ) {
+    }
+
+    /**
+     * Anuncios (MLB...) que disputam um produto do catalogo, lidos da
+     * pagina "Outras opcoes de compra" (/p/{id}/s) ou, sem ela, da pagina
+     * do produto (/p/{id}) - em ordem de aparicao.
+     *
+     * @return array{ok:bool, motivo?:string, bloqueio?:bool, ids?:array<int,string>}
+     */
+    public function anunciosDoProduto(string $produtoId): array
+    {
+        if (!preg_match('/^ML[A-Z]\d{5,}$/', strtoupper($produtoId))) {
+            return ['ok' => false, 'motivo' => 'código inválido', 'bloqueio' => false];
+        }
+
+        $produtoId = strtoupper($produtoId);
+        $ultima = ['ok' => false, 'motivo' => 'sem anúncios na página', 'bloqueio' => false];
+
+        foreach (['/s', ''] as $sufixo) {
+            $r = $this->baixar(rtrim($this->baseSite, '/') . '/p/' . $produtoId . $sufixo);
+
+            if (!$r['ok']) {
+                if ($r['bloqueio'] ?? true) {
+                    return $r;
+                }
+
+                $ultima = $r;
+                continue;
+            }
+
+            $ids = self::idsDeAnuncios($r['html'], $produtoId);
+
+            if ($ids !== []) {
+                return ['ok' => true, 'ids' => $ids];
+            }
+
+            if (!str_contains(strtoupper($r['html']), $produtoId)) {
+                return ['ok' => false, 'motivo' => 'a página veio sem os dados do produto (verificação/captcha do Mercado Livre)'];
+            }
+        }
+
+        return $ultima;
+    }
+
+    /** @return array<int, string> codigos MLB de anuncios citados no HTML (publico pra testar sem rede) */
+    public static function idsDeAnuncios(string $html, string $produtoId = ''): array
+    {
+        $html = str_replace(['\\u002F', '\\/', '&amp;'], ['/', '/', '&'], $html);
+        $padroes = [
+            '/[?&#]wid=(ML[A-Z])-?(\d{6,})/i',
+            '/"(?:item_id|itemId|winner_item_id)"\s*:\s*"(ML[A-Z])-?(\d{6,})"/',
+            '#produto\.mercadolivre\.com\.br/(ML[A-Z])-(\d{6,})#i',
+        ];
+        $achados = [];
+
+        foreach ($padroes as $padrao) {
+            if (preg_match_all($padrao, $html, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+                foreach ($m as $x) {
+                    $id = strtoupper($x[1][0]) . $x[2][0];
+
+                    if ($id !== $produtoId && !isset($achados[$id])) {
+                        $achados[$id] = $x[0][1];
+                    }
+                }
+            }
+        }
+
+        asort($achados);
+
+        return array_keys($achados);
     }
 
     /**
@@ -41,7 +112,24 @@ final class PaginaPublicaMl
             return ['ok' => false, 'motivo' => 'código inválido'];
         }
 
-        $url = rtrim($this->base, '/') . '/' . $m[1] . '-' . $m[2];
+        $r = $this->baixar(rtrim($this->base, '/') . '/' . $m[1] . '-' . $m[2]);
+
+        if (!$r['ok']) {
+            return $r;
+        }
+
+        $dados = self::interpretar($r['html']);
+
+        if (!isset($dados['title']) && !isset($dados['price'])) {
+            return ['ok' => false, 'motivo' => 'a página veio sem os dados do anúncio (verificação/captcha do Mercado Livre)'];
+        }
+
+        return ['ok' => true, 'dados' => $dados];
+    }
+
+    /** @return array{ok:bool, html?:string, motivo?:string, bloqueio?:bool} */
+    private function baixar(string $url): array
+    {
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
@@ -65,20 +153,14 @@ final class PaginaPublicaMl
         }
 
         if (in_array($status, [404, 410], true)) {
-            return ['ok' => false, 'motivo' => 'anúncio não encontrado (pode ter sido encerrado)', 'bloqueio' => false];
+            return ['ok' => false, 'motivo' => 'página não encontrada (anúncio encerrado?)', 'bloqueio' => false];
         }
 
         if ($status !== 200) {
             return ['ok' => false, 'motivo' => "HTTP {$status}"];
         }
 
-        $dados = self::interpretar((string) $html);
-
-        if (!isset($dados['title']) && !isset($dados['price'])) {
-            return ['ok' => false, 'motivo' => 'a página veio sem os dados do anúncio (verificação/captcha do Mercado Livre)'];
-        }
-
-        return ['ok' => true, 'dados' => $dados];
+        return ['ok' => true, 'html' => (string) $html];
     }
 
     /** Extrai os dados do HTML (publico pra testar sem rede). */

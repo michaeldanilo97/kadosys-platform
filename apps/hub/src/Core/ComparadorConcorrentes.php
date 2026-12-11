@@ -89,6 +89,10 @@ final class ComparadorConcorrentes
     /** A pagina publica ja falhou nesta comparacao: nao tenta de novo. */
     private bool $paginaFalhou = false;
 
+    /** Paginas de produto do site lidas nesta comparacao (cada uma demora). */
+    private int $paginasDeProduto = 0;
+    private const MAX_PAGINAS_PRODUTO = 4;
+
     private readonly PaginaPublicaMl $pagina;
 
     /** @var array<string, ?array> cache de produtos do catalogo */
@@ -596,7 +600,14 @@ final class ComparadorConcorrentes
             } elseif ($completo === null && $this->ultimaRecusaProduto !== null) {
                 $this->passo($rotulo . ': ' . $this->recusa($this->ultimaRecusaProduto), false);
             } else {
-                $this->passo($rotulo . ': sem vendedor no "Comprar agora" (nenhum anúncio disputando este produto)' . ($filhosQtd > 0 ? " - consultando as {$filhosQtd} variação(ões)." : '.'), false);
+                $pelaPagina = $this->anunciosPelaPagina($produtoId, $limite - $n, $completo ?? $dadosProduto);
+
+                if ($pelaPagina !== null) {
+                    $n += $pelaPagina;
+                    $this->passo($rotulo . ': ' . $pelaPagina . ' anúncio(s) de outro vendedor na página do produto ("Outras opções de compra").', $pelaPagina > 0);
+                } else {
+                    $this->passo($rotulo . ': a API não informa vendedor no "Comprar agora"' . ($filhosQtd > 0 ? " - consultando as {$filhosQtd} variação(ões)." : '.'), false);
+                }
             }
         }
 
@@ -616,6 +627,50 @@ final class ComparadorConcorrentes
     }
 
     /** Pagina completa do produto do catalogo (com buy_box_winner), em cache. */
+    /**
+     * Anuncios do produto lidos da pagina publica dele no site (quando a
+     * API nao informa nenhum). null = a pagina nao foi consultada/lida.
+     */
+    private function anunciosPelaPagina(string $produtoId, int $limite, ?array $produto): ?int
+    {
+        if ($limite <= 0 || $this->paginasDeProduto >= self::MAX_PAGINAS_PRODUTO || $this->paginaFalhou || self::recusado('pagina_publica')) {
+            return null;
+        }
+
+        $this->paginasDeProduto++;
+        $lida = $this->pagina->anunciosDoProduto($produtoId);
+
+        if (!$lida['ok']) {
+            if ($lida['bloqueio'] ?? true) {
+                $this->paginaFalhou = true;
+                self::marcarRecusa('pagina_publica', self::RECUSA_PAGINA_TTL);
+            }
+
+            $this->passo("Página do produto {$produtoId} no site: não foi possível ler ({$lida['motivo']}).", false);
+
+            return null;
+        }
+
+        $n = 0;
+
+        foreach ($lida['ids'] as $itemId) {
+            if ($n >= $limite) {
+                break;
+            }
+
+            // So o codigo: o resto vem da pagina do anuncio na leitura dos concorrentes.
+            $parcial = ['id' => $itemId, 'catalog_product_id' => $produtoId];
+
+            if (!empty($produto['name'])) {
+                $parcial['title'] = (string) $produto['name'];
+            }
+
+            $n += $this->adicionar($parcial) ? 1 : 0;
+        }
+
+        return $n;
+    }
+
     private function produtoCompleto(string $produtoId): ?array
     {
         if (!array_key_exists($produtoId, $this->produtosCompletos)) {
@@ -844,6 +899,11 @@ final class ComparadorConcorrentes
         if (isset($parcial['shipping'], $dados['shipping'])) {
             $parcial['shipping'] += $dados['shipping'];
             unset($dados['shipping']);
+        }
+
+        // O titulo do proprio anuncio vale mais que o nome do produto do catalogo.
+        if (isset($dados['title'])) {
+            $parcial['title'] = $dados['title'];
         }
 
         return $parcial + $dados;

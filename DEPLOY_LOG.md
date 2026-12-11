@@ -17,6 +17,26 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 201 - 2026-12-11
+
+**KADOSYS Hub: comparador lê os vendedores na página do produto do catálogo**
+
+- Teste em produção com "tiras reagentes": a busca encontrou 10 produtos
+  parecidos no catálogo, mas a API do Mercado Livre não informou vendedor
+  no "Comprar agora" em nenhum (nem em produtos conhecidos, como
+  OneTouch e Accutrend). Resultado: 0 concorrentes.
+- Agora, quando a API não traz vendedor, o comparador lê a página do
+  produto no site: primeiro "Outras opções de compra" (`/p/MLB.../s`),
+  depois a página do produto (`/p/MLB...`). Os anúncios que aparecem lá
+  viram concorrentes, e os dados de cada um vêm da página pública do
+  anúncio (Ajuste 200).
+- No máximo 4 páginas de produto por comparação. Um bloqueio do site
+  (captcha) pula as leituras de página por 1 hora.
+- O título do concorrente agora é o do próprio anúncio, não o nome do
+  produto do catálogo.
+
+---
+
 ## Ajuste 200 - 2026-12-11
 
 **KADOSYS Hub: comparador lê a página pública do anúncio concorrente**
