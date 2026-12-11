@@ -91,6 +91,15 @@ final class ComparadorConcorrentes
     private const RECUSA_TTL = 6 * 3600;
 
     private bool $avisouBuscaPulada = false;
+    private bool $avisouItensPulados = false;
+
+    /** @var array<string, true> produtos ja consultados nesta comparacao */
+    private array $expandidos = [];
+
+    /** @var array<string, ?array> cache de /products/{id} */
+    private array $produtosCompletos = [];
+
+    private ?array $ultimaRecusaProduto = null;
 
     private string $meuId = '';
     private int $meuVendedor = 0;
@@ -415,7 +424,7 @@ final class ComparadorConcorrentes
 
         $n = 0;
 
-        foreach (array_slice($produtos, 0, 4) as $produto) {
+        foreach (array_slice($produtos, 0, 6) as $produto) {
             $n += $this->expandirProduto((string) ($produto['id'] ?? ''), $this->faltam(), $produto);
 
             if ($this->completo()) {
@@ -484,43 +493,69 @@ final class ComparadorConcorrentes
     }
 
     /**
-     * Anuncios de outros vendedores de um produto do catalogo. Se o
-     * produto nao tem anuncios proprios (produto "pai"), tenta os filhos;
-     * se a lista de anuncios for recusada, usa o vencedor do buy box.
+     * Anuncios de outros vendedores de um produto do catalogo.
+     *
+     * 1. lista de anuncios do produto (/products/{id}/items) - costuma ser
+     *    recusada pra apps (403 "policy returned UNAUTHORIZED"): depois da
+     *    primeira recusa ela e pulada por algumas horas;
+     * 2. o vendedor que ganha o "Comprar agora" (buy_box_winner) da pagina
+     *    do produto (/products/{id});
+     * 3. produto "pai" sem anuncios: tenta os filhos.
      */
     private function expandirProduto(string $produtoId, int $limite, ?array $dadosProduto = null, int $nivel = 0): int
     {
-        if ($produtoId === '' || $limite <= 0) {
+        if ($produtoId === '' || $limite <= 0 || isset($this->expandidos[$produtoId])) {
             return 0;
         }
 
-        $produto = $dadosProduto ?? $this->produto($produtoId);
+        $this->expandidos[$produtoId] = true;
 
         if ($dadosProduto !== null && !isset($this->produtos[$produtoId])) {
             $this->produtos[$produtoId] = $dadosProduto;
         }
 
-        $resposta = $this->api->itensDoProdutoCatalogo($produtoId, 20);
         $n = 0;
 
-        if ($resposta['status'] === 200) {
-            foreach (($resposta['body']['results'] ?? []) as $r) {
-                if ($n >= $limite || !is_array($r)) {
-                    break;
-                }
+        if (!self::recusado('itens_produto')) {
+            $resposta = $this->api->itensDoProdutoCatalogo($produtoId, 20);
 
-                $n += $this->adicionar($this->doProduto($r, $produtoId, $produto)) ? 1 : 0;
+            if ($resposta['status'] === 200) {
+                $produto = $this->produtoCompleto($produtoId) ?? $dadosProduto;
+
+                foreach (($resposta['body']['results'] ?? []) as $r) {
+                    if ($n >= $limite || !is_array($r)) {
+                        break;
+                    }
+
+                    $n += $this->adicionar($this->doProduto($r, $produtoId, $produto)) ? 1 : 0;
+                }
+            } elseif ($resposta['status'] === 403) {
+                self::marcarRecusa('itens_produto');
+                $this->avisouItensPulados = true;
+                $this->passo('Lista de anúncios dos produtos do catálogo: ' . $this->recusa($resposta) . ' - usando o vendedor do "Comprar agora" de cada produto.', false);
+            } elseif ($resposta['status'] !== 404) {
+                $this->passo("Anúncios do produto {$produtoId}: " . $this->recusa($resposta), false);
             }
-        } elseif ($resposta['status'] !== 404) {
-            $this->passo("Anúncios do produto {$produtoId}: " . $this->recusa($resposta), false);
+        } elseif (!$this->avisouItensPulados) {
+            $this->passo('Lista de anúncios dos produtos do catálogo: o Mercado Livre não libera para este app (403) - usando o vendedor do "Comprar agora" de cada produto.', false);
+            $this->avisouItensPulados = true;
         }
 
-        if ($n === 0 && is_array($produto['buy_box_winner'] ?? null)) {
-            $n += $this->adicionar($this->doProduto($produto['buy_box_winner'], $produtoId, $produto)) ? 1 : 0;
+        $completo = null;
+
+        if ($n === 0) {
+            $completo = $this->produtoCompleto($produtoId);
+            $vencedor = $completo['buy_box_winner'] ?? $dadosProduto['buy_box_winner'] ?? null;
+
+            if (is_array($vencedor) && !empty($vencedor['item_id'])) {
+                $n += $this->adicionar($this->doProduto($vencedor, $produtoId, $completo ?? $dadosProduto)) ? 1 : 0;
+            } elseif ($completo === null && $this->ultimaRecusaProduto !== null) {
+                $this->passo("Produto {$produtoId}: " . $this->recusa($this->ultimaRecusaProduto), false);
+            }
         }
 
         if ($n < $limite && $nivel === 0) {
-            $filhos = $produto['children_ids'] ?? [];
+            $filhos = $completo['children_ids'] ?? $dadosProduto['children_ids'] ?? ($this->produtos[$produtoId]['children_ids'] ?? []);
 
             foreach (array_slice(is_array($filhos) ? $filhos : [], 0, 4) as $filho) {
                 $n += $this->expandirProduto((string) $filho, $limite - $n, null, 1);
@@ -532,6 +567,23 @@ final class ComparadorConcorrentes
         }
 
         return $n;
+    }
+
+    /** Pagina completa do produto do catalogo (com buy_box_winner), em cache. */
+    private function produtoCompleto(string $produtoId): ?array
+    {
+        if (!array_key_exists($produtoId, $this->produtosCompletos)) {
+            $resposta = $this->api->produtoCatalogo($produtoId);
+            $ok = $resposta['status'] === 200 && is_array($resposta['body']) && !empty($resposta['body']['id']);
+            $this->produtosCompletos[$produtoId] = $ok ? $resposta['body'] : null;
+            $this->ultimaRecusaProduto = $ok ? null : $resposta;
+
+            if ($ok) {
+                $this->produtos[$produtoId] = $resposta['body'];
+            }
+        }
+
+        return $this->produtosCompletos[$produtoId];
     }
 
     /** Anuncio vindo de /products/{id}/items (ou buy box), com os dados do produto. */
@@ -569,16 +621,6 @@ final class ComparadorConcorrentes
         }
 
         return $parcial;
-    }
-
-    private function produto(string $produtoId): ?array
-    {
-        if (!array_key_exists($produtoId, $this->produtos)) {
-            $resposta = $this->api->produtoCatalogo($produtoId);
-            $this->produtos[$produtoId] = $resposta['status'] === 200 && is_array($resposta['body']) ? $resposta['body'] : null;
-        }
-
-        return $this->produtos[$produtoId];
     }
 
     /** Guarda um concorrente (ou completa os dados de um ja guardado). */
@@ -705,7 +747,7 @@ final class ComparadorConcorrentes
 
             foreach (($lista['status'] === 200 ? $lista['body']['results'] ?? [] : []) as $r) {
                 if (is_array($r) && strtoupper((string) ($r['item_id'] ?? '')) === $parcial['id']) {
-                    $parcial += array_filter($this->doProduto($r, $pid, $this->produto($pid)), static fn ($v) => $v !== null);
+                    $parcial += array_filter($this->doProduto($r, $pid, $this->produtoCompleto($pid)), static fn ($v) => $v !== null);
                     break;
                 }
             }
