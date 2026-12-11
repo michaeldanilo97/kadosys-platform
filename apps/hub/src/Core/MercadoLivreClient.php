@@ -378,6 +378,18 @@ final class MercadoLivreClient
         return $this->request('GET', '/products/' . rawurlencode($produtoId) . '/items?' . http_build_query(['limit' => $limite]));
     }
 
+    /**
+     * "Mais vendidos" de uma categoria (/highlights/{site}/category/{id}):
+     * ate 20 posicoes, cada uma um anuncio (ITEM), produto do catalogo
+     * (PRODUCT) ou "user product" (USER_PRODUCT).
+     *
+     * @return array{status:int, body:array}
+     */
+    public function maisVendidos(string $siteId, string $categoriaId): array
+    {
+        return $this->request('GET', '/highlights/' . rawurlencode($siteId) . '/category/' . rawurlencode($categoriaId));
+    }
+
     /** Busca produtos do catalogo por texto. @return array{status:int, body:array} */
     public function buscarProdutosCatalogo(string $siteId, string $texto, int $limite = 5): array
     {

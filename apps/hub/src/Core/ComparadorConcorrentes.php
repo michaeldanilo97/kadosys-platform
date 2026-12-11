@@ -131,6 +131,12 @@ final class ComparadorConcorrentes
 
     private ?array $ultimaRecusaProduto = null;
 
+    /** @var array<string, array> anuncios ja lidos por inteiro (mais vendidos) */
+    private array $itensLidos = [];
+
+    /** @var array<string, bool> */
+    private array $categoriasVistas = [];
+
     private string $meuId = '';
     private int $meuVendedor = 0;
     private string $siteId = 'MLB';
@@ -327,6 +333,94 @@ final class ComparadorConcorrentes
         if (!$this->completo() && $sugestoes['titulo'] !== '') {
             $this->buscarPorTexto((string) ($meu['title'] ?? ''), (string) ($meu['category_id'] ?? ''));
         }
+
+        if (!$this->completo()) {
+            $this->buscarMaisVendidos((string) ($meu['category_id'] ?? ''), (string) ($meu['title'] ?? ''));
+        }
+    }
+
+    /**
+     * Concorrentes entre os "Mais vendidos" da categoria (/highlights):
+     * a busca de anuncios e proibida pra apps, mas os mais vendidos e a
+     * leitura em lote (/items/bulk) de anuncios de outros vendedores sao
+     * liberados. Os mais parecidos com o titulo entram primeiro; sem
+     * nenhum parecido, entram os mais vendidos (sao a concorrencia direta
+     * na categoria).
+     */
+    private function buscarMaisVendidos(string $categoriaId, string $titulo): void
+    {
+        if ($categoriaId === '' || isset($this->categoriasVistas[$categoriaId])) {
+            return;
+        }
+
+        $this->categoriasVistas[$categoriaId] = true;
+        $resposta = $this->api->maisVendidos($this->siteId, $categoriaId);
+
+        if ($resposta['status'] !== 200) {
+            $this->passo("Mais vendidos da categoria {$categoriaId}: " . $this->recusa($resposta), false);
+
+            return;
+        }
+
+        $itens = [];
+        $produtos = 0;
+
+        foreach ((array) ($resposta['body']['content'] ?? []) as $posicao) {
+            if (!is_array($posicao)) {
+                continue;
+            }
+
+            $id = strtoupper((string) ($posicao['id'] ?? ''));
+            $tipo = strtoupper((string) ($posicao['type'] ?? 'ITEM'));
+
+            if ($tipo === 'ITEM' && preg_match('/^ML[A-Z]\d{6,15}$/', $id) && $id !== $this->meuId) {
+                $itens[$id] = (int) ($posicao['position'] ?? count($itens) + 1);
+            } elseif ($tipo !== 'ITEM') {
+                $produtos++;
+            }
+        }
+
+        if ($itens === []) {
+            $this->passo(sprintf('Mais vendidos da categoria %s: nenhum anúncio comum (%d produto(s) de catálogo).', $categoriaId, $produtos), false);
+
+            return;
+        }
+
+        $detalhes = $this->api->detalhesDeItens(array_keys($itens));
+        $lidos = array_values(array_filter(
+            $detalhes['itens'],
+            fn (array $item) => (int) ($item['seller_id'] ?? 0) !== $this->meuVendedor
+        ));
+
+        if ($lidos === []) {
+            $falha = $detalhes['erro'] ?? (reset($detalhes['falhas']) ?: null);
+            $this->passo(sprintf('Mais vendidos da categoria %s: %d anúncio(s), mas a leitura foi recusada%s.', $categoriaId, count($itens), $falha !== null ? ' (' . $this->recusa($falha) . ')' : ''), false);
+
+            return;
+        }
+
+        $alvo = self::palavras($titulo);
+        usort($lidos, static function (array $a, array $b) use ($alvo, $itens) {
+            $sa = self::semelhanca($alvo, (string) ($a['title'] ?? ''));
+            $sb = self::semelhanca($alvo, (string) ($b['title'] ?? ''));
+
+            return [$sb, $itens[$a['id']] ?? 99] <=> [$sa, $itens[$b['id']] ?? 99];
+        });
+
+        $n = 0;
+
+        foreach ($lidos as $item) {
+            if ($this->completo()) {
+                break;
+            }
+
+            if ($this->adicionar($item)) {
+                $this->itensLidos[strtoupper((string) $item['id'])] = $item;
+                $n++;
+            }
+        }
+
+        $this->passo(sprintf('Mais vendidos da categoria %s: %d anúncio(s) lido(s), %d concorrente(s).', $categoriaId, count($lidos), $n), $n > 0);
     }
 
     private function buscarPorCodigo(string $codigo): void
@@ -393,6 +487,10 @@ final class ComparadorConcorrentes
             if (!$this->completo()) {
                 $this->buscarNoCatalogo($curto);
             }
+        }
+
+        if (!$this->completo() && $categoriaId !== null && $categoriaId !== '') {
+            $this->buscarMaisVendidos($categoriaId, $texto);
         }
     }
 
@@ -942,7 +1040,9 @@ final class ComparadorConcorrentes
     /** @return array<int, array> itens no formato de /items (completos ou parciais) */
     private function lerConcorrentes(array $ids): array
     {
-        $detalhes = $this->api->detalhesDeItens($ids);
+        $faltando = array_values(array_filter($ids, fn ($id) => !isset($this->itensLidos[$id])));
+        $detalhes = $faltando !== [] ? $this->api->detalhesDeItens($faltando) : ['itens' => [], 'falhas' => [], 'erro' => null];
+        $detalhes['itens'] += array_intersect_key($this->itensLidos, array_flip($ids));
         $recusas = [];
         $itens = [];
 
