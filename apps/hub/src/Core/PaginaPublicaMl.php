@@ -1,0 +1,287 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Hub\Core;
+
+use DOMDocument;
+use DOMXPath;
+
+/**
+ * Le a pagina publica de um anuncio do Mercado Livre (a mesma que o
+ * comprador ve) - usada so quando a API recusa os dados de um anuncio de
+ * outro vendedor (GET /items/{id} -> 403).
+ *
+ * A URL e sempre montada a partir do codigo do anuncio (nunca de um link
+ * colado pelo usuario), entao so acessa o dominio do Mercado Livre.
+ *
+ * Le, quando a pagina tem: titulo, preco (e preco "de"), fotos, ficha
+ * tecnica (tabela de caracteristicas), tamanho da descricao, condicao,
+ * vendidos, frete gratis e Full. O que nao achar fica de fora (= "n/d").
+ */
+final class PaginaPublicaMl
+{
+    private const AGENTE = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
+
+    public function __construct(
+        private readonly string $base = 'https://produto.mercadolivre.com.br/',
+        private readonly int $timeout = 8,
+    ) {
+    }
+
+    /**
+     * @return array{ok:bool, motivo?:string, bloqueio?:bool, dados?:array}
+     *         bloqueio=false: falhou so este anuncio (nao e bloqueio da pagina) dados no formato de /items
+     *         (title, price, original_price, pictures, attributes, condition,
+     *         sold_quantity, shipping, _descricao_len)
+     */
+    public function ler(string $itemId): array
+    {
+        if (!preg_match('/^(ML[A-Z])(\d{6,})$/', strtoupper($itemId), $m)) {
+            return ['ok' => false, 'motivo' => 'código inválido'];
+        }
+
+        $url = rtrim($this->base, '/') . '/' . $m[1] . '-' . $m[2];
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 4,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP,
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => $this->timeout,
+            CURLOPT_ENCODING => '',
+            CURLOPT_USERAGENT => self::AGENTE,
+            CURLOPT_HTTPHEADER => ['Accept: text/html', 'Accept-Language: pt-BR,pt;q=0.9'],
+        ]);
+        $html = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $erro = curl_error($ch);
+        curl_close($ch);
+
+        if ($html === false || $html === '' && $status === 200) {
+            return ['ok' => false, 'motivo' => 'sem resposta (' . ($erro !== '' ? $erro : 'vazia') . ')'];
+        }
+
+        if (in_array($status, [404, 410], true)) {
+            return ['ok' => false, 'motivo' => 'anúncio não encontrado (pode ter sido encerrado)', 'bloqueio' => false];
+        }
+
+        if ($status !== 200) {
+            return ['ok' => false, 'motivo' => "HTTP {$status}"];
+        }
+
+        $dados = self::interpretar((string) $html);
+
+        if (!isset($dados['title']) && !isset($dados['price'])) {
+            return ['ok' => false, 'motivo' => 'a página veio sem os dados do anúncio (verificação/captcha do Mercado Livre)'];
+        }
+
+        return ['ok' => true, 'dados' => $dados];
+    }
+
+    /** Extrai os dados do HTML (publico pra testar sem rede). */
+    public static function interpretar(string $html): array
+    {
+        $dados = [];
+        $produto = self::jsonLdProduto($html);
+
+        if ($produto !== null) {
+            $nome = trim((string) ($produto['name'] ?? ''));
+
+            if ($nome !== '') {
+                $dados['title'] = html_entity_decode($nome, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+
+            $oferta = $produto['offers'] ?? null;
+            $oferta = is_array($oferta) && array_is_list($oferta) ? ($oferta[0] ?? null) : $oferta;
+
+            if (is_array($oferta) && isset($oferta['price']) && is_numeric($oferta['price'])) {
+                $dados['price'] = (float) $oferta['price'];
+            }
+
+            $imagens = $produto['image'] ?? [];
+            $imagens = is_string($imagens) ? [$imagens] : (is_array($imagens) ? $imagens : []);
+
+            if ($imagens !== []) {
+                $dados['thumbnail'] = (string) (is_array($imagens[0]) ? ($imagens[0]['url'] ?? '') : $imagens[0]);
+            }
+
+            foreach (['gtin13', 'gtin', 'gtin14', 'gtin12', 'gtin8'] as $campo) {
+                if (!empty($produto[$campo]) && preg_match('/^\d{8,14}$/', (string) $produto[$campo])) {
+                    $dados['_gtin'] = (string) $produto[$campo];
+                    break;
+                }
+            }
+
+            if (!empty($produto['brand'])) {
+                $dados['_marca'] = (string) (is_array($produto['brand']) ? ($produto['brand']['name'] ?? '') : $produto['brand']);
+            }
+        }
+
+        $documento = new DOMDocument();
+        $anterior = libxml_use_internal_errors(true);
+        $documento->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR);
+        libxml_clear_errors();
+        libxml_use_internal_errors($anterior);
+        $xp = new DOMXPath($documento);
+
+        if (!isset($dados['title'])) {
+            $titulo = self::texto($xp, "//h1[contains(@class,'ui-pdp-title')]")
+                ?? self::atributo($xp, "//meta[@property='og:title']", 'content');
+
+            if ($titulo !== null) {
+                $dados['title'] = preg_replace('/\s*\|\s*Mercado Livre.*$/iu', '', $titulo) ?? $titulo;
+            }
+        }
+
+        $dados['thumbnail'] ??= self::atributo($xp, "//meta[@property='og:image']", 'content');
+
+        if (!isset($dados['price'])) {
+            $preco = self::atributo($xp, "//meta[@itemprop='price']", 'content');
+
+            if ($preco !== null && is_numeric($preco)) {
+                $dados['price'] = (float) $preco;
+            }
+        }
+
+        // Preco "de" (riscado).
+        $original = self::preco($xp, "//s[contains(@class,'andes-money-amount--previous')]");
+
+        if ($original !== null && isset($dados['price']) && $original > $dados['price']) {
+            $dados['original_price'] = $original;
+        } elseif (isset($dados['price'])) {
+            $dados['original_price'] = 0.0; // pagina lida: sem preco "de"
+        }
+
+        // Fotos da galeria.
+        $fotos = [];
+
+        foreach ($xp->query("//figure[contains(@class,'ui-pdp-gallery__figure')]//img") ?: [] as $img) {
+            $src = $img->getAttribute('data-zoom') ?: $img->getAttribute('data-src') ?: $img->getAttribute('src');
+
+            if ($src !== '' && !str_starts_with($src, 'data:')) {
+                $fotos[$src] = ['url' => $src];
+            }
+        }
+
+        if ($fotos !== []) {
+            $dados['pictures'] = array_values($fotos);
+        }
+
+        // Ficha tecnica: linhas "nome | valor" das tabelas de caracteristicas.
+        $atributos = [];
+
+        foreach ($xp->query('//tr[th and td]') ?: [] as $linha) {
+            $nome = trim(preg_replace('/\s+/u', ' ', (string) $xp->evaluate('string(th)', $linha)) ?? '');
+            $valor = trim(preg_replace('/\s+/u', ' ', (string) $xp->evaluate('string(td)', $linha)) ?? '');
+
+            if ($nome !== '' && $valor !== '' && mb_strlen($nome, 'UTF-8') <= 80) {
+                $atributos[$nome] = ['name' => $nome, 'value_name' => mb_substr($valor, 0, 200, 'UTF-8')];
+            }
+        }
+
+        if ($atributos !== []) {
+            $dados['attributes'] = array_values($atributos);
+        }
+
+        $descricao = self::texto($xp, "//*[contains(@class,'ui-pdp-description__content')]");
+
+        if ($descricao !== null) {
+            $dados['_descricao_len'] = mb_strlen($descricao, 'UTF-8');
+        }
+
+        // "Novo | +1000 vendidos"
+        $subtitulo = self::texto($xp, "//*[contains(@class,'ui-pdp-subtitle')]") ?? '';
+
+        if (preg_match('/\bnovo\b/iu', $subtitulo)) {
+            $dados['condition'] = 'new';
+        } elseif (preg_match('/\busado\b/iu', $subtitulo)) {
+            $dados['condition'] = 'used';
+        } elseif (preg_match('/recondicionado/iu', $subtitulo)) {
+            $dados['condition'] = 'refurbished';
+        }
+
+        if (preg_match('/\+?\s*([\d.]+)\s*(mil)?\s*vendid/iu', $subtitulo, $v)) {
+            $dados['sold_quantity'] = (int) str_replace('.', '', $v[1]) * (!empty($v[2]) ? 1000 : 1);
+        }
+
+        // Frete gratis / Full: so marca quando a pagina diz (senao fica n/d).
+        $frete = [];
+
+        if (preg_match('/(Frete|Envio|Chegar[aá])[^<]{0,40}gr[aá]tis/iu', $html)) {
+            $frete['free_shipping'] = true;
+        }
+
+        if (preg_match('/ui-pdp-icon--full|Armazenado e enviado pelo|aria-label="FULL"|class="[^"]*full-icon/iu', $html)) {
+            $frete['logistic_type'] = 'fulfillment';
+        }
+
+        if ($frete !== []) {
+            $dados['shipping'] = $frete;
+        }
+
+        return array_filter($dados, static fn ($v) => $v !== null && $v !== '');
+    }
+
+    private static function jsonLdProduto(string $html): ?array
+    {
+        if (!preg_match_all('#<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>#is', $html, $blocos)) {
+            return null;
+        }
+
+        foreach ($blocos[1] as $bloco) {
+            $json = json_decode(trim($bloco), true);
+
+            if (!is_array($json)) {
+                continue;
+            }
+
+            $lista = array_is_list($json) ? $json : (isset($json['@graph']) && is_array($json['@graph']) ? $json['@graph'] : [$json]);
+
+            foreach ($lista as $no) {
+                if (is_array($no) && in_array('Product', (array) ($no['@type'] ?? []), true)) {
+                    return $no;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static function texto(DOMXPath $xp, string $consulta): ?string
+    {
+        $no = $xp->query($consulta)?->item(0);
+
+        if ($no === null) {
+            return null;
+        }
+
+        $texto = trim(preg_replace('/\s+/u', ' ', $no->textContent) ?? '');
+
+        return $texto !== '' ? $texto : null;
+    }
+
+    private static function atributo(DOMXPath $xp, string $consulta, string $nome): ?string
+    {
+        $no = $xp->query($consulta)?->item(0);
+        $valor = $no instanceof \DOMElement ? trim($no->getAttribute($nome)) : '';
+
+        return $valor !== '' ? html_entity_decode($valor, ENT_QUOTES | ENT_HTML5, 'UTF-8') : null;
+    }
+
+    private static function preco(DOMXPath $xp, string $consulta): ?float
+    {
+        $no = $xp->query($consulta)?->item(0);
+
+        if (!$no instanceof \DOMElement) {
+            return null;
+        }
+
+        $inteiro = preg_replace('/\D+/', '', (string) $xp->evaluate("string(.//*[contains(@class,'andes-money-amount__fraction')])", $no)) ?? '';
+        $centavos = preg_replace('/\D+/', '', (string) $xp->evaluate("string(.//*[contains(@class,'andes-money-amount__cents')])", $no)) ?? '';
+
+        return $inteiro !== '' ? (float) ($inteiro . '.' . ($centavos !== '' ? $centavos : '0')) : null;
+    }
+}

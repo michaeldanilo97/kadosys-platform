@@ -17,6 +17,33 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 200 - 2026-12-11
+
+**KADOSYS Hub: comparador lê a página pública do anúncio concorrente**
+
+- Teste em produção colando o link de um anúncio
+  (`produto.mercadolivre.com.br/MLB-...`) no modo "Links" retornou
+  "Anúncio MLB...: sem dados disponíveis". O Mercado Livre recusa (403)
+  a leitura de anúncios de outros vendedores pela API (`/items/{id}`).
+- Quando a API recusa, o comparador agora lê a **página pública do
+  anúncio**, a mesma que o comprador vê (classe nova
+  `Hub\Core\PaginaPublicaMl`). De lá vêm título, preço, preço "de",
+  fotos, ficha técnica, tamanho da descrição, condição, vendidos, frete
+  grátis e Full. A URL é sempre montada só com o código MLB, nunca com o
+  link colado.
+- Se a página for bloqueada (captcha ou HTTP de erro), as próximas
+  leituras de página são puladas por 1 hora. Um anúncio encerrado (404)
+  não conta como bloqueio.
+- Se nada for lido, o título do concorrente é tirado do próprio link
+  colado.
+- A descrição dos concorrentes parciais agora é consultada pela API
+  (`/items/{id}/description`), que costuma responder mesmo quando o
+  anúncio é recusado.
+- As características lidas da página são ligadas aos atributos da
+  categoria pelo nome, para entrar no comparativo da ficha técnica.
+
+---
+
 ## Ajuste 199 - 2026-12-11
 
 **KADOSYS Hub: comparador com diagnóstico por produto e filtro de semelhança**
