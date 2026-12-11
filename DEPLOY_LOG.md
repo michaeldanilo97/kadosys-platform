@@ -17,6 +17,28 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 198 - 2026-12-11
+
+**KADOSYS Hub: concorrentes pelo vendedor do "Comprar agora" do catálogo**
+
+- O diagnóstico em produção mostrou:
+  - a **busca no catálogo funciona**;
+  - a **lista de anúncios de um produto** (`/products/{id}/items`)
+    volta **403 "At least one policy returned UNAUTHORIZED"**, e por
+    isso nenhum concorrente era montado.
+- Quando a lista é recusada, o comparador agora usa a **página do
+  produto** (`/products/{id}`), que informa o vendedor que ganha o
+  "Comprar agora" (buy box): preço, promoção, frete, Full, tipo de
+  anúncio e garantia. Cada um dos produtos do catálogo mais parecidos
+  com o seu rende um concorrente, até 5 no total.
+- Depois da primeira recusa, a lista de anúncios fica **pulada por 6
+  horas**, como já acontece com a busca de anúncios do site. Cada
+  produto é consultado uma vez só por comparação.
+- **Testado** contra o servidor falso da API com a lista de anúncios do
+  produto, a busca do site e a leitura de concorrentes recusadas.
+
+---
+
 ## Ajuste 197 - 2026-12-11
 
 **KADOSYS Hub: comparador lida com limite de requisições e busca proibida**
