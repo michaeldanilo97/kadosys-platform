@@ -1,7 +1,7 @@
 /*
     KADOSYS Hub - sincronizacao de anuncios em passos.
 
-    Cada POST em /dashboard/anuncios/sincronizar processa ate 100
+    Cada POST em /dashboard/anuncios/sincronizar processa ate 50
     anuncios (ver Hub\Core\SincronizadorAnuncios) e devolve o scroll_id
     da proxima pagina - este script repete a chamada ate "concluido",
     mostrando o progresso. Assim nenhum request passa do limite de tempo

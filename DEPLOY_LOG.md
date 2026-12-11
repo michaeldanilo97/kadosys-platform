@@ -17,6 +17,35 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 194 - 2026-12-11
+
+**KADOSYS Hub: sincronização falhava com "Resource deprecated (HTTP 403)"**
+
+- Reportado em produção: depois de conectar a conta, a sincronização
+  parava com `Resource deprecated - client no longer allowed to consume
+  this resource (HTTP 403)` e nenhum anúncio vinha. O Mercado Livre
+  está recusando, para aplicativos novos, endpoints que ainda aparecem
+  na documentação.
+- A sincronização agora tem caminho alternativo nas duas etapas:
+  - **listagem**: se a busca em modo *scan* for recusada, usa a busca
+    paginada comum, separada por status (ativos, depois pausados). Esse
+    caminho alcança até 1000 anúncios de cada status;
+  - **detalhes**: se a consulta em lote (`/items?ids=`) for recusada,
+    busca anúncio por anúncio.
+- As mensagens de erro passam a dizer em qual etapa falhou (listagem
+  ou detalhes), pra facilitar o diagnóstico.
+- Passos de 50 anúncios por chamada (antes eram 100), pra caber no
+  tempo da hospedagem mesmo buscando item por item.
+- **Testado** contra o servidor falso da API em três cenários: tudo
+  liberado, só o scan recusado e scan + lote recusados. Nos três, 250
+  anúncios foram importados (236 ativos e 14 pausados), e um anúncio
+  sumido do Mercado Livre foi marcado como finalizado. Testado também
+  pela tela (barra de progresso) e pelo cron.
+
+Depois do deploy, é só clicar em **Sincronizar** na tela de anúncios.
+
+---
+
 ## Ajuste 193 - 2026-12-11
 
 **KADOSYS Hub: erro fatal ao conectar a conta do Mercado Livre (extensão sodium ausente)**

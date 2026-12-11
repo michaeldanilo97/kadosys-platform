@@ -141,6 +141,25 @@ final class MercadoLivreClient
     }
 
     /**
+     * Lista os IDs dos anuncios do vendedor com paginacao comum
+     * (offset/limit), filtrando por status. Alternativa ao modo "scan"
+     * quando o Mercado Livre recusa o scan pra este aplicativo
+     * (recursoDescontinuado()). A busca paginada do Mercado Livre so vai
+     * ate offset 1000 por consulta - por isso a sincronizacao separa por
+     * status (ativos e pausados em consultas diferentes).
+     *
+     * @return array{status:int, body:array}
+     */
+    public function listarIdsItensPaginado(int $mlUserId, string $status, int $offset, int $limite = 50): array
+    {
+        return $this->request('GET', '/users/' . $mlUserId . '/items/search?' . http_build_query([
+            'status' => $status,
+            'offset' => $offset,
+            'limit' => $limite,
+        ]));
+    }
+
+    /**
      * Detalhes de ate 20 itens numa chamada so. A resposta e uma lista
      * de {code, body} - um por item, na mesma ordem dos IDs.
      *
@@ -151,7 +170,11 @@ final class MercadoLivreClient
     {
         $ids = array_slice(array_values($ids), 0, self::MULTIGET_MAX);
 
-        return $this->request('GET', '/items?ids=' . rawurlencode(implode(',', $ids)));
+        // IDs do Mercado Livre sao so letras/numeros - a virgula vai crua
+        // (codificada como %2C a API pode nao separar os IDs).
+        $ids = array_map(static fn ($id) => rawurlencode((string) $id), $ids);
+
+        return $this->request('GET', '/items?ids=' . implode(',', $ids));
     }
 
     /** @return array{status:int, body:array} */
@@ -171,6 +194,24 @@ final class MercadoLivreClient
     public function atualizarItem(string $itemId, array $dados): array
     {
         return $this->request('PUT', '/items/' . rawurlencode($itemId), $dados);
+    }
+
+    /**
+     * O Mercado Livre responde 403 "Resource deprecated - client no
+     * longer allowed to consume this resource" quando um endpoint antigo
+     * nao e mais liberado pra aplicativos novos - visto em producao na
+     * sincronizacao. Nesses casos a sincronizacao cai pra um caminho
+     * alternativo em vez de parar.
+     */
+    public static function recursoDescontinuado(array $resposta): bool
+    {
+        if ((int) ($resposta['status'] ?? 0) !== 403) {
+            return false;
+        }
+
+        $texto = strtolower((string) ($resposta['body']['message'] ?? '') . ' ' . (string) ($resposta['body']['error'] ?? ''));
+
+        return str_contains($texto, 'deprecated') || str_contains($texto, 'no longer allowed');
     }
 
     /**
