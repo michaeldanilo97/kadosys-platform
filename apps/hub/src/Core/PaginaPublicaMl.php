@@ -54,7 +54,7 @@ final class PaginaPublicaMl
                     return $r;
                 }
 
-                $ultima = $r;
+                $ultima = $ultima['motivo'] === 'sem anúncios na página' ? $r : $ultima;
                 continue;
             }
 
@@ -65,8 +65,10 @@ final class PaginaPublicaMl
             }
 
             if (!str_contains(strtoupper($r['html']), $produtoId)) {
-                return ['ok' => false, 'motivo' => 'a página veio sem os dados do produto (verificação/captcha do Mercado Livre)'];
+                return ['ok' => false, 'motivo' => 'a página veio sem os dados do produto - ' . self::resumo($r)];
             }
+
+            $ultima = ['ok' => false, 'motivo' => 'sem anúncios na página - ' . self::resumo($r), 'bloqueio' => false];
         }
 
         return $ultima;
@@ -80,6 +82,7 @@ final class PaginaPublicaMl
             '/[?&#]wid=(ML[A-Z])-?(\d{6,})/i',
             '/"(?:item_id|itemId|winner_item_id)"\s*:\s*"(ML[A-Z])-?(\d{6,})"/',
             '#produto\.mercadolivre\.com\.br/(ML[A-Z])-(\d{6,})#i',
+            '/name=["\']item_?id["\'][^>]*value=["\'](ML[A-Z])-?(\d{6,})/i',
         ];
         $achados = [];
 
@@ -91,6 +94,18 @@ final class PaginaPublicaMl
                     if ($id !== $produtoId && !isset($achados[$id])) {
                         $achados[$id] = $x[0][1];
                     }
+                }
+            }
+        }
+
+        // Sem nenhum dos formatos conhecidos: qualquer codigo com cara de
+        // anuncio (9 a 11 digitos - produtos do catalogo tem 7 ou 8).
+        if ($achados === [] && preg_match_all('/(?<![A-Z0-9])(ML[A-Z])-?(\d{9,11})(?!\d)/', $html, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+            foreach ($m as $x) {
+                $id = $x[1][0] . $x[2][0];
+
+                if ($id !== $produtoId && !isset($achados[$id])) {
+                    $achados[$id] = $x[0][1];
                 }
             }
         }
@@ -145,8 +160,16 @@ final class PaginaPublicaMl
         ]);
         $html = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $final = (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
         $erro = curl_error($ch);
         curl_close($ch);
+
+        // Redirecionou pra verificacao de conta/login/captcha: bloqueio.
+        $caminhoFinal = (string) parse_url($final, PHP_URL_PATH);
+
+        if ($final !== '' && $final !== $url && preg_match('#account-verification|/gz/|/login|captcha|suspicious|/jms/#i', $caminhoFinal)) {
+            return ['ok' => false, 'motivo' => 'o Mercado Livre pediu verificação (mandou para ' . parse_url($final, PHP_URL_HOST) . $caminhoFinal . ')'];
+        }
 
         if ($html === false || $html === '' && $status === 200) {
             return ['ok' => false, 'motivo' => 'sem resposta (' . ($erro !== '' ? $erro : 'vazia') . ')'];
@@ -160,7 +183,26 @@ final class PaginaPublicaMl
             return ['ok' => false, 'motivo' => "HTTP {$status}"];
         }
 
-        return ['ok' => true, 'html' => (string) $html];
+        return ['ok' => true, 'html' => (string) $html, 'url' => $final];
+    }
+
+    /** Resumo da pagina baixada pro diagnostico: titulo, tamanho e endereco final. */
+    private static function resumo(array $r): string
+    {
+        $titulo = '';
+
+        if (preg_match('#<title[^>]*>(.*?)</title>#is', $r['html'], $m)) {
+            $titulo = trim(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        }
+
+        $caminho = (string) parse_url((string) ($r['url'] ?? ''), PHP_URL_PATH);
+
+        return sprintf(
+            'página "%s", %d KB, endereço %s',
+            $titulo !== '' ? mb_substr($titulo, 0, 60, 'UTF-8') : 'sem título',
+            (int) ceil(strlen($r['html']) / 1024),
+            $caminho !== '' ? mb_substr($caminho, 0, 60, 'UTF-8') : '?'
+        );
     }
 
     /** Extrai os dados do HTML (publico pra testar sem rede). */

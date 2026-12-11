@@ -17,6 +17,23 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 202 - 2026-12-11
+
+**KADOSYS Hub: comparador reconhece mais formatos na página do produto**
+
+- Teste em produção: a página do produto foi baixada, mas veio "sem
+  anúncios na página" em todos os produtos.
+- Novos formatos reconhecidos na página: campo `item_id` de formulário
+  e, quando nenhum formato conhecido aparece, qualquer código de anúncio
+  (MLB com 9 a 11 dígitos; produtos do catálogo têm 7 ou 8).
+- Quando o site manda para verificação de conta, login ou captcha, isso
+  é tratado como bloqueio, com o endereço no diagnóstico.
+- O diagnóstico "sem anúncios na página" agora mostra o título da
+  página, o tamanho e o endereço final, para saber o que o Mercado
+  Livre devolveu ao servidor.
+
+---
+
 ## Ajuste 201 - 2026-12-11
 
 **KADOSYS Hub: comparador lê os vendedores na página do produto do catálogo**
