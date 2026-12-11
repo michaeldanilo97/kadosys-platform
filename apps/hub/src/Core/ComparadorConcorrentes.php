@@ -86,6 +86,12 @@ final class ComparadorConcorrentes
     /** @var array<string, ?array> cache de produtos do catalogo */
     private array $produtos = [];
 
+    /** Recusas guardadas (403) - o endpoint e pulado ate expirar. */
+    private const ARQUIVO_RECUSAS = 'kadosys_hub_ml_recusas.json';
+    private const RECUSA_TTL = 6 * 3600;
+
+    private bool $avisouBuscaPulada = false;
+
     private string $meuId = '';
     private int $meuVendedor = 0;
     private string $siteId = 'MLB';
@@ -115,6 +121,12 @@ final class ComparadorConcorrentes
 
         if ($modo !== 'auto' && $termo === '') {
             $modo = 'auto';
+        }
+
+        // So numeros (8 a 14 digitos) e um codigo de barras, qualquer que seja o modo escolhido.
+        if (in_array($modo, ['titulo', 'texto'], true) && preg_match('/^\d{8,14}$/', preg_replace('/[\s.-]+/', '', $termo) ?? '')) {
+            $modo = 'ean';
+            $this->passo('O texto informado é um código de barras: pesquisando como EAN.', true);
         }
 
         $sugestoes = ['titulo' => $this->textoDeBusca((string) ($meu['title'] ?? ''), 8), 'ean' => $this->codigoDeBarras($meu) ?? ''];
@@ -305,6 +317,8 @@ final class ComparadorConcorrentes
             return;
         }
 
+        $antes = count($this->candidatos);
+
         $this->buscarNoSite($completo, $categoriaId, 'Busca de anúncios por "' . $completo . '"');
 
         if (!$this->completo() && $categoriaId !== null && $categoriaId !== '') {
@@ -316,7 +330,9 @@ final class ComparadorConcorrentes
             $this->buscarNoCatalogo($completo);
         }
 
-        if (!$this->completo() && $curto !== $completo) {
+        // Titulo curto so se o completo nao achou nada (poupa o limite de
+        // requisicoes do Mercado Livre).
+        if (count($this->candidatos) === $antes && $curto !== $completo) {
             $this->buscarNoSite($curto, $categoriaId, 'Busca de anúncios por "' . $curto . '"');
 
             if (!$this->completo()) {
@@ -327,9 +343,26 @@ final class ComparadorConcorrentes
 
     private function buscarNoSite(string $texto, ?string $categoriaId, string $rotulo): void
     {
+        // A busca publica de anuncios costuma ser proibida (403) pra apps:
+        // depois da primeira recusa ela e pulada por algumas horas, pra nao
+        // gastar o limite de requisicoes.
+        if (self::recusado('busca_site')) {
+            if (!$this->avisouBuscaPulada) {
+                $this->passo('Busca de anúncios do site: o Mercado Livre não libera para este app (recusou com 403) - pulada.', false);
+                $this->avisouBuscaPulada = true;
+            }
+
+            return;
+        }
+
         $resposta = $this->api->buscarNoSite($this->siteId, $texto, $categoriaId, 30);
 
         if ($resposta['status'] !== 200) {
+            if ($resposta['status'] === 403) {
+                self::marcarRecusa('busca_site');
+                $this->avisouBuscaPulada = true;
+            }
+
             $this->passo($rotulo . ': ' . $this->recusa($resposta), false);
 
             return;
@@ -1215,6 +1248,27 @@ final class ComparadorConcorrentes
     }
 
     // ------------------------------------------------------------------
+
+    private static function arquivoRecusas(): string
+    {
+        return rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . self::ARQUIVO_RECUSAS;
+    }
+
+    private static function recusado(string $chave): bool
+    {
+        $dados = @json_decode((string) @file_get_contents(self::arquivoRecusas()), true);
+
+        return is_array($dados) && isset($dados[$chave]) && (int) $dados[$chave] > time();
+    }
+
+    private static function marcarRecusa(string $chave): void
+    {
+        $arquivo = self::arquivoRecusas();
+        $dados = @json_decode((string) @file_get_contents($arquivo), true);
+        $dados = is_array($dados) ? $dados : [];
+        $dados[$chave] = time() + self::RECUSA_TTL;
+        @file_put_contents($arquivo, json_encode($dados), LOCK_EX);
+    }
 
     private function passo(string $texto, bool $ok): void
     {

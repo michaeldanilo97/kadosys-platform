@@ -23,6 +23,9 @@ final class MercadoLivreClient
      */
     public const MULTIGET_MAX = 20;
 
+    /** Esperas (segundos) antes de repetir uma leitura que voltou 429. */
+    private const ESPERAS_LIMITE = [1.0, 2.0];
+
     private string $clientId;
     private string $clientSecret;
     private string $redirectUri;
@@ -418,6 +421,27 @@ final class MercadoLivreClient
      */
     private function executar(string $method, string $path, array $headers, ?string $body): array
     {
+        // 429 (limite de requisicoes por minuto do Mercado Livre): espera
+        // e tenta de novo - so em leituras (GET), que podem repetir sem
+        // efeito colateral.
+        $esperas = $method === 'GET' ? self::ESPERAS_LIMITE : [];
+
+        while (true) {
+            [$resposta, $retryAfter] = $this->executarUmaVez($method, $path, $headers, $body);
+
+            if ($resposta['status'] !== 429 || $esperas === []) {
+                return $resposta;
+            }
+
+            $espera = array_shift($esperas);
+            usleep((int) (min(max($retryAfter ?? $espera, $espera), 3.0) * 1_000_000));
+        }
+    }
+
+    /** @return array{0: array{status:int, body:array}, 1: ?float} resposta e o Retry-After (segundos) */
+    private function executarUmaVez(string $method, string $path, array $headers, ?string $body): array
+    {
+        $retryAfter = null;
         $ch = curl_init($this->apiUrl . $path);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
@@ -425,6 +449,13 @@ final class MercadoLivreClient
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT => 25,
+            CURLOPT_HEADERFUNCTION => static function ($ch, string $linha) use (&$retryAfter): int {
+                if (stripos($linha, 'retry-after:') === 0 && is_numeric(trim(substr($linha, 12)))) {
+                    $retryAfter = (float) trim(substr($linha, 12));
+                }
+
+                return strlen($linha);
+            },
         ]);
 
         if ($body !== null) {
@@ -437,14 +468,14 @@ final class MercadoLivreClient
         curl_close($ch);
 
         if ($resposta === false) {
-            return ['status' => 0, 'body' => ['message' => 'Falha de conexão com o Mercado Livre: ' . $erroCurl]];
+            return [['status' => 0, 'body' => ['message' => 'Falha de conexão com o Mercado Livre: ' . $erroCurl]], null];
         }
 
         $decoded = json_decode((string) $resposta, true);
 
-        return [
+        return [[
             'status' => $status,
             'body' => is_array($decoded) ? $decoded : [],
-        ];
+        ], $retryAfter];
     }
 }
