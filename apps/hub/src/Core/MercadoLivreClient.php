@@ -19,7 +19,7 @@ final class MercadoLivreClient
 {
     /**
      * Limite do proprio Mercado Livre pra consulta de varios itens de
-     * uma vez (GET /items?ids=...).
+     * uma vez (GET /items/bulk?ids=..., antigo /items?ids=...).
      */
     public const MULTIGET_MAX = 20;
 
@@ -31,6 +31,9 @@ final class MercadoLivreClient
     private string $redirectUri;
     private string $authUrl;
     private string $apiUrl;
+
+    /** /items/bulk nao respondeu neste servidor: usa o /items?ids= antigo. */
+    private bool $semBulk = false;
 
     public function __construct(private ?string $accessToken = null)
     {
@@ -163,8 +166,13 @@ final class MercadoLivreClient
     }
 
     /**
-     * Detalhes de ate 20 itens numa chamada so. A resposta e uma lista
-     * de {code, body} - um por item, na mesma ordem dos IDs.
+     * Detalhes de ate 20 itens numa chamada so. Devolve SEMPRE uma lista
+     * de {code, body} - um por ID, na mesma ordem pedida.
+     *
+     * O Mercado Livre descontinuou /items?ids= (prazo 25/10/2026) em favor
+     * de /items/bulk?ids=. Usa o novo e, se ele nao responder neste
+     * servidor, cai no antigo. O formato da resposta e normalizado (lista
+     * {code, body}, lista de itens ou {results: [...]}) e casado pelo ID.
      *
      * @param array<int, string> $ids
      * @return array{status:int, body:array}
@@ -175,9 +183,75 @@ final class MercadoLivreClient
 
         // IDs do Mercado Livre sao so letras/numeros - a virgula vai crua
         // (codificada como %2C a API pode nao separar os IDs).
-        $ids = array_map(static fn ($id) => rawurlencode((string) $id), $ids);
+        $lista = implode(',', array_map(static fn ($id) => rawurlencode((string) $id), $ids));
 
-        return $this->request('GET', '/items?ids=' . implode(',', $ids));
+        if (!$this->semBulk) {
+            $resposta = $this->request('GET', '/items/bulk?ids=' . $lista);
+
+            if ($resposta['status'] === 200) {
+                return ['status' => 200, 'body' => self::normalizarLote($resposta['body'], $ids)];
+            }
+
+            if (in_array($resposta['status'], [401, 429], true)) {
+                return $resposta;
+            }
+
+            $this->semBulk = true;
+        }
+
+        $resposta = $this->request('GET', '/items?ids=' . $lista);
+
+        return $resposta['status'] === 200
+            ? ['status' => 200, 'body' => self::normalizarLote($resposta['body'], $ids)]
+            : $resposta;
+    }
+
+    /**
+     * @param array<int, string> $ids
+     * @return array<int, array{code:int, body:array}>
+     */
+    public static function normalizarLote(array $corpo, array $ids): array
+    {
+        $lista = isset($corpo['results']) && is_array($corpo['results']) ? $corpo['results'] : $corpo;
+        $porId = [];
+        $porPosicao = [];
+
+        foreach (array_values(array_is_list($lista) ? $lista : []) as $i => $entrada) {
+            if (!is_array($entrada)) {
+                continue;
+            }
+
+            if (array_key_exists('code', $entrada) || array_key_exists('body', $entrada)) {
+                $item = ['code' => (int) ($entrada['code'] ?? 200), 'body' => is_array($entrada['body'] ?? null) ? $entrada['body'] : []];
+            } else {
+                $item = ['code' => 200, 'body' => $entrada]; // o proprio item
+            }
+
+            $id = strtoupper((string) ($item['body']['id'] ?? ''));
+
+            if ($id !== '' && preg_match('/^ML[A-Z]\d+$/', $id)) {
+                $porId[$id] = $item;
+            }
+
+            $porPosicao[$i] = $item;
+        }
+
+        $saida = [];
+
+        foreach (array_values($ids) as $i => $id) {
+            $id = strtoupper((string) $id);
+            $naPosicao = $porPosicao[$i] ?? null;
+
+            // A posicao so vale se nao for de outro ID.
+            if ($naPosicao !== null) {
+                $idPosicao = strtoupper((string) ($naPosicao['body']['id'] ?? ''));
+                $naPosicao = $idPosicao === '' || $idPosicao === $id || !preg_match('/^ML[A-Z]\d+$/', $idPosicao) ? $naPosicao : null;
+            }
+
+            $saida[] = $porId[$id] ?? $naPosicao ?? ['code' => 404, 'body' => ['message' => "Item {$id} não veio na resposta", 'status' => 404]];
+        }
+
+        return $saida;
     }
 
     /** @return array{status:int, body:array} */
