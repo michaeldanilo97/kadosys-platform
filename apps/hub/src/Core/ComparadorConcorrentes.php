@@ -90,6 +90,9 @@ final class ComparadorConcorrentes
     private const ARQUIVO_RECUSAS = 'kadosys_hub_ml_recusas.json';
     private const RECUSA_TTL = 6 * 3600;
 
+    /** Fracao minima de palavras do texto que o nome do produto do catalogo precisa ter. */
+    private const SEMELHANCA_MINIMA = 0.25;
+
     private bool $avisouBuscaPulada = false;
     private bool $avisouItensPulados = false;
 
@@ -422,6 +425,16 @@ final class ComparadorConcorrentes
         $alvo = self::palavras($texto);
         usort($produtos, static fn ($a, $b) => self::semelhanca($alvo, (string) ($b['name'] ?? '')) <=> self::semelhanca($alvo, (string) ($a['name'] ?? '')));
 
+        // Descarta produtos sem relacao com o texto (pelo menos 1/4 das
+        // palavras em comum) - o catalogo devolve resultados mesmo assim.
+        $total = count($produtos);
+        $produtos = array_values(array_filter($produtos, static fn ($p) => self::semelhanca($alvo, (string) ($p['name'] ?? '')) >= self::SEMELHANCA_MINIMA));
+        $ignorados = $total - count($produtos);
+
+        if ($ignorados > 0) {
+            $this->passo("Catálogo por \"{$texto}\": {$ignorados} produto(s) com nome pouco parecido ignorado(s).", false);
+        }
+
         $n = 0;
 
         foreach (array_slice($produtos, 0, 6) as $produto) {
@@ -432,7 +445,7 @@ final class ComparadorConcorrentes
             }
         }
 
-        $this->passo(sprintf('Catálogo por "%s": %d produto(s), %d concorrente(s).', $texto, count($produtos), $n), $n > 0);
+        $this->passo(sprintf('Catálogo por "%s": %d produto(s) parecido(s), %d concorrente(s).', $texto, count($produtos), $n), $n > 0);
     }
 
     private function buscarPorLinks(string $texto): void
@@ -547,10 +560,21 @@ final class ComparadorConcorrentes
             $completo = $this->produtoCompleto($produtoId);
             $vencedor = $completo['buy_box_winner'] ?? $dadosProduto['buy_box_winner'] ?? null;
 
+            $nome = (string) ($completo['name'] ?? $dadosProduto['name'] ?? '');
+            $rotulo = 'Produto ' . $produtoId . ($nome !== '' ? ' "' . mb_substr($nome, 0, 70, 'UTF-8') . '"' : '');
+            $filhosQtd = count(is_array($completo['children_ids'] ?? null) ? $completo['children_ids'] : []);
+
             if (is_array($vencedor) && !empty($vencedor['item_id'])) {
-                $n += $this->adicionar($this->doProduto($vencedor, $produtoId, $completo ?? $dadosProduto)) ? 1 : 0;
+                $adicionou = $this->adicionar($this->doProduto($vencedor, $produtoId, $completo ?? $dadosProduto));
+                $n += $adicionou ? 1 : 0;
+
+                if (!$adicionou && (int) ($vencedor['seller_id'] ?? 0) === $this->meuVendedor) {
+                    $this->passo($rotulo . ': o "Comprar agora" é seu.', false);
+                }
             } elseif ($completo === null && $this->ultimaRecusaProduto !== null) {
-                $this->passo("Produto {$produtoId}: " . $this->recusa($this->ultimaRecusaProduto), false);
+                $this->passo($rotulo . ': ' . $this->recusa($this->ultimaRecusaProduto), false);
+            } else {
+                $this->passo($rotulo . ': sem vendedor no "Comprar agora" (nenhum anúncio disputando este produto)' . ($filhosQtd > 0 ? " - consultando as {$filhosQtd} variação(ões)." : '.'), false);
             }
         }
 

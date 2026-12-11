@@ -17,6 +17,23 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 199 - 2026-12-11
+
+**KADOSYS Hub: comparador com diagnóstico por produto e filtro de semelhança**
+
+- Teste em produção com EAN: o catálogo achou o produto, mas veio "0
+  concorrente(s)" sem explicar o motivo. Agora o diagnóstico "Como
+  procuramos" mostra, para cada produto do catálogo consultado, o
+  **nome** e se ele tem vendedor no "Comprar agora". Também avisa quando
+  o produto não tem nenhum anúncio disputando a página, quantas
+  variações foram consultadas e se o "Comprar agora" é seu.
+- Na busca do catálogo por texto, os produtos com nome sem relação com
+  o texto pesquisado (menos de 1/4 das palavras em comum) são
+  **descartados**, para não comparar com itens aleatórios. O diagnóstico
+  mostra quantos foram ignorados.
+
+---
+
 ## Ajuste 198 - 2026-12-11
 
 **KADOSYS Hub: concorrentes pelo vendedor do "Comprar agora" do catálogo**
