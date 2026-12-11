@@ -32,7 +32,7 @@ final class DiagnosticoMl
      * @param array<int, string> $meusItens alguns codigos de anuncios da conta
      * @return array{testes: array, escopos: array<int, string>, escopos_mp: array<int, string>, app: array}
      */
-    public function executar(array $meusItens): array
+    public function executar(array $meusItens, ?string $itemConcorrente = null): array
     {
         $site = rawurlencode($this->siteId);
 
@@ -72,9 +72,9 @@ final class DiagnosticoMl
         $busca = $this->testar('Busca de anúncios (com token)', "/sites/{$site}/search{$q}", fn (array $b) => $this->resumoBusca($b));
         $publica = $this->api->semToken()->consultar("/sites/{$site}/search{$q}");
         $this->registrar('Busca de anúncios (sem token, pública)', "/sites/{$site}/search{$q}", $publica, $publica['status'] === 200 ? $this->resumoBusca($publica['body']) : null);
-        $this->testar('Busca pelos anúncios da sua conta', "/sites/{$site}/search?seller_id={$this->mlUserId}&limit=1", fn (array $b) => $this->resumoBusca($b));
+        $this->testar('Lista dos seus anúncios (/users/{id}/items/search)', "/users/{$this->mlUserId}/items/search?limit=1", fn (array $b) => $this->resumoBusca($b));
 
-        $outroItem = null;
+        $outroItem = $itemConcorrente;
 
         foreach ([$busca, $publica] as $r) {
             foreach (($r['status'] === 200 ? $r['body']['results'] ?? [] : []) as $res) {
@@ -120,16 +120,28 @@ final class DiagnosticoMl
         $meus = array_slice(array_values($meusItens), 0, 2);
 
         if ($meus !== []) {
+            foreach ($meus as $meu) {
+                $this->testar('Preço para ganhar do seu anúncio ' . $meu, '/items/' . rawurlencode($meu) . '/price_to_win?siteId=' . $site . '&version=v2', static function (array $b) {
+                    $vencedor = is_array($b['winner'] ?? null) ? $b['winner'] : [];
+
+                    return 'Status: ' . ($b['status'] ?? '?')
+                        . (isset($b['price_to_win']) && is_numeric($b['price_to_win']) ? '; preço para ganhar R$ ' . number_format((float) $b['price_to_win'], 2, ',', '.') : '')
+                        . (!empty($vencedor['item_id']) ? '; vencedor ' . $vencedor['item_id'] . (isset($vencedor['price']) ? ' a R$ ' . number_format((float) $vencedor['price'], 2, ',', '.') : '') : '')
+                        . '.';
+                });
+            }
+
             $this->testar('Seus anúncios em lote (/items/bulk)', '/items/bulk?ids=' . implode(',', array_map('rawurlencode', $meus)), fn (array $b) => $this->resumoLote($b));
             $this->testes[count($this->testes) - 1]['ok'] = $this->testes[count($this->testes) - 1]['status'] === 200 && $this->ultimoLoteOk;
         }
 
         if ($outroItem !== null) {
             $this->testar('Anúncio de outro vendedor (' . $outroItem . ')', '/items/' . rawurlencode($outroItem), static fn (array $b) => 'Liberado: "' . mb_substr((string) ($b['title'] ?? ''), 0, 60, 'UTF-8') . '".');
+            $this->testar('Descrição do anúncio de outro vendedor', '/items/' . rawurlencode($outroItem) . '/description', static fn (array $b) => 'Liberada: ' . mb_strlen(trim((string) ($b['plain_text'] ?? $b['text'] ?? '')), 'UTF-8') . ' caractere(s).');
             $this->testar('Anúncio de outro vendedor em lote', '/items/bulk?ids=' . rawurlencode($outroItem), fn (array $b) => $this->resumoLote($b));
             $this->testes[count($this->testes) - 1]['ok'] = $this->testes[count($this->testes) - 1]['status'] === 200 && $this->ultimoLoteOk;
         } else {
-            $this->testes[] = ['nome' => 'Anúncio de outro vendedor', 'caminho' => '-', 'status' => 0, 'ok' => false, 'resumo' => 'Não testado: nenhuma busca acima trouxe um anúncio de outro vendedor.', 'detalhe' => ''];
+            $this->testes[] = ['nome' => 'Anúncio de outro vendedor', 'caminho' => '-', 'status' => 0, 'ok' => false, 'resumo' => 'Não testado: nenhuma busca acima trouxe um anúncio de outro vendedor. Cole o código ou link de um concorrente no campo acima e teste de novo.', 'detalhe' => ''];
         }
 
         return [

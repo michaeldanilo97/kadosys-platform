@@ -7,6 +7,7 @@ use Hub\Models\ContaMl;
  * @var ContaMl $conta
  * @var array|null $resultado
  * @var string $relatorio
+ * @var string $concorrente
  */
 $basePath = $config['base_path'] ?? '';
 $e = static fn (?string $v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
@@ -20,6 +21,14 @@ $e = static fn (?string $v): string => htmlspecialchars((string) $v, ENT_QUOTES,
         </div>
         <a href="<?= $basePath ?>/dashboard/contas/<?= $conta->id ?>/diagnostico" class="btn-k btn-k-outline"><i class="bi bi-arrow-repeat"></i> Testar de novo</a>
     </div>
+
+    <form method="GET" action="<?= $basePath ?>/dashboard/contas/<?= $conta->id ?>/diagnostico" class="glass-card hub-diag-form">
+        <label for="diag-concorrente">Testar a leitura de um anúncio de <strong>outro vendedor</strong> (opcional): cole o link ou o código MLB</label>
+        <div>
+            <input id="diag-concorrente" name="concorrente" type="text" maxlength="500" value="<?= $e($concorrente) ?>" placeholder="https://produto.mercadolivre.com.br/MLB-... ou MLB1234567890">
+            <button type="submit" class="btn-k btn-k-grad"><i class="bi bi-play-fill"></i> Testar</button>
+        </div>
+    </form>
 
     <?php if ($resultado === null): ?>
         <div class="glass-card"><p class="hub-conta-erro"><i class="bi bi-exclamation-triangle"></i> A conta precisa estar conectada para o diagnóstico. Reconecte em Contas Mercado Livre.</p></div>
