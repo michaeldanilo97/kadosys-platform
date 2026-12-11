@@ -379,6 +379,76 @@ final class MercadoLivreClient
     }
 
     /**
+     * "Referencias de precos" do MEU anuncio: preco sugerido, o menor preco
+     * e o grafico com anuncios parecidos (de outros vendedores) e seus
+     * precos. O Mercado Livre documenta dois caminhos: tenta os dois.
+     *
+     * @return array{status:int, body:array, caminho?:string}
+     */
+    public function referenciasDePreco(string $itemId): array
+    {
+        $resposta = ['status' => 0, 'body' => []];
+
+        foreach (['/suggestions/items/', '/marketplace/benchmarks/items/'] as $base) {
+            $caminho = $base . rawurlencode($itemId) . '/details';
+            $resposta = $this->request('GET', $caminho) + ['caminho' => $caminho];
+
+            if ($resposta['status'] === 200 || in_array($resposta['status'], [401, 429], true)) {
+                return $resposta;
+            }
+        }
+
+        return $resposta;
+    }
+
+    /**
+     * Anuncios parecidos de uma resposta de referencias de precos
+     * (campo "graph" e variacoes do formato).
+     *
+     * @return array<int, array{id:string, price:?float, title:?string, sold_quantity:?int, permalink:?string, thumbnail:?string}>
+     */
+    public static function anunciosDasReferencias(array $corpo): array
+    {
+        $listas = [];
+
+        foreach (['graph', 'items', 'comparables', 'similar_items', 'competitors'] as $campo) {
+            if (is_array($corpo[$campo] ?? null)) {
+                $listas[] = $corpo[$campo];
+            }
+        }
+
+        $saida = [];
+
+        foreach ($listas as $lista) {
+            foreach ($lista as $e) {
+                if (!is_array($e)) {
+                    continue;
+                }
+
+                $info = is_array($e['info'] ?? null) ? $e['info'] : [];
+                $id = strtoupper((string) ($e['id'] ?? $e['item_id'] ?? $info['id'] ?? $info['item_id'] ?? ''));
+
+                if (!preg_match('/^ML[A-Z]\d{6,15}$/', $id) || isset($saida[$id])) {
+                    continue;
+                }
+
+                $preco = $e['price']['amount'] ?? $e['price'] ?? $info['price'] ?? null;
+
+                $saida[$id] = [
+                    'id' => $id,
+                    'price' => is_numeric($preco) ? (float) $preco : null,
+                    'title' => isset($info['title']) || isset($e['title']) ? (string) ($info['title'] ?? $e['title']) : null,
+                    'sold_quantity' => isset($info['sold_quantity']) || isset($e['sold_quantity']) ? (int) ($info['sold_quantity'] ?? $e['sold_quantity']) : null,
+                    'permalink' => isset($info['permalink']) ? (string) $info['permalink'] : null,
+                    'thumbnail' => isset($info['thumbnail']) ? (string) $info['thumbnail'] : null,
+                ];
+            }
+        }
+
+        return array_values($saida);
+    }
+
+    /**
      * "Mais vendidos" de uma categoria (/highlights/{site}/category/{id}):
      * ate 20 posicoes, cada uma um anuncio (ITEM), produto do catalogo
      * (PRODUCT) ou "user product" (USER_PRODUCT).

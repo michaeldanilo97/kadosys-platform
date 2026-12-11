@@ -137,6 +137,10 @@ final class ComparadorConcorrentes
     /** @var array<string, array> anuncios ja lidos por inteiro (mais vendidos) */
     private array $itensLidos = [];
 
+    private ?float $precoSugerido = null;
+
+    private bool $referenciasLidas = false;
+
     /** @var array<string, bool> */
     private array $categoriasVistas = [];
 
@@ -194,6 +198,12 @@ final class ComparadorConcorrentes
             default => $this->buscarAutomatico($meu, $sugestoes),
         };
 
+        // Anuncios parecidos das "Referencias de precos" (com preco e link
+        // reais) completam qualquer pesquisa.
+        if (!$this->completo() && !in_array($modo, ['links', 'pagina'], true)) {
+            $this->buscarPorReferencias();
+        }
+
         if ($this->candidatos === []) {
             return $base + [
                 'ok' => false,
@@ -240,6 +250,16 @@ final class ComparadorConcorrentes
         $palavras = $this->compararTitulos($fichaMinha, $fichas);
 
         [$melhorias, $fortes] = $this->analisar($fichaMinha, $fichas, $atributos, $palavras);
+
+        $meuPreco = isset($meu['price']) && is_numeric($meu['price']) ? (float) $meu['price'] : null;
+
+        if ($this->precoSugerido !== null && $meuPreco !== null && $meuPreco > $this->precoSugerido * 1.01) {
+            array_unshift($melhorias, [
+                'nivel' => 'alta',
+                'titulo' => 'Preço acima do sugerido pelo Mercado Livre: ' . self::moeda($this->precoSugerido),
+                'detalhe' => sprintf('Seu preço é %s (%d%% acima). A sugestão vem das "Referências de preços" do Mercado Livre, calculada com anúncios parecidos.', self::moeda($meuPreco), (int) round(($meuPreco / $this->precoSugerido - 1) * 100)),
+            ]);
+        }
 
         foreach (array_reverse($this->dicasDisputa) as $dica) {
             array_unshift($melhorias, ['nivel' => 'alta', 'titulo' => 'Ganhe o "Comprar agora": ' . $dica, 'detalhe' => 'Sugestão do próprio Mercado Livre para o seu anúncio de catálogo ganhar a disputa.']);
@@ -316,7 +336,11 @@ final class ComparadorConcorrentes
     {
         $produtoId = (string) ($meu['catalog_product_id'] ?? '');
 
-        if ($produtoId !== '' || !empty($meu['catalog_listing'])) {
+        // Anuncios parecidos que o proprio Mercado Livre usa pra sugerir o
+        // preco: sao concorrentes reais, com preco.
+        $this->buscarPorReferencias();
+
+        if (!$this->completo() && ($produtoId !== '' || !empty($meu['catalog_listing']))) {
             $this->disputaCatalogo($produtoId);
         }
 
@@ -340,6 +364,50 @@ final class ComparadorConcorrentes
         if (!$this->completo()) {
             $this->buscarMaisVendidos((string) ($meu['category_id'] ?? ''), (string) ($meu['title'] ?? ''));
         }
+    }
+
+    /** Concorrentes das "Referencias de precos" do meu anuncio. */
+    private function buscarPorReferencias(): void
+    {
+        if ($this->referenciasLidas) {
+            return;
+        }
+
+        $this->referenciasLidas = true;
+        $r = $this->api->referenciasDePreco($this->meuId);
+
+        if ($r['status'] !== 200) {
+            $this->passo('Referências de preços do seu anúncio: ' . ($r['status'] === 404 ? 'o Mercado Livre não tem referência para ele.' : $this->recusa($r)), false);
+
+            return;
+        }
+
+        $b = is_array($r['body']) ? $r['body'] : [];
+        $sugerido = $b['suggested_price']['amount'] ?? $b['suggested_price'] ?? null;
+        $menor = $b['lowest_price']['amount'] ?? $b['lowest_price'] ?? null;
+
+        if (is_numeric($sugerido)) {
+            $this->precoSugerido = (float) $sugerido;
+        }
+
+        $n = 0;
+        $anuncios = MercadoLivreClient::anunciosDasReferencias($b);
+
+        foreach ($anuncios as $a) {
+            if ($this->completo()) {
+                break;
+            }
+
+            $n += $this->adicionar($a) ? 1 : 0;
+        }
+
+        $this->passo(sprintf(
+            'Referências de preços do seu anúncio%s%s: %d anúncio(s) parecido(s), %d concorrente(s).',
+            is_numeric($sugerido) ? ' - preço sugerido ' . self::moeda((float) $sugerido) : '',
+            is_numeric($menor) ? ', menor preço ' . self::moeda((float) $menor) : '',
+            count($anuncios),
+            $n
+        ), $n > 0 || is_numeric($sugerido));
     }
 
     /**
@@ -1462,6 +1530,7 @@ final class ComparadorConcorrentes
             'thumbnail' => (string) ($item['secure_thumbnail'] ?? $item['thumbnail'] ?? ''),
             'vendedor' => ($vendedor['nickname'] ?? '') !== '' ? $vendedor['nickname'] : (string) ($item['_vendedor_nome'] ?? ''),
             'patrocinado' => !empty($item['_patrocinado']),
+            'produto' => !empty($item['_produto']),
             // [nota, quantidade]; null = nao sabemos
             'avaliacao' => array_key_exists('_avaliacoes', $item) ? [isset($item['_nota']) ? (float) $item['_nota'] : null, (int) $item['_avaliacoes']] : (isset($item['_nota']) ? [(float) $item['_nota'], 0] : null),
             'reputacao' => $vendedor['reputacao'] ?? '',
@@ -1500,6 +1569,7 @@ final class ComparadorConcorrentes
             'preco' => $f['preco'],
             'parcial' => $f['parcial'],
             'patrocinado' => $f['patrocinado'],
+            'produto' => $f['produto'],
         ];
     }
 

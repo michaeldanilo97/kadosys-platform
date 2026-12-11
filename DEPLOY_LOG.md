@@ -17,6 +17,24 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 210 - 2026-12-11
+
+**KADOSYS Hub: concorrentes com preço e link reais (Referências de preços)**
+
+- Comparar com concorrentes: usa primeiro as **Referências de preços**
+  do seu anúncio (`/suggestions/items/{id}/details`, com
+  `/marketplace/benchmarks/items/{id}/details` como alternativa). O
+  Mercado Livre lista ali os anúncios parecidos que usa para sugerir o
+  preço; o Hub lê cada um em lote (`/items/bulk`), com preço, frete,
+  vendedor, fotos e link reais. Vale em todos os modos, menos "links" e
+  "página".
+- Se o seu preço está acima do **preço sugerido** pelo Mercado Livre,
+  isso aparece como a primeira melhoria.
+- Cada coluna ganhou o botão **"Ver anúncio ↗"** (ou "Ver produto ↗"
+  para produto do catálogo), que abre o anúncio no Mercado Livre.
+- Diagnóstico da API: novo teste das Referências de preços dos seus
+  anúncios.
+
 ## Ajuste 209 - 2026-12-11
 
 **KADOSYS Hub: mais vendidos que são produtos do catálogo**

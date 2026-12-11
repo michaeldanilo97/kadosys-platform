@@ -230,6 +230,7 @@
             el('span', { classe: 'hub-cmp-titulo' }, [titulo]),
             el('strong', { classe: 'hub-cmp-preco', texto: f.preco !== null && f.preco !== undefined ? moeda(f.preco) : 'Preço n/d' }),
             f.vendedor ? el('small', { texto: f.vendedor + (f.reputacao ? ' · ' + f.reputacao : '') }) : null,
+            url ? el('a', { classe: 'hub-cmp-link', href: url, target: '_blank', rel: 'noopener', texto: (meu ? 'Ver meu anúncio' : (f.produto ? 'Ver produto' : 'Ver anúncio')) + ' ↗' }) : null,
             el('span', { classe: 'hub-cmp-placar' }, [
                 el('span', { title: 'Pontos fortes' }, [marca('sim'), ' ' + placar.sim]),
                 el('span', { title: 'Atenção' }, [marca('alerta'), ' ' + placar.alerta]),
