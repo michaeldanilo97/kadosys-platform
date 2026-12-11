@@ -46,6 +46,7 @@ $router->get('/dashboard', [DashboardController::class, 'index'], [AuthMiddlewar
 // desenvolvedores do Mercado Livre (ver config/mercadolivre.php).
 $router->get('/dashboard/contas', [ContaMlController::class, 'index'], [AuthMiddleware::class]);
 $router->post('/dashboard/contas/{id}/desconectar', [ContaMlController::class, 'desconectar'], [AuthMiddleware::class]);
+$router->get('/dashboard/contas/{id}/diagnostico', [ContaMlController::class, 'diagnostico'], [AuthMiddleware::class]);
 $router->get('/dashboard/mercadolivre/conectar', [ContaMlController::class, 'conectar'], [AuthMiddleware::class]);
 $router->get('/dashboard/mercadolivre/callback', [ContaMlController::class, 'callback'], [AuthMiddleware::class]);
 

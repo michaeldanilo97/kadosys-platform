@@ -17,6 +17,31 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 206 - 2026-12-11
+
+**KADOSYS Hub: Diagnóstico da API do Mercado Livre**
+
+- Novo botão em Contas Mercado Livre (ícone de atividade em cada conta
+  conectada): `/dashboard/contas/{id}/diagnostico`. Ele testa pelo
+  servidor, com o token da conta, cada recurso que o Hub usa:
+  - `/users/me`;
+  - **`/applications/{App ID}`**, com os escopos do aplicativo e um
+    alerta se houver escopos do Mercado Pago (`urn:mp:...`). Desde
+    30/08/2026 o Mercado Livre exige aplicativos separados;
+  - `/sites/MLB/search` com token e sem token, e a busca por
+    `seller_id`;
+  - catálogo: busca de produtos, `/products/{id}` (buy_box_winner) e
+    `/products/{id}/items`;
+  - `/items/bulk` dos seus anúncios e a leitura de um anúncio de outro
+    vendedor (`/items/{id}` e `/items/bulk`).
+- Cada teste mostra o HTTP, um resumo e a resposta do Mercado Livre.
+  No fim vem um **relatório em texto para colar no chamado do suporte**,
+  sem tokens.
+- A busca de anúncios (`/sites/MLB/search`), quando recusada com o token
+  (403), agora tenta de novo como busca pública, sem token.
+
+---
+
 ## Ajuste 205 - 2026-12-11
 
 **KADOSYS Hub: comparação com a primeira página do Mercado Livre (estilo "planos")**

@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Hub\Core;
+
+/**
+ * Diagnostico da API do Mercado Livre para uma conta conectada (Contas >
+ * "Diagnostico da API"): testa, de dentro do servidor e com o token da
+ * conta, cada recurso que o Hub usa e mostra o que o Mercado Livre
+ * respondeu. Serve pra saber o que esta liberado pro aplicativo e pra
+ * abrir chamado no suporte do Mercado Livre com os dados certos.
+ *
+ * Inclui a consulta do proprio aplicativo (/applications/{app_id}): os
+ * escopos "urn:mp:..." indicam aplicativo misturado com o Mercado Pago,
+ * que o Mercado Livre pediu pra separar (desde 30/08/2026).
+ */
+final class DiagnosticoMl
+{
+    private const TERMO_TESTE = 'fone bluetooth';
+
+    /** @var array<int, array{nome:string, caminho:string, status:int, ok:bool, resumo:string, detalhe:string}> */
+    private array $testes = [];
+
+    private bool $ultimoLoteOk = false;
+
+    public function __construct(private readonly MercadoLivreClient $api, private readonly int $mlUserId, private readonly string $siteId = 'MLB')
+    {
+    }
+
+    /**
+     * @param array<int, string> $meusItens alguns codigos de anuncios da conta
+     * @return array{testes: array, escopos: array<int, string>, escopos_mp: array<int, string>, app: array}
+     */
+    public function executar(array $meusItens): array
+    {
+        $site = rawurlencode($this->siteId);
+
+        // 1. Token / usuario
+        $this->testar('Token da conta (usuário)', '/users/me', function (array $b) {
+            return 'Conta ' . ($b['nickname'] ?? '?') . ' (ID ' . ($b['id'] ?? '?') . ').';
+        });
+
+        // 2. Aplicativo e escopos
+        $app = $this->api->aplicativo();
+        $escopos = [];
+
+        foreach ((array) ($app['body']['scopes'] ?? []) as $escopo) {
+            if (is_string($escopo)) {
+                $escopos[] = $escopo;
+            }
+        }
+
+        $escoposMp = array_values(array_filter($escopos, static fn ($e) => str_starts_with($e, 'urn:mp:')));
+        $this->registrar(
+            'Aplicativo (App ID ' . $this->api->appId() . ')',
+            '/applications/' . $this->api->appId(),
+            $app,
+            $app['status'] === 200
+                ? sprintf(
+                    '"%s" - %d escopo(s)%s.',
+                    (string) ($app['body']['name'] ?? '?'),
+                    count($escopos),
+                    $escoposMp !== [] ? ', ATENÇÃO: ' . count($escoposMp) . ' escopo(s) do Mercado Pago (urn:mp:...) - o aplicativo precisa ser separado' : ', nenhum escopo do Mercado Pago (urn:mp:)'
+                )
+                : null,
+            $app['status'] === 200 && $escoposMp === []
+        );
+
+        // 3. Busca de anuncios (com e sem token)
+        $q = '?q=' . rawurlencode(self::TERMO_TESTE) . '&limit=3';
+        $busca = $this->testar('Busca de anúncios (com token)', "/sites/{$site}/search{$q}", fn (array $b) => $this->resumoBusca($b));
+        $publica = $this->api->semToken()->consultar("/sites/{$site}/search{$q}");
+        $this->registrar('Busca de anúncios (sem token, pública)', "/sites/{$site}/search{$q}", $publica, $publica['status'] === 200 ? $this->resumoBusca($publica['body']) : null);
+        $this->testar('Busca pelos anúncios da sua conta', "/sites/{$site}/search?seller_id={$this->mlUserId}&limit=1", fn (array $b) => $this->resumoBusca($b));
+
+        $outroItem = null;
+
+        foreach ([$busca, $publica] as $r) {
+            foreach (($r['status'] === 200 ? $r['body']['results'] ?? [] : []) as $res) {
+                if (is_array($res) && !empty($res['id']) && (int) ($res['seller']['id'] ?? 0) !== $this->mlUserId) {
+                    $outroItem = (string) $res['id'];
+                    break 2;
+                }
+            }
+        }
+
+        // 4. Catalogo
+        $produtos = $this->testar('Catálogo: busca de produtos', "/products/search?status=active&site_id={$site}&q=" . rawurlencode(self::TERMO_TESTE . ' jbl') . '&limit=3', function (array $b) {
+            $ids = array_map(static fn ($p) => (string) ($p['id'] ?? ''), array_filter((array) ($b['results'] ?? []), 'is_array'));
+
+            return count($ids) . ' produto(s): ' . implode(', ', array_slice($ids, 0, 3)) . '.';
+        });
+        $produtoId = (string) ($produtos['body']['results'][0]['id'] ?? '');
+
+        if ($produtoId !== '') {
+            $produto = $this->testar('Catálogo: página do produto (vendedor do "Comprar agora")', '/products/' . rawurlencode($produtoId), function (array $b) use (&$outroItem) {
+                $vencedor = $b['buy_box_winner'] ?? null;
+
+                if (is_array($vencedor) && !empty($vencedor['item_id'])) {
+                    $outroItem ??= (string) $vencedor['item_id'];
+
+                    return 'Produto "' . mb_substr((string) ($b['name'] ?? ''), 0, 60, 'UTF-8') . '": quem ganha é ' . $vencedor['item_id'] . ' a R$ ' . number_format((float) ($vencedor['price'] ?? 0), 2, ',', '.') . '.';
+                }
+
+                return 'Produto "' . mb_substr((string) ($b['name'] ?? ''), 0, 60, 'UTF-8') . '": o Mercado Livre NÃO informou o vendedor do "Comprar agora" (campo buy_box_winner ' . (array_key_exists('buy_box_winner', $b) ? 'vazio' : 'ausente') . ').';
+            });
+            $produtoOk = $produto['status'] === 200 && !empty($produto['body']['buy_box_winner']['item_id']);
+            $this->testes[count($this->testes) - 1]['ok'] = $produtoOk;
+
+            $this->testar('Catálogo: anúncios do produto', '/products/' . rawurlencode($produtoId) . '/items?limit=3', function (array $b) use (&$outroItem) {
+                $ids = array_map(static fn ($r) => (string) ($r['item_id'] ?? ''), array_filter((array) ($b['results'] ?? []), 'is_array'));
+                $outroItem ??= $ids[0] ?? null;
+
+                return count($ids) . ' anúncio(s): ' . implode(', ', array_slice($ids, 0, 3)) . '.';
+            });
+        }
+
+        // 5. Leitura de anuncios
+        $meus = array_slice(array_values($meusItens), 0, 2);
+
+        if ($meus !== []) {
+            $this->testar('Seus anúncios em lote (/items/bulk)', '/items/bulk?ids=' . implode(',', array_map('rawurlencode', $meus)), fn (array $b) => $this->resumoLote($b));
+            $this->testes[count($this->testes) - 1]['ok'] = $this->testes[count($this->testes) - 1]['status'] === 200 && $this->ultimoLoteOk;
+        }
+
+        if ($outroItem !== null) {
+            $this->testar('Anúncio de outro vendedor (' . $outroItem . ')', '/items/' . rawurlencode($outroItem), static fn (array $b) => 'Liberado: "' . mb_substr((string) ($b['title'] ?? ''), 0, 60, 'UTF-8') . '".');
+            $this->testar('Anúncio de outro vendedor em lote', '/items/bulk?ids=' . rawurlencode($outroItem), fn (array $b) => $this->resumoLote($b));
+            $this->testes[count($this->testes) - 1]['ok'] = $this->testes[count($this->testes) - 1]['status'] === 200 && $this->ultimoLoteOk;
+        } else {
+            $this->testes[] = ['nome' => 'Anúncio de outro vendedor', 'caminho' => '-', 'status' => 0, 'ok' => false, 'resumo' => 'Não testado: nenhuma busca acima trouxe um anúncio de outro vendedor.', 'detalhe' => ''];
+        }
+
+        return [
+            'testes' => $this->testes,
+            'escopos' => $escopos,
+            'escopos_mp' => $escoposMp,
+            'app' => $app['status'] === 200 ? ['nome' => (string) ($app['body']['name'] ?? ''), 'id' => (string) ($app['body']['id'] ?? $this->api->appId())] : [],
+        ];
+    }
+
+    /** Relatorio em texto (pra colar no chamado do suporte). */
+    public static function relatorio(array $resultado, string $appId, int $mlUserId): string
+    {
+        $linhas = [
+            'Diagnóstico da API do Mercado Livre - KADOSYS Hub',
+            'Data: ' . date('d/m/Y H:i'),
+            'App ID: ' . $appId,
+            'Usuário (seller): ' . $mlUserId,
+            'Escopos do aplicativo: ' . ($resultado['escopos'] !== [] ? implode(', ', $resultado['escopos']) : 'não informados'),
+            '',
+        ];
+
+        foreach ($resultado['testes'] as $t) {
+            $linhas[] = sprintf('[%s] %s', $t['ok'] ? 'OK' : 'FALHA', $t['nome']);
+            $linhas[] = '  GET ' . $t['caminho'] . ($t['status'] > 0 ? ' -> HTTP ' . $t['status'] : '');
+            $linhas[] = '  ' . $t['resumo'];
+        }
+
+        return implode("\n", $linhas);
+    }
+
+    /** @return array{status:int, body:array} */
+    private function testar(string $nome, string $caminho, callable $resumir): array
+    {
+        $r = $this->api->consultar($caminho);
+        $this->registrar($nome, $caminho, $r, $r['status'] === 200 ? $resumir($r['body']) : null);
+
+        return $r;
+    }
+
+    private function registrar(string $nome, string $caminho, array $r, ?string $resumo, ?bool $ok = null): void
+    {
+        $detalhe = json_encode($r['body'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        $this->testes[] = [
+            'nome' => $nome,
+            'caminho' => $caminho,
+            'status' => (int) $r['status'],
+            'ok' => $ok ?? $r['status'] === 200,
+            'resumo' => $resumo ?? ('Recusado: ' . MercadoLivreClient::mensagemErro($r)),
+            'detalhe' => mb_substr($detalhe !== false ? $detalhe : '', 0, 700, 'UTF-8'),
+        ];
+    }
+
+    private function resumoBusca(array $b): string
+    {
+        $total = (int) ($b['paging']['total'] ?? 0);
+        $ids = array_map(static fn ($r) => (string) ($r['id'] ?? ''), array_filter((array) ($b['results'] ?? []), 'is_array'));
+
+        return sprintf('Liberada: %s resultado(s)%s.', number_format($total, 0, ',', '.'), $ids !== [] ? ' - ' . implode(', ', $ids) : '');
+    }
+
+    private function resumoLote(array $b): string
+    {
+        $entradas = isset($b['results']) && is_array($b['results']) ? $b['results'] : $b;
+        $codigos = [];
+
+        foreach ((array) $entradas as $e) {
+            if (is_array($e)) {
+                $codigos[] = (string) ($e['code'] ?? (isset($e['id']) ? 200 : '?'));
+            }
+        }
+
+        $this->ultimoLoteOk = $codigos !== [] && array_filter($codigos, static fn ($c) => $c !== '200') === [];
+
+        return 'Resposta por anúncio: ' . ($codigos !== [] ? implode(', ', array_map(static fn ($c) => 'HTTP ' . $c, $codigos)) : 'vazia') . '.';
+    }
+}

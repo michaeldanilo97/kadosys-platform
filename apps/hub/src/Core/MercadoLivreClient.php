@@ -398,7 +398,50 @@ final class MercadoLivreClient
             $query['category'] = $categoriaId;
         }
 
-        return $this->request('GET', '/sites/' . rawurlencode($siteId) . '/search?' . http_build_query($query));
+        $caminho = '/sites/' . rawurlencode($siteId) . '/search?' . http_build_query($query);
+        $resposta = $this->request('GET', $caminho);
+
+        // Recusada com o token do app: tenta como busca publica (sem token).
+        if ($resposta['status'] === 403 && $this->accessToken !== null) {
+            $publica = $this->semToken()->request('GET', $caminho);
+
+            if ($publica['status'] === 200) {
+                return $publica;
+            }
+        }
+
+        return $resposta;
+    }
+
+    /** O mesmo cliente sem access token (chamadas publicas). */
+    public function semToken(): self
+    {
+        $clone = clone $this;
+        $clone->accessToken = null;
+
+        return $clone;
+    }
+
+    /** App ID (client_id) do aplicativo configurado. */
+    public function appId(): string
+    {
+        return $this->clientId;
+    }
+
+    /** Dados do aplicativo (nome, escopos...). @return array{status:int, body:array} */
+    public function aplicativo(): array
+    {
+        return $this->request('GET', '/applications/' . rawurlencode($this->clientId));
+    }
+
+    /**
+     * GET livre - so pro diagnostico da API (Contas > Diagnostico).
+     *
+     * @return array{status:int, body:array}
+     */
+    public function consultar(string $caminho): array
+    {
+        return $this->request('GET', $caminho);
     }
 
     /** Ficha de atributos da categoria (nome, obrigatorio etc.). @return array{status:int, body:array} */

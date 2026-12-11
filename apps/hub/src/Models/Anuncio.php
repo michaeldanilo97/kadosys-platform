@@ -402,6 +402,18 @@ final class Anuncio
             ->execute($params);
     }
 
+    /** @return array<int, string> codigos MLB de alguns anuncios ativos da conta */
+    public static function idsMlDaConta(int $mlContaId, int $lojaId, int $limite): array
+    {
+        $stmt = Database::connection()->prepare(
+            "SELECT ml_item_id FROM anuncios WHERE ml_conta_id = :conta AND loja_id = :loja
+             ORDER BY (status = 'active') DESC, vendidos DESC LIMIT " . max(1, $limite)
+        );
+        $stmt->execute(['conta' => $mlContaId, 'loja' => $lojaId]);
+
+        return array_map('strval', $stmt->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
     /**
      * IDs (do Mercado Livre) dos anuncios dessa conta que nao vieram na
      * ultima varredura - ver SincronizadorAnuncios::concluir().

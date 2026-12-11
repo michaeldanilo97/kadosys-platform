@@ -2512,3 +2512,28 @@ body.hub-cmp-aberto { overflow: hidden; }
     cursor: grab;
     white-space: nowrap;
 }
+
+/* Diagnostico da API (Contas > Diagnostico) */
+.hub-diag { display: grid; gap: 0.5rem; }
+.hub-diag-item { border: 1px solid var(--glass-border); border-radius: 12px; padding: 0.6rem 0.85rem; }
+.hub-diag-item summary { display: grid; grid-template-columns: auto minmax(180px, 260px) 80px 1fr; gap: 0.7rem; align-items: center; cursor: pointer; list-style: none; }
+.hub-diag-item summary::-webkit-details-marker { display: none; }
+.hub-diag-marca { display: inline-flex; align-items: center; justify-content: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; color: #fff; font-weight: 800; font-size: 0.8rem; }
+.hub-diag-item.ok .hub-diag-marca { background: #10B981; }
+.hub-diag-item.falha .hub-diag-marca { background: #EF4444; }
+.hub-diag-nome { font-weight: 600; }
+.hub-diag-status { color: var(--text-dim); font-size: 0.82rem; font-family: monospace; }
+.hub-diag-resumo { font-size: 0.88rem; }
+.hub-diag-item.falha .hub-diag-resumo { color: #EF4444; }
+.hub-diag-caminho { margin: 0.6rem 0 0.3rem; font-family: monospace; font-size: 0.8rem; color: var(--text-dim); word-break: break-all; }
+.hub-diag-item pre { margin: 0; padding: 0.6rem; border-radius: 8px; background: var(--input-bg); font-size: 0.76rem; white-space: pre-wrap; word-break: break-all; max-height: 220px; overflow: auto; }
+.hub-diag-alerta { border-color: #EF4444; margin-bottom: 1rem; }
+.hub-diag-alerta h2, .hub-diag-escopos h2, .hub-diag-relatorio h2 { font-size: 1.05rem; margin: 0 0 0.5rem; }
+.hub-diag-alerta h2 i { color: #EF4444; }
+.hub-diag-escopos, .hub-diag-relatorio { margin-top: 1rem; }
+.hub-diag-relatorio textarea { width: 100%; font-family: monospace; font-size: 0.8rem; background: var(--input-bg); color: var(--text); border: 1px solid var(--glass-border); border-radius: 10px; padding: 0.7rem; }
+.hub-tag.vermelho { background: rgba(239, 68, 68, 0.14); color: #EF4444; }
+@media (max-width: 720px) {
+    .hub-diag-item summary { grid-template-columns: auto 1fr; }
+    .hub-diag-status, .hub-diag-resumo { grid-column: 2; }
+}

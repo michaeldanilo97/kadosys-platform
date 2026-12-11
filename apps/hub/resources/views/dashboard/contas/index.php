@@ -87,6 +87,9 @@ $data = static fn (?string $v): string => $v !== null ? (new DateTimeImmutable($
                         <?php elseif ($integracaoConfigurada): ?>
                             <a href="<?= $basePath ?>/dashboard/mercadolivre/conectar?reconectar=<?= $conta->id ?>" class="btn-k btn-k-grad"><i class="bi bi-link-45deg"></i> Reconectar</a>
                         <?php endif; ?>
+                        <?php if ($conta->conectada()): ?>
+                            <a href="<?= $basePath ?>/dashboard/contas/<?= $conta->id ?>/diagnostico" class="crud-icon-btn" title="Diagnóstico da API (o que o Mercado Livre libera pra esta conta)"><i class="bi bi-activity"></i></a>
+                        <?php endif; ?>
                         <?php if ($conta->permalink): ?>
                             <a href="<?= $e($conta->permalink) ?>" target="_blank" rel="noopener" class="crud-icon-btn" title="Ver perfil no Mercado Livre"><i class="bi bi-box-arrow-up-right"></i></a>
                         <?php endif; ?>
