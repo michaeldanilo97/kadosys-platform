@@ -147,13 +147,17 @@ final class DiagnosticoMl
         $categoria = ($categoria ?? '') !== '' ? $categoria : (string) ($produtos['body']['results'][0]['category_id'] ?? '');
 
         if ($categoria !== '') {
-            $this->testar('Mais vendidos da categoria ' . $categoria . ' (/highlights)', "/highlights/{$site}/category/" . rawurlencode($categoria), function (array $b) use (&$outroItem, $meusItens) {
+            $this->testar('Mais vendidos da categoria ' . $categoria . ' (/highlights)', "/highlights/{$site}/category/" . rawurlencode($categoria), function (array $b) use (&$outroItem, &$produtoMaisVendido, $meusItens) {
                 $tipos = [];
 
                 foreach ((array) ($b['content'] ?? []) as $p) {
                     if (is_array($p)) {
                         $tipo = (string) ($p['type'] ?? '?');
                         $tipos[$tipo] = ($tipos[$tipo] ?? 0) + 1;
+
+                        if ($tipo === 'PRODUCT' && !empty($p['id'])) {
+                            $produtoMaisVendido ??= (string) $p['id'];
+                        }
 
                         if ($tipo === 'ITEM' && !empty($p['id']) && !in_array((string) $p['id'], $meusItens, true)) {
                             $outroItem ??= (string) $p['id'];
@@ -163,6 +167,21 @@ final class DiagnosticoMl
 
                 return $tipos === [] ? 'Liberada, mas sem posições.' : 'Liberada: ' . implode(', ', array_map(static fn ($t, $n) => "{$n} {$t}", array_keys($tipos), $tipos)) . '.';
             });
+
+            if (($produtoMaisVendido ?? null) !== null) {
+                $this->testar('Mais vendido nº 1: vendedor do "Comprar agora" (' . $produtoMaisVendido . ')', '/products/' . rawurlencode($produtoMaisVendido), function (array $b) use (&$outroItem) {
+                    $vencedor = $b['buy_box_winner'] ?? null;
+                    $nome = mb_substr((string) ($b['name'] ?? ''), 0, 60, 'UTF-8');
+
+                    if (is_array($vencedor) && !empty($vencedor['item_id'])) {
+                        $outroItem ??= (string) $vencedor['item_id'];
+
+                        return "\"{$nome}\": quem ganha é {$vencedor['item_id']}.";
+                    }
+
+                    return "\"{$nome}\": sem vendedor no \"Comprar agora\" - o Hub usa título, " . count((array) ($b['pictures'] ?? [])) . ' foto(s) e ' . count((array) ($b['attributes'] ?? [])) . ' atributo(s) do produto.';
+                });
+            }
         }
 
         if ($outroItem !== null) {
