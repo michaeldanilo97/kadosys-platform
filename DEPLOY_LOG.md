@@ -17,6 +17,21 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 211 - 2026-12-11
+
+**KADOSYS Hub: leitura correta do /items/bulk e diagnóstico sem dados pessoais**
+
+- O `/items/bulk` devolve o código de cada anúncio em `status_code` (e
+  não em `code`): o Hub tratava como liberado (HTTP 200) um anúncio
+  recusado dentro do lote. Agora lê `status_code`, `code` ou o `status`
+  do corpo.
+- Diagnóstico da API:
+  - testa os dois caminhos das Referências de preços
+    (`/suggestions/...` e `/marketplace/benchmarks/...`) e mostra a
+    resposta de cada um;
+  - não mostra mais a resposta completa de `/users/me` (CPF, e-mail,
+    endereço e telefone).
+
 ## Ajuste 210 - 2026-12-11
 
 **KADOSYS Hub: concorrentes com preço e link reais (Referências de preços)**

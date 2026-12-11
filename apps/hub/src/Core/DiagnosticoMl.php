@@ -40,6 +40,9 @@ final class DiagnosticoMl
         $this->testar('Token da conta (usuário)', '/users/me', function (array $b) {
             return 'Conta ' . ($b['nickname'] ?? '?') . ' (ID ' . ($b['id'] ?? '?') . ').';
         });
+        // Sem dados pessoais (CPF, e-mail, endereco, telefone) na tela.
+        $ultimo = count($this->testes) - 1;
+        $this->testes[$ultimo]['detalhe'] = '';
 
         // 2. Aplicativo e escopos
         $app = $this->api->aplicativo();
@@ -132,7 +135,15 @@ final class DiagnosticoMl
             }
 
             foreach ($meus as $meu) {
-                $ref = $this->api->referenciasDePreco($meu);
+                $alternativa = $this->api->consultar('/marketplace/benchmarks/items/' . rawurlencode($meu) . '/details');
+                $ref = $this->api->consultar('/suggestions/items/' . rawurlencode($meu) . '/details') + ['caminho' => '/suggestions/items/' . $meu . '/details'];
+
+                if ($ref['status'] !== 200 && $alternativa['status'] === 200) {
+                    $ref = $alternativa + ['caminho' => '/marketplace/benchmarks/items/' . $meu . '/details'];
+                } elseif ($ref['status'] !== 200) {
+                    $this->registrar('Referências de preços (caminho alternativo) ' . $meu, '/marketplace/benchmarks/items/' . $meu . '/details', $alternativa, null);
+                }
+
                 $anuncios = $ref['status'] === 200 ? MercadoLivreClient::anunciosDasReferencias((array) $ref['body']) : [];
                 $sugerido = $ref['body']['suggested_price']['amount'] ?? $ref['body']['suggested_price'] ?? null;
                 $this->registrar(
@@ -286,10 +297,10 @@ final class DiagnosticoMl
 
         foreach ((array) $entradas as $e) {
             if (is_array($e)) {
-                $codigos[] = (string) ($e['code'] ?? (isset($e['id']) ? 200 : '?'));
                 $item = is_array($e['body'] ?? null) ? $e['body'] : $e;
+                $codigos[] = (string) ($e['status_code'] ?? $e['code'] ?? $item['status'] ?? (isset($item['id']) ? 200 : '?'));
 
-                if ($exemplo === '' && !empty($item['title'])) {
+                if ($exemplo === '' && !empty($item['title']) && !empty($item['id'])) {
                     $exemplo = sprintf(
                         ' Ex.: "%s" - R$ %s, vendedor %s, %d foto(s), %d atributo(s).',
                         mb_substr((string) $item['title'], 0, 50, 'UTF-8'),
