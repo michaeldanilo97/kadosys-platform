@@ -1,0 +1,274 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Hub\Core;
+
+/**
+ * Cliente minimalista da API do Mercado Livre (OAuth 2.0 + Items), via
+ * curl puro - sem SDK, mesmo padrao do Hub\Core\MercadoPagoClient.
+ *
+ * Esta classe so fala HTTP: nao sabe nada de banco. Quem guarda/renova
+ * os tokens de cada conta conectada e o Hub\Models\ContaMl
+ * (ver ContaMl::clienteAutenticado()).
+ *
+ * Documentacao: https://developers.mercadolivre.com.br/pt_br/autenticacao-e-autorizacao
+ *               https://developers.mercadolivre.com.br/pt_br/itens-e-buscas
+ */
+final class MercadoLivreClient
+{
+    /**
+     * Limite do proprio Mercado Livre pra consulta de varios itens de
+     * uma vez (GET /items?ids=...).
+     */
+    public const MULTIGET_MAX = 20;
+
+    private string $clientId;
+    private string $clientSecret;
+    private string $redirectUri;
+    private string $authUrl;
+    private string $apiUrl;
+
+    public function __construct(private ?string $accessToken = null)
+    {
+        $config = require dirname(__DIR__, 2) . '/config/mercadolivre.php';
+        $this->clientId = $config['client_id'];
+        $this->clientSecret = $config['client_secret'];
+        $this->redirectUri = $config['redirect_uri'];
+        $this->authUrl = $config['auth_url'];
+        $this->apiUrl = $config['api_url'];
+    }
+
+    public function configurado(): bool
+    {
+        return $this->clientId !== '' && $this->clientSecret !== '' && $this->redirectUri !== '';
+    }
+
+    /** Segredo usado pra derivar a chave de criptografia dos tokens (ver Cripto). */
+    public function segredo(): string
+    {
+        return $this->clientSecret;
+    }
+
+    public function comToken(string $accessToken): self
+    {
+        $clone = clone $this;
+        $clone->accessToken = $accessToken;
+
+        return $clone;
+    }
+
+    // ------------------------------------------------------------------
+    // OAuth
+    // ------------------------------------------------------------------
+
+    /**
+     * URL da tela de autorizacao do Mercado Livre, com PKCE (S256) -
+     * o code_verifier correspondente fica na sessao ate o callback.
+     */
+    public function urlAutorizacao(string $state, string $codeVerifier): string
+    {
+        $challenge = rtrim(strtr(base64_encode(hash('sha256', $codeVerifier, true)), '+/', '-_'), '=');
+
+        return $this->authUrl . '/authorization?' . http_build_query([
+            'response_type' => 'code',
+            'client_id' => $this->clientId,
+            'redirect_uri' => $this->redirectUri,
+            'state' => $state,
+            'code_challenge' => $challenge,
+            'code_challenge_method' => 'S256',
+        ]);
+    }
+
+    /**
+     * @return array{status:int, body:array}
+     */
+    public function trocarCodigo(string $code, string $codeVerifier): array
+    {
+        return $this->requestForm('/oauth/token', [
+            'grant_type' => 'authorization_code',
+            'client_id' => $this->clientId,
+            'client_secret' => $this->clientSecret,
+            'code' => $code,
+            'redirect_uri' => $this->redirectUri,
+            'code_verifier' => $codeVerifier,
+        ]);
+    }
+
+    /**
+     * O refresh_token do Mercado Livre e de USO UNICO - a resposta traz
+     * um refresh_token novo, que precisa substituir o antigo.
+     *
+     * @return array{status:int, body:array}
+     */
+    public function renovarToken(string $refreshToken): array
+    {
+        return $this->requestForm('/oauth/token', [
+            'grant_type' => 'refresh_token',
+            'client_id' => $this->clientId,
+            'client_secret' => $this->clientSecret,
+            'refresh_token' => $refreshToken,
+        ]);
+    }
+
+    // ------------------------------------------------------------------
+    // Usuario / Itens (exigem access_token)
+    // ------------------------------------------------------------------
+
+    /** @return array{status:int, body:array} */
+    public function usuarioAtual(): array
+    {
+        return $this->request('GET', '/users/me');
+    }
+
+    /**
+     * Lista os IDs dos anuncios do vendedor em modo "scan" (sem o
+     * limite de 1000 resultados da busca paginada comum) - a primeira
+     * chamada vai sem $scrollId, as seguintes com o scroll_id devolvido
+     * pela anterior, ate "results" vir vazio.
+     *
+     * @return array{status:int, body:array}
+     */
+    public function listarIdsItens(int $mlUserId, ?string $scrollId = null, int $limite = 100): array
+    {
+        $query = ['search_type' => 'scan', 'limit' => $limite];
+
+        if ($scrollId !== null && $scrollId !== '') {
+            $query['scroll_id'] = $scrollId;
+        }
+
+        return $this->request('GET', '/users/' . $mlUserId . '/items/search?' . http_build_query($query));
+    }
+
+    /**
+     * Detalhes de ate 20 itens numa chamada so. A resposta e uma lista
+     * de {code, body} - um por item, na mesma ordem dos IDs.
+     *
+     * @param array<int, string> $ids
+     * @return array{status:int, body:array}
+     */
+    public function buscarItens(array $ids): array
+    {
+        $ids = array_slice(array_values($ids), 0, self::MULTIGET_MAX);
+
+        return $this->request('GET', '/items?ids=' . rawurlencode(implode(',', $ids)));
+    }
+
+    /** @return array{status:int, body:array} */
+    public function buscarItem(string $itemId): array
+    {
+        return $this->request('GET', '/items/' . rawurlencode($itemId));
+    }
+
+    /**
+     * Atualizacao parcial de um item (PUT /items/{id}) - ex.:
+     * ['price' => 99.9], ['available_quantity' => 3],
+     * ['status' => 'paused'] ou, pra anuncios com variacoes,
+     * ['variations' => [['id' => ..., 'price' => ...], ...]].
+     *
+     * @return array{status:int, body:array}
+     */
+    public function atualizarItem(string $itemId, array $dados): array
+    {
+        return $this->request('PUT', '/items/' . rawurlencode($itemId), $dados);
+    }
+
+    /**
+     * Mensagem de erro legivel a partir de uma resposta de erro da API
+     * (o Mercado Livre devolve "message" + uma lista "cause" com o
+     * detalhe de cada validacao que falhou).
+     */
+    public static function mensagemErro(array $resposta): string
+    {
+        $body = $resposta['body'] ?? [];
+        $partes = [];
+
+        foreach (($body['cause'] ?? []) as $causa) {
+            if (is_array($causa) && !empty($causa['message'])) {
+                $partes[] = (string) $causa['message'];
+            }
+        }
+
+        if ($partes === [] && !empty($body['message'])) {
+            $partes[] = (string) $body['message'];
+        }
+
+        if ($partes === [] && !empty($body['error_description'])) {
+            $partes[] = (string) $body['error_description'];
+        }
+
+        $texto = $partes !== [] ? implode(' ', $partes) : 'Erro inesperado na API do Mercado Livre.';
+
+        return sprintf('%s (HTTP %d)', mb_substr($texto, 0, 200, 'UTF-8'), (int) ($resposta['status'] ?? 0));
+    }
+
+    // ------------------------------------------------------------------
+
+    /**
+     * @return array{status:int, body:array}
+     */
+    private function request(string $method, string $path, ?array $payload = null): array
+    {
+        $headers = ['Accept: application/json'];
+
+        if ($this->accessToken !== null && $this->accessToken !== '') {
+            $headers[] = 'Authorization: Bearer ' . $this->accessToken;
+        }
+
+        $body = null;
+
+        if ($payload !== null) {
+            $headers[] = 'Content-Type: application/json';
+            $body = json_encode($payload, JSON_UNESCAPED_UNICODE);
+        }
+
+        return $this->executar($method, $path, $headers, $body);
+    }
+
+    /**
+     * @return array{status:int, body:array}
+     */
+    private function requestForm(string $path, array $campos): array
+    {
+        return $this->executar('POST', $path, [
+            'Accept: application/json',
+            'Content-Type: application/x-www-form-urlencoded',
+        ], http_build_query($campos));
+    }
+
+    /**
+     * @param array<int, string> $headers
+     * @return array{status:int, body:array}
+     */
+    private function executar(string $method, string $path, array $headers, ?string $body): array
+    {
+        $ch = curl_init($this->apiUrl . $path);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CUSTOMREQUEST => $method,
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 25,
+        ]);
+
+        if ($body !== null) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+        }
+
+        $resposta = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $erroCurl = curl_error($ch);
+        curl_close($ch);
+
+        if ($resposta === false) {
+            return ['status' => 0, 'body' => ['message' => 'Falha de conexão com o Mercado Livre: ' . $erroCurl]];
+        }
+
+        $decoded = json_decode((string) $resposta, true);
+
+        return [
+            'status' => $status,
+            'body' => is_array($decoded) ? $decoded : [],
+        ];
+    }
+}
