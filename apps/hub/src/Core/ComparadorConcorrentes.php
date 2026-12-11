@@ -83,12 +83,23 @@ final class ComparadorConcorrentes
     /** @var array<string, string> ID do anuncio => "user product" (MLBU...) do link colado */
     private array $userProductDoItem = [];
 
+    /** @var array<string, string> ID do anuncio => titulo tirado do link colado */
+    private array $tituloDoLink = [];
+
+    /** A pagina publica ja falhou nesta comparacao: nao tenta de novo. */
+    private bool $paginaFalhou = false;
+
+    private readonly PaginaPublicaMl $pagina;
+
     /** @var array<string, ?array> cache de produtos do catalogo */
     private array $produtos = [];
 
     /** Recusas guardadas (403) - o endpoint e pulado ate expirar. */
     private const ARQUIVO_RECUSAS = 'kadosys_hub_ml_recusas.json';
     private const RECUSA_TTL = 6 * 3600;
+
+    /** Pagina publica bloqueada (captcha): tenta de novo antes. */
+    private const RECUSA_PAGINA_TTL = 3600;
 
     /** Fracao minima de palavras do texto que o nome do produto do catalogo precisa ter. */
     private const SEMELHANCA_MINIMA = 0.25;
@@ -108,8 +119,9 @@ final class ComparadorConcorrentes
     private int $meuVendedor = 0;
     private string $siteId = 'MLB';
 
-    public function __construct(private readonly MercadoLivreClient $api)
+    public function __construct(private readonly MercadoLivreClient $api, ?PaginaPublicaMl $pagina = null)
     {
+        $this->pagina = $pagina ?? new PaginaPublicaMl();
     }
 
     /**
@@ -166,6 +178,11 @@ final class ComparadorConcorrentes
             ];
         }
 
+        // Antes de ler os concorrentes: os nomes da ficha servem pra
+        // reconhecer as caracteristicas lidas da pagina publica.
+        $obrigatorios = $this->atributosDaCategoria((string) ($meu['category_id'] ?? ''));
+        $this->fichaAtributos($meu);
+
         $concorrentes = $this->lerConcorrentes(array_slice(array_keys($this->candidatos), 0, self::MAX_CONCORRENTES));
 
         if ($concorrentes === []) {
@@ -176,7 +193,6 @@ final class ComparadorConcorrentes
             ];
         }
 
-        $obrigatorios = $this->atributosDaCategoria((string) ($meu['category_id'] ?? ''));
         $vendedores = $this->vendedores($concorrentes);
 
         $fichaMinha = $this->ficha($meu + ['_completo' => true], null);
@@ -481,6 +497,12 @@ final class ComparadorConcorrentes
                     $this->userProductDoItem[$lido['item']] = $lido['user_product'];
                 }
 
+                $tituloLink = self::tituloDoLink($entrada);
+
+                if ($tituloLink !== null) {
+                    $this->tituloDoLink[$lido['item']] = $tituloLink;
+                }
+
                 $this->adicionar(['id' => $lido['item']]);
                 $this->passo('Link informado: anúncio ' . $lido['item'] . '.', true);
                 continue;
@@ -731,6 +753,14 @@ final class ComparadorConcorrentes
                 $parcial = $this->completarComUserProduct($parcial, $this->userProductDoItem[$id]);
             }
 
+            // A pagina publica do anuncio (a que o comprador ve).
+            $parcial = $this->completarComPagina($parcial);
+
+            if (!isset($parcial['title']) && isset($this->tituloDoLink[$id])) {
+                $parcial['title'] = $this->tituloDoLink[$id];
+                $this->passo("Anúncio {$id}: usamos o título que está no link.", true);
+            }
+
             if (!isset($parcial['price']) && !isset($parcial['title'])) {
                 $this->passo("Anúncio {$id}: sem dados disponíveis.", false);
                 continue;
@@ -741,7 +771,7 @@ final class ComparadorConcorrentes
 
         if ($recusas !== []) {
             $this->passo(sprintf(
-                'Leitura completa de %d concorrente(s) recusada pelo Mercado Livre (%s). Usamos os dados do catálogo/busca.',
+                'Leitura completa de %d concorrente(s) recusada pelo Mercado Livre (%s). Usamos outras fontes (catálogo, busca e página pública do anúncio).',
                 count($recusas),
                 implode('; ', array_unique($recusas))
             ), false);
@@ -750,6 +780,73 @@ final class ComparadorConcorrentes
         }
 
         return $itens;
+    }
+
+    /** Completa um concorrente com os dados da pagina publica do anuncio. */
+    private function completarComPagina(array $parcial): array
+    {
+        $id = (string) $parcial['id'];
+
+        if ($this->paginaFalhou || self::recusado('pagina_publica')) {
+            if (!$this->paginaFalhou) {
+                $this->passo('Página pública dos anúncios: pulada (bloqueada pelo Mercado Livre há pouco).', false);
+                $this->paginaFalhou = true;
+            }
+
+            return $parcial;
+        }
+
+        $lida = $this->pagina->ler($id);
+
+        if (!$lida['ok']) {
+            if ($lida['bloqueio'] ?? true) {
+                $this->paginaFalhou = true;
+                self::marcarRecusa('pagina_publica', self::RECUSA_PAGINA_TTL);
+            }
+
+            $this->passo("Página pública do anúncio {$id}: não foi possível ler ({$lida['motivo']}).", false);
+
+            return $parcial;
+        }
+
+        $dados = $lida['dados'];
+
+        // Caracteristicas da pagina vem por nome: liga ao ID da ficha da categoria.
+        if (isset($dados['attributes'])) {
+            $porNome = [];
+
+            foreach ($this->nomesAtributos as $atributoId => $nome) {
+                $porNome[self::chaveNome($nome)] = $atributoId;
+            }
+
+            $atributos = [];
+
+            foreach ($dados['attributes'] as $a) {
+                $chave = self::chaveNome($a['name']);
+                $atributoId = $porNome[$chave] ?? 'PAGINA_' . strtoupper(substr(md5($chave), 0, 10));
+                $this->nomesAtributos[$atributoId] ??= $a['name'];
+                $atributos[] = ['id' => $atributoId, 'name' => $a['name'], 'value_name' => $a['value_name']];
+            }
+
+            $dados['attributes'] = $atributos;
+        }
+
+        $lidos = array_filter([
+            isset($dados['title']) ? 'título' : null,
+            isset($dados['price']) ? 'preço' : null,
+            isset($dados['pictures']) ? count($dados['pictures']) . ' foto(s)' : null,
+            isset($dados['attributes']) ? count($dados['attributes']) . ' característica(s)' : null,
+            isset($dados['_descricao_len']) ? 'descrição' : null,
+        ]);
+        $this->passo("Página pública do anúncio {$id}: lida (" . ($lidos !== [] ? implode(', ', $lidos) : 'poucos dados') . ').', true);
+
+        // Os dados da API (quando vieram) tem prioridade.
+        if (isset($parcial['shipping'], $dados['shipping'])) {
+            $parcial['shipping'] += $dados['shipping'];
+            unset($dados['shipping']);
+        }
+
+        return $parcial + $dados;
     }
 
     private function completarComUserProduct(array $parcial, string $userProductId): array
@@ -948,7 +1045,8 @@ final class ComparadorConcorrentes
             'fotos' => is_array($item['pictures'] ?? null) ? count($item['pictures']) : null,
             'video' => $completo ? !empty($item['video_id']) : null,
             'titulo_len' => $titulo !== '' ? mb_strlen($titulo, 'UTF-8') : null,
-            'descricao_len' => $completo ? $this->tamanhoDescricao($id) : null,
+            // A descricao costuma ser liberada mesmo quando o anuncio e recusado.
+            'descricao_len' => $completo ? $this->tamanhoDescricao($id) : ($item['_descricao_len'] ?? $this->tamanhoDescricao($id)),
             'atributos' => is_array($item['attributes'] ?? null) ? $this->fichaAtributos($item) : null,
             'variacoes' => $completo ? (is_array($item['variations'] ?? null) ? count($item['variations']) : 0) : null,
             'garantia' => $garantia,
@@ -1327,12 +1425,12 @@ final class ComparadorConcorrentes
         return is_array($dados) && isset($dados[$chave]) && (int) $dados[$chave] > time();
     }
 
-    private static function marcarRecusa(string $chave): void
+    private static function marcarRecusa(string $chave, int $ttl = self::RECUSA_TTL): void
     {
         $arquivo = self::arquivoRecusas();
         $dados = @json_decode((string) @file_get_contents($arquivo), true);
         $dados = is_array($dados) ? $dados : [];
-        $dados[$chave] = time() + self::RECUSA_TTL;
+        $dados[$chave] = time() + $ttl;
         @file_put_contents($arquivo, json_encode($dados), LOCK_EX);
     }
 
@@ -1377,6 +1475,27 @@ final class ComparadorConcorrentes
         $palavras = preg_split('/[^\p{L}\p{N}]+/u', $titulo, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         return implode(' ', array_slice($palavras, 0, $maxPalavras));
+    }
+
+    /**
+     * Titulo que vem no proprio link do anuncio:
+     * .../MLB-6850038752-kit-4-pecas-amortecedor-...-_JM -> "kit 4 pecas amortecedor ..."
+     */
+    public static function tituloDoLink(string $link): ?string
+    {
+        if (!preg_match('#/ML[A-Z]-?\d{6,}-([a-z0-9][a-z0-9-]{4,})#i', $link, $m)) {
+            return null;
+        }
+
+        $slug = preg_replace('/-?_[A-Z]{2,}.*$/', '', $m[1]) ?? $m[1];
+        $titulo = trim(str_replace('-', ' ', $slug));
+
+        return mb_strlen($titulo, 'UTF-8') >= 5 ? ucfirst($titulo) : null;
+    }
+
+    private static function chaveNome(string $nome): string
+    {
+        return implode(' ', preg_split('/[^a-z0-9]+/', self::normalizar($nome), -1, PREG_SPLIT_NO_EMPTY) ?: []);
     }
 
     private static function linkDoAnuncio(string $id): string

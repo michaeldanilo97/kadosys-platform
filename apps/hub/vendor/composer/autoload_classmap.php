@@ -29,6 +29,7 @@ return array(
     'Hub\\Core\\MiddlewareInterface' => $baseDir . '/src/Core/MiddlewareInterface.php',
     'Hub\\Core\\Middleware\\AuthMiddleware' => $baseDir . '/src/Core/Middleware/AuthMiddleware.php',
     'Hub\\Core\\Middleware\\GuestMiddleware' => $baseDir . '/src/Core/Middleware/GuestMiddleware.php',
+    'Hub\\Core\\PaginaPublicaMl' => $baseDir . '/src/Core/PaginaPublicaMl.php',
     'Hub\\Core\\PixEstatico' => $baseDir . '/src/Core/PixEstatico.php',
     'Hub\\Core\\Request' => $baseDir . '/src/Core/Request.php',
     'Hub\\Core\\Router' => $baseDir . '/src/Core/Router.php',

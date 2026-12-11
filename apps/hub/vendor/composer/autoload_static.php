@@ -54,6 +54,7 @@ class ComposerStaticInit9c083a6e32d18b4ef38506ab0dd7b9d3
         'Hub\\Core\\MiddlewareInterface' => __DIR__ . '/../..' . '/src/Core/MiddlewareInterface.php',
         'Hub\\Core\\Middleware\\AuthMiddleware' => __DIR__ . '/../..' . '/src/Core/Middleware/AuthMiddleware.php',
         'Hub\\Core\\Middleware\\GuestMiddleware' => __DIR__ . '/../..' . '/src/Core/Middleware/GuestMiddleware.php',
+        'Hub\\Core\\PaginaPublicaMl' => __DIR__ . '/../..' . '/src/Core/PaginaPublicaMl.php',
         'Hub\\Core\\PixEstatico' => __DIR__ . '/../..' . '/src/Core/PixEstatico.php',
         'Hub\\Core\\Request' => __DIR__ . '/../..' . '/src/Core/Request.php',
         'Hub\\Core\\Router' => __DIR__ . '/../..' . '/src/Core/Router.php',
