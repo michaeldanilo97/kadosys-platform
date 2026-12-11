@@ -17,6 +17,40 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 196 - 2026-12-11
+
+**KADOSYS Hub: comparador encontra concorrentes mesmo com a API restrita**
+
+- Reportado em produção: a busca automática nunca achava concorrentes, e
+  com link colado aparecia "Os anúncios concorrentes encontrados não
+  puderam ser lidos". Causa: o Mercado Livre **recusa os detalhes
+  completos (`/items`) de anúncios de outros vendedores** pra este app.
+  A recusa vem anúncio por anúncio, dentro de uma resposta "ok", e por
+  isso não aparecia como erro.
+- O comparativo agora usa os dados de onde o concorrente foi
+  encontrado (lista de anúncios do produto no catálogo, produto do
+  catálogo, resultado da busca, "user product" `MLBU...` do link) quando
+  a leitura completa é recusada. O que não dá pra saber aparece como
+  **n/d** e fica de fora das contas, em vez de virar um "não" falso.
+  Concorrentes com dados parciais aparecem marcados.
+- Busca automática mais ampla, nesta ordem:
+  1. mesmo produto do catálogo;
+  2. **código de barras (EAN/GTIN)** do anúncio no catálogo, incluindo
+     produtos "pai", que passam para os produtos filhos;
+  3. busca de anúncios pelo título, com e sem a categoria;
+  4. catálogo pelo título, com os produtos ordenados pela semelhança;
+  5. as mesmas buscas com um título mais curto.
+- Novo seletor **"Pesquisar concorrentes por"**: automático, título
+  (editável), código de barras, texto livre ou links. Links de página de
+  produto (`/up/MLBU...?wid=MLB...` e `/p/MLB...`) são reconhecidos.
+- Novo diagnóstico **"Como procuramos"**: cada tentativa e a resposta
+  do Mercado Livre quando ele recusa.
+- **Testado** contra o servidor falso da API com `/items` de terceiros
+  recusado, busca de anúncios recusada e catálogo recusado, em todos os
+  modos de pesquisa e com o formato de link reportado.
+
+---
+
 ## Ajuste 195 - 2026-12-11
 
 **KADOSYS Hub: comparar anúncio com concorrentes**

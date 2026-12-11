@@ -2397,3 +2397,35 @@ body.hub-cmp-aberto { overflow: hidden; }
 
 .hub-cmp-rotulo,
 .hub-cmp-atributos thead th { white-space: nowrap; }
+
+.hub-cmp-corpo > .hub-cmp-manual:first-child { margin-top: 0; }
+.hub-cmp-manual select {
+    justify-self: start;
+    max-width: 100%;
+    padding: 0.55rem 0.8rem;
+    border-radius: 10px;
+    border: 1px solid var(--glass-border);
+    background: var(--input-bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.9rem;
+}
+.hub-cmp-manual select option { color: #0F172A; }
+.hub-cmp-manual .hub-cmp-dica { margin: 0; }
+
+.hub-cmp-passos {
+    margin-top: 1.3rem;
+    padding: 0.8rem 1rem;
+    border-radius: 12px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    font-size: 0.85rem;
+}
+.hub-cmp-passos summary { cursor: pointer; font-weight: 600; }
+.hub-cmp-passos ul { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
+.hub-cmp-passos li { display: flex; gap: 0.5rem; align-items: flex-start; color: var(--text-dim); }
+.hub-cmp-passos li.ok i { color: #10B981; }
+.hub-cmp-passos li.falhou i { color: var(--text-dim); }
+
+.hub-cmp-tabela thead small.hub-cmp-parcial { color: #D97706; }
+.hub-cmp-tabela td.estado-nd { color: var(--text-dim); font-style: italic; }
