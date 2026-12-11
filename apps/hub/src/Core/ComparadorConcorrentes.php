@@ -120,6 +120,9 @@ final class ComparadorConcorrentes
     /** Fracao minima de palavras do texto que o nome do produto do catalogo precisa ter. */
     private const SEMELHANCA_MINIMA = 0.25;
 
+    /** Produtos dos mais vendidos lidos (uma consulta cada). */
+    private const MAX_PRODUTOS_MAIS_VENDIDOS = 10;
+
     private bool $avisouBuscaPulada = false;
     private bool $avisouItensPulados = false;
 
@@ -363,7 +366,7 @@ final class ComparadorConcorrentes
         }
 
         $itens = [];
-        $produtos = 0;
+        $produtos = [];
 
         foreach ((array) ($resposta['body']['content'] ?? []) as $posicao) {
             if (!is_array($posicao)) {
@@ -375,16 +378,27 @@ final class ComparadorConcorrentes
 
             if ($tipo === 'ITEM' && preg_match('/^ML[A-Z]\d{6,15}$/', $id) && $id !== $this->meuId) {
                 $itens[$id] = (int) ($posicao['position'] ?? count($itens) + 1);
-            } elseif ($tipo !== 'ITEM') {
-                $produtos++;
+            } elseif ($tipo === 'PRODUCT' && preg_match('/^ML[A-Z]\d{4,15}$/', $id)) {
+                $produtos[$id] = (int) ($posicao['position'] ?? count($produtos) + 1);
             }
         }
 
-        if ($itens === []) {
-            $this->passo(sprintf('Mais vendidos da categoria %s: nenhum anúncio comum (%d produto(s) de catálogo).', $categoriaId, $produtos), false);
-
-            return;
+        if ($itens !== []) {
+            $this->maisVendidosAnuncios($categoriaId, $itens, $titulo);
         }
+
+        if (!$this->completo() && $produtos !== []) {
+            $this->maisVendidosProdutos($categoriaId, $produtos, $titulo);
+        }
+
+        if ($itens === [] && $produtos === []) {
+            $this->passo("Mais vendidos da categoria {$categoriaId}: lista vazia.", false);
+        }
+    }
+
+    /** @param array<string, int> $itens codigo => posicao nos mais vendidos */
+    private function maisVendidosAnuncios(string $categoriaId, array $itens, string $titulo): void
+    {
 
         $detalhes = $this->api->detalhesDeItens(array_keys($itens));
         $lidos = array_values(array_filter(
@@ -421,6 +435,76 @@ final class ComparadorConcorrentes
         }
 
         $this->passo(sprintf('Mais vendidos da categoria %s: %d anúncio(s) lido(s), %d concorrente(s).', $categoriaId, count($lidos), $n), $n > 0);
+    }
+
+    /**
+     * Mais vendidos que sao produtos do catalogo: com vendedor no "Comprar
+     * agora", entra o anuncio dele; sem (a API costuma nao informar), entra
+     * o proprio produto - titulo, fotos e ficha tecnica do que mais vende,
+     * sem preco/vendedor.
+     *
+     * @param array<string, int> $produtos codigo => posicao nos mais vendidos
+     */
+    private function maisVendidosProdutos(string $categoriaId, array $produtos, string $titulo): void
+    {
+        asort($produtos);
+        $lidos = [];
+
+        foreach (array_slice($produtos, 0, self::MAX_PRODUTOS_MAIS_VENDIDOS, true) as $id => $posicao) {
+            $produto = $this->produtoCompleto($id);
+
+            if ($produto !== null) {
+                $lidos[] = ['id' => $id, 'posicao' => $posicao, 'produto' => $produto];
+            }
+        }
+
+        if ($lidos === []) {
+            $this->passo(sprintf('Mais vendidos da categoria %s: %d produto(s) de catálogo, mas a leitura foi recusada%s.', $categoriaId, count($produtos), $this->ultimaRecusaProduto !== null ? ' (' . $this->recusa($this->ultimaRecusaProduto) . ')' : ''), false);
+
+            return;
+        }
+
+        $alvo = self::palavras($titulo);
+        usort($lidos, static fn (array $a, array $b) => [self::semelhanca($alvo, (string) ($b['produto']['name'] ?? '')), $a['posicao']]
+            <=> [self::semelhanca($alvo, (string) ($a['produto']['name'] ?? '')), $b['posicao']]);
+
+        $anuncios = 0;
+        $soProduto = 0;
+
+        foreach ($lidos as $l) {
+            if ($this->completo()) {
+                break;
+            }
+
+            $vencedor = $l['produto']['buy_box_winner'] ?? null;
+
+            if (is_array($vencedor) && !empty($vencedor['item_id'])) {
+                if ($this->adicionar($this->doProduto($vencedor, $l['id'], $l['produto']))) {
+                    $anuncios++;
+                }
+
+                continue;
+            }
+
+            $parcial = $this->doProduto(['id' => $l['id']], $l['id'], $l['produto']) + [
+                'permalink' => 'https://www.mercadolivre.com.br/p/' . $l['id'],
+                '_produto' => true,
+                '_vendedor_nome' => sprintf('Produto do catálogo · %dº mais vendido', $l['posicao']),
+            ];
+            unset($parcial['seller_id'], $parcial['catalog_listing']);
+
+            if ($this->adicionar($parcial)) {
+                $soProduto++;
+            }
+        }
+
+        $this->passo(sprintf(
+            'Mais vendidos da categoria %s: %d produto(s) de catálogo lido(s) - %d com o anúncio do "Comprar agora"%s.',
+            $categoriaId,
+            count($lidos),
+            $anuncios,
+            $soProduto > 0 ? ", {$soProduto} só com os dados do produto (o Mercado Livre não informa vendedor nem preço deles)" : ''
+        ), $anuncios + $soProduto > 0);
     }
 
     private function buscarPorCodigo(string $codigo): void
@@ -1040,7 +1124,7 @@ final class ComparadorConcorrentes
     /** @return array<int, array> itens no formato de /items (completos ou parciais) */
     private function lerConcorrentes(array $ids): array
     {
-        $faltando = array_values(array_filter($ids, fn ($id) => !isset($this->itensLidos[$id])));
+        $faltando = array_values(array_filter($ids, fn ($id) => !isset($this->itensLidos[$id]) && empty($this->candidatos[$id]['_produto'])));
         $detalhes = $faltando !== [] ? $this->api->detalhesDeItens($faltando) : ['itens' => [], 'falhas' => [], 'erro' => null];
         $detalhes['itens'] += array_intersect_key($this->itensLidos, array_flip($ids));
         $recusas = [];
@@ -1055,6 +1139,12 @@ final class ComparadorConcorrentes
                 }
 
                 $itens[] = $item + ['_completo' => true];
+                continue;
+            }
+
+            // Produto do catalogo (mais vendidos) sem anuncio conhecido.
+            if (!empty($this->candidatos[$id]['_produto'])) {
+                $itens[] = $this->candidatos[$id] + ['_completo' => false];
                 continue;
             }
 
@@ -1093,7 +1183,7 @@ final class ComparadorConcorrentes
                 count($recusas),
                 implode('; ', array_unique($recusas))
             ), false);
-        } elseif ($itens !== []) {
+        } elseif (array_filter($itens, static fn ($i) => !empty($i['_completo'])) !== []) {
             $this->passo('Leitura completa dos concorrentes: ok.', true);
         }
 
@@ -1387,7 +1477,7 @@ final class ComparadorConcorrentes
             'video' => $completo ? !empty($item['video_id']) : null,
             'titulo_len' => $titulo !== '' ? mb_strlen($titulo, 'UTF-8') : null,
             // A descricao costuma ser liberada mesmo quando o anuncio e recusado.
-            'descricao_len' => $completo ? $this->tamanhoDescricao($id) : ($item['_descricao_len'] ?? $this->tamanhoDescricao($id)),
+            'descricao_len' => $completo ? $this->tamanhoDescricao($id) : (!empty($item['_produto']) ? null : ($item['_descricao_len'] ?? $this->tamanhoDescricao($id))),
             'atributos' => is_array($item['attributes'] ?? null) ? $this->fichaAtributos($item) : null,
             'variacoes' => $completo ? (is_array($item['variations'] ?? null) ? count($item['variations']) : 0) : null,
             'garantia' => $garantia,

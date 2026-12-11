@@ -17,6 +17,20 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 209 - 2026-12-11
+
+**KADOSYS Hub: mais vendidos que são produtos do catálogo**
+
+- Em produção, os Mais vendidos da categoria vieram só como produtos do
+  catálogo (20 PRODUCT), sem anúncios.
+- Comparar com concorrentes: cada produto mais vendido é lido
+  (`/products/{id}`, até 10). Se ele informar o vendedor do "Comprar
+  agora", entra o anúncio desse vendedor; se não, entra o próprio
+  produto ("Produto do catálogo · Nº mais vendido"), com título, fotos e
+  ficha técnica. Preço, frete e vendedor aparecem como "n/d".
+- Diagnóstico da API: novo teste do produto nº 1 dos mais vendidos
+  (informa ou não o vendedor do "Comprar agora").
+
 ## Ajuste 208 - 2026-12-11
 
 **KADOSYS Hub: concorrentes pelos "Mais vendidos" da categoria**
