@@ -35,7 +35,7 @@ namespace Hub\Core;
 final class ComparadorConcorrentes
 {
     public const MAX_CONCORRENTES = 5;
-    public const MODOS = ['auto', 'titulo', 'ean', 'texto', 'links'];
+    public const MODOS = ['auto', 'pagina', 'titulo', 'ean', 'texto', 'links'];
 
     private const TITULO_BOM = 50;
     private const FOTOS_BOAS = 6;
@@ -179,6 +179,7 @@ final class ComparadorConcorrentes
 
         match ($modo) {
             'links' => $this->buscarPorLinks($termo),
+            'pagina' => $this->buscarPorPagina($termo),
             'ean' => $this->buscarPorCodigo(preg_replace('/\D+/', '', $termo) ?? ''),
             'titulo', 'texto' => $this->buscarPorTexto($termo, $modo === 'titulo' ? (string) ($meu['category_id'] ?? '') : null),
             default => $this->buscarAutomatico($meu, $sugestoes),
@@ -187,9 +188,11 @@ final class ComparadorConcorrentes
         if ($this->candidatos === []) {
             return $base + [
                 'ok' => false,
-                'erro' => $modo === 'links'
+                'erro' => $modo === 'pagina'
+                    ? 'A captura não trouxe anúncios de outros vendedores. Faça a pesquisa no Mercado Livre e clique no favorito "Hub: capturar" na página de resultados.'
+                    : ($modo === 'links'
                     ? 'Nenhum dos links/códigos informados é de um anúncio de outro vendedor que o Mercado Livre deixou consultar.'
-                    : 'Não encontramos concorrentes com essa pesquisa. Tente outra forma de busca abaixo (título mais curto, EAN ou os links dos anúncios).',
+                    : 'Não encontramos concorrentes com essa pesquisa. Tente outra forma de busca abaixo (título mais curto, EAN ou os links dos anúncios).'),
                 'passos' => $this->passos,
             ];
         }
@@ -211,7 +214,7 @@ final class ComparadorConcorrentes
 
         $vendedores = $this->vendedores($concorrentes);
 
-        $fichaMinha = $this->ficha($meu + ['_completo' => true], null);
+        $fichaMinha = $this->ficha($meu + ['_completo' => true] + $this->minhaAvaliacao(), null);
         $fichas = array_map(fn (array $item) => $this->ficha($item, $vendedores[(int) ($item['seller_id'] ?? 0)] ?? null), $concorrentes);
 
         $avisos = [];
@@ -488,6 +491,83 @@ final class ComparadorConcorrentes
         $this->passo(sprintf('Catálogo por "%s": %d produto(s) parecido(s), %d concorrente(s).', $texto, count($produtos), $n), $n > 0);
     }
 
+    /**
+     * Resultados da primeira pagina de uma busca no Mercado Livre,
+     * capturados no NAVEGADOR do vendedor (favorito "Hub: capturar" - ver
+     * public/assets/js/comparar.js). O servidor nao consegue ler o site
+     * (o Mercado Livre pede verificacao), mas o navegador do vendedor sim.
+     * Tudo aqui e dado vindo do navegador: validado campo a campo.
+     */
+    private function buscarPorPagina(string $json): void
+    {
+        $dados = json_decode($json, true);
+        $itens = is_array($dados) && is_array($dados['itens'] ?? null) ? array_slice($dados['itens'], 0, 12) : [];
+        $busca = is_array($dados) ? mb_substr(trim((string) ($dados['q'] ?? '')), 0, 120, 'UTF-8') : '';
+        $n = 0;
+        $proprios = 0;
+
+        foreach ($itens as $i) {
+            if (!is_array($i) || $this->completo()) {
+                continue;
+            }
+
+            $id = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($i['id'] ?? '')) ?? '');
+
+            if (!preg_match('/^ML[A-Z]\d{6,15}$/', $id)) {
+                continue;
+            }
+
+            if ($id === $this->meuId) {
+                $proprios++;
+                continue;
+            }
+
+            $numero = static fn ($v) => is_numeric($v) && (float) $v > 0 && (float) $v < 10_000_000 ? round((float) $v, 2) : null;
+            $texto = static fn ($v, int $max) => is_string($v) && trim($v) !== '' ? mb_substr(trim(preg_replace('/\s+/u', ' ', $v) ?? ''), 0, $max, 'UTF-8') : null;
+            $preco = $numero($i['preco'] ?? null);
+            $original = $numero($i['preco_original'] ?? null);
+            $link = (string) ($i['link'] ?? '');
+            $thumb = (string) ($i['thumb'] ?? '');
+            $envio = [];
+
+            if (array_key_exists('frete_gratis', $i)) {
+                $envio['free_shipping'] = (bool) $i['frete_gratis'];
+            }
+
+            if (!empty($i['full'])) {
+                $envio['logistic_type'] = 'fulfillment';
+            }
+
+            $nota = $numero($i['nota'] ?? null);
+
+            $parcial = array_filter([
+                'id' => $id,
+                'title' => $texto($i['titulo'] ?? null, 200),
+                'price' => $preco,
+                'original_price' => $preco !== null ? ($original !== null && $original > $preco ? $original : 0.0) : null,
+                'shipping' => $envio !== [] ? $envio : null,
+                'listing_type_id' => !empty($i['sem_juros']) ? 'gold_pro' : null,
+                'thumbnail' => preg_match('#^https://[a-z0-9.-]*mlstatic\.com/#i', $thumb) ? $thumb : null,
+                'permalink' => preg_match('#^https://[a-z0-9.-]*mercadoli(vre|bre)\.com(\.[a-z]{2})?/#i', $link) ? $link : null,
+                'sold_quantity' => isset($i['vendidos']) && is_numeric($i['vendidos']) ? (int) $i['vendidos'] : null,
+                '_nota' => $nota !== null && $nota <= 5 ? $nota : null,
+                '_avaliacoes' => isset($i['avaliacoes']) && is_numeric($i['avaliacoes']) ? (int) $i['avaliacoes'] : null,
+                '_vendedor_nome' => $texto($i['loja'] ?? null, 60),
+                '_patrocinado' => !empty($i['patrocinado']) ? true : null,
+            ], static fn ($v) => $v !== null);
+
+            $n += $this->adicionar($parcial) ? 1 : 0;
+        }
+
+        $this->passo(sprintf(
+            'Primeira página do Mercado Livre%s: %d anúncio(s) capturado(s) no seu navegador, %d de outro(s) vendedor(es)%s.',
+            $busca !== '' ? ' para "' . $busca . '"' : '',
+            count($itens),
+            $n,
+            $proprios > 0 ? ' (o seu anúncio também apareceu)' : ''
+        ), $n > 0);
+    }
+
     private function buscarPorLinks(string $texto): void
     {
         $entradas = preg_split('/[\s,;]+/u', $texto, -1, PREG_SPLIT_NO_EMPTY) ?: [];
@@ -713,6 +793,7 @@ final class ComparadorConcorrentes
             'sharing_first_place' => 'você está DIVIDINDO o primeiro lugar',
             'competing' => 'você está PERDENDO o "Comprar agora"',
             'listed' => 'seu anúncio está no catálogo, mas não disputa (falta cumprir algum requisito)',
+            'not_listed' => 'seu anúncio não está publicado na página do catálogo, então não disputa o "Comprar agora"',
         ];
         $texto = 'Disputa do "Comprar agora": ' . ($rotulos[$status] ?? ($status !== '' ? $status : 'sem status'));
 
@@ -1109,6 +1190,21 @@ final class ComparadorConcorrentes
         return $lider !== '' ? $lider : $nivel;
     }
 
+    /** Nota media e quantidade de avaliacoes do MEU anuncio (vazio se nao der). */
+    private function minhaAvaliacao(): array
+    {
+        $r = $this->api->avaliacoesItem($this->meuId);
+
+        if ($r['status'] !== 200 || !is_array($r['body'])) {
+            return [];
+        }
+
+        $total = (int) ($r['body']['paging']['total'] ?? 0);
+        $nota = $r['body']['rating_average'] ?? null;
+
+        return ['_avaliacoes' => $total, '_nota' => $total > 0 && is_numeric($nota) ? (float) $nota : null];
+    }
+
     /** Tamanho da descricao: int, 0 = sem descricao, null = nao deu pra consultar. */
     private function tamanhoDescricao(string $itemId): ?int
     {
@@ -1174,7 +1270,10 @@ final class ComparadorConcorrentes
             'titulo' => $titulo,
             'permalink' => (string) ($item['permalink'] ?? '') ?: self::linkDoAnuncio($id),
             'thumbnail' => (string) ($item['secure_thumbnail'] ?? $item['thumbnail'] ?? ''),
-            'vendedor' => $vendedor['nickname'] ?? '',
+            'vendedor' => ($vendedor['nickname'] ?? '') !== '' ? $vendedor['nickname'] : (string) ($item['_vendedor_nome'] ?? ''),
+            'patrocinado' => !empty($item['_patrocinado']),
+            // [nota, quantidade]; null = nao sabemos
+            'avaliacao' => array_key_exists('_avaliacoes', $item) ? [isset($item['_nota']) ? (float) $item['_nota'] : null, (int) $item['_avaliacoes']] : (isset($item['_nota']) ? [(float) $item['_nota'], 0] : null),
             'reputacao' => $vendedor['reputacao'] ?? '',
             'preco' => $preco,
             // 0.0 = sem promocao; null = nao sabemos
@@ -1210,6 +1309,7 @@ final class ComparadorConcorrentes
             'reputacao' => $f['reputacao'],
             'preco' => $f['preco'],
             'parcial' => $f['parcial'],
+            'patrocinado' => $f['patrocinado'],
         ];
     }
 
@@ -1302,6 +1402,12 @@ final class ComparadorConcorrentes
         $linhas[] = ['criterio' => 'Variações', 'celulas' => $coluna('variacoes', fn ($v) => $celula($v > 0 ? (string) $v : 'Não'))];
         $linhas[] = ['criterio' => 'Condição', 'celulas' => $coluna('condicao', fn ($v) => $celula(['new' => 'Novo', 'used' => 'Usado', 'refurbished' => 'Recondicionado'][$v] ?? ($v ?: '-')))];
         $linhas[] = ['criterio' => 'Catálogo', 'celulas' => $coluna('catalogo', fn ($v) => $celula($v ? 'Sim' : 'Não', $v ? 'sim' : 'neutro'))];
+
+        if (array_filter($outros, static fn ($f) => $f['avaliacao'] !== null) !== []) {
+            $linhas[] = ['criterio' => 'Avaliação dos compradores', 'celulas' => $coluna('avaliacao', fn ($v) => $v[0] === null || $v[1] === 0 && $v[0] === null
+                ? $celula('Sem avaliações', 'nao')
+                : $celula(number_format($v[0], 1, ',', '.') . ' ★' . ($v[1] > 0 ? ' (' . number_format($v[1], 0, ',', '.') . ')' : ''), $v[0] >= 4.5 ? 'sim' : ($v[0] < 4.0 ? 'nao' : 'neutro')))];
+        }
 
         if (array_filter($todos, static fn ($f) => $f['vendidos'] !== null) !== []) {
             $linhas[] = ['criterio' => 'Vendidos', 'celulas' => $coluna('vendidos', fn ($v) => $celula(number_format($v, 0, ',', '.')))];

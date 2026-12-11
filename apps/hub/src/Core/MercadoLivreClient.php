@@ -332,6 +332,12 @@ final class MercadoLivreClient
         return $this->request('GET', '/items/' . rawurlencode($itemId) . '/price_to_win?' . http_build_query(['siteId' => $siteId, 'version' => 'v2']));
     }
 
+    /** Avaliacoes de um anuncio (rating_average, paging.total). @return array{status:int, body:array} */
+    public function avaliacoesItem(string $itemId): array
+    {
+        return $this->request('GET', '/reviews/item/' . rawurlencode($itemId) . '?limit=1');
+    }
+
     /** Produto do catalogo (nome, fotos, atributos, filhos, buy box). @return array{status:int, body:array} */
     public function produtoCatalogo(string $produtoId): array
     {

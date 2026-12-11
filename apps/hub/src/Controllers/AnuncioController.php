@@ -134,7 +134,8 @@ final class AnuncioController extends Controller
         }
 
         $modo = (string) $this->request->input('modo', 'auto');
-        $termo = mb_substr(trim((string) $this->request->input('termo', '')), 0, 3000, 'UTF-8');
+        // "pagina" traz os resultados capturados da busca do Mercado Livre (JSON).
+        $termo = mb_substr(trim((string) $this->request->input('termo', '')), 0, $modo === 'pagina' ? 30000 : 3000, 'UTF-8');
 
         session_write_close();
         @set_time_limit(90);
