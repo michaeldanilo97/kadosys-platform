@@ -131,8 +131,38 @@ final class DiagnosticoMl
                 });
             }
 
-            $this->testar('Seus anúncios em lote (/items/bulk)', '/items/bulk?ids=' . implode(',', array_map('rawurlencode', $meus)), fn (array $b) => $this->resumoLote($b));
+            $lote = $this->testar('Seus anúncios em lote (/items/bulk)', '/items/bulk?ids=' . implode(',', array_map('rawurlencode', $meus)), fn (array $b) => $this->resumoLote($b));
             $this->testes[count($this->testes) - 1]['ok'] = $this->testes[count($this->testes) - 1]['status'] === 200 && $this->ultimoLoteOk;
+
+            foreach (MercadoLivreClient::normalizarLote($lote['status'] === 200 ? $lote['body'] : [], $meus) as $e) {
+                $categoria = (string) ($e['body']['category_id'] ?? '');
+
+                if ($categoria !== '') {
+                    break;
+                }
+            }
+        }
+
+        // 6. Mais vendidos da categoria (forma de achar concorrentes sem a busca)
+        $categoria = ($categoria ?? '') !== '' ? $categoria : (string) ($produtos['body']['results'][0]['category_id'] ?? '');
+
+        if ($categoria !== '') {
+            $this->testar('Mais vendidos da categoria ' . $categoria . ' (/highlights)', "/highlights/{$site}/category/" . rawurlencode($categoria), function (array $b) use (&$outroItem, $meusItens) {
+                $tipos = [];
+
+                foreach ((array) ($b['content'] ?? []) as $p) {
+                    if (is_array($p)) {
+                        $tipo = (string) ($p['type'] ?? '?');
+                        $tipos[$tipo] = ($tipos[$tipo] ?? 0) + 1;
+
+                        if ($tipo === 'ITEM' && !empty($p['id']) && !in_array((string) $p['id'], $meusItens, true)) {
+                            $outroItem ??= (string) $p['id'];
+                        }
+                    }
+                }
+
+                return $tipos === [] ? 'Liberada, mas sem posições.' : 'Liberada: ' . implode(', ', array_map(static fn ($t, $n) => "{$n} {$t}", array_keys($tipos), $tipos)) . '.';
+            });
         }
 
         if ($outroItem !== null) {
@@ -209,14 +239,28 @@ final class DiagnosticoMl
         $entradas = isset($b['results']) && is_array($b['results']) ? $b['results'] : $b;
         $codigos = [];
 
+        $exemplo = '';
+
         foreach ((array) $entradas as $e) {
             if (is_array($e)) {
                 $codigos[] = (string) ($e['code'] ?? (isset($e['id']) ? 200 : '?'));
+                $item = is_array($e['body'] ?? null) ? $e['body'] : $e;
+
+                if ($exemplo === '' && !empty($item['title'])) {
+                    $exemplo = sprintf(
+                        ' Ex.: "%s" - R$ %s, vendedor %s, %d foto(s), %d atributo(s).',
+                        mb_substr((string) $item['title'], 0, 50, 'UTF-8'),
+                        number_format((float) ($item['price'] ?? 0), 2, ',', '.'),
+                        (string) ($item['seller_id'] ?? '?'),
+                        count((array) ($item['pictures'] ?? [])),
+                        count((array) ($item['attributes'] ?? []))
+                    );
+                }
             }
         }
 
         $this->ultimoLoteOk = $codigos !== [] && array_filter($codigos, static fn ($c) => $c !== '200') === [];
 
-        return 'Resposta por anúncio: ' . ($codigos !== [] ? implode(', ', array_map(static fn ($c) => 'HTTP ' . $c, $codigos)) : 'vazia') . '.';
+        return 'Resposta por anúncio: ' . ($codigos !== [] ? implode(', ', array_map(static fn ($c) => 'HTTP ' . $c, $codigos)) : 'vazia') . '.' . $exemplo;
     }
 }

@@ -17,6 +17,22 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 208 - 2026-12-11
+
+**KADOSYS Hub: concorrentes pelos "Mais vendidos" da categoria**
+
+- O diagnóstico em produção mostrou que a busca de anúncios é recusada
+  (403), mas a leitura em lote (`/items/bulk`) de anúncios de outros
+  vendedores é liberada (HTTP 200).
+- Comparar com concorrentes: quando a busca e o catálogo não completam os
+  5 concorrentes, o Hub lê os **Mais vendidos da categoria**
+  (`/highlights/{site}/category/{id}`) do seu anúncio, lê os anúncios em
+  lote e usa os mais parecidos com o seu título (ou, sem nenhum parecido,
+  os mais vendidos). Vale no modo automático e no modo "título".
+- Diagnóstico da API: novo teste dos Mais vendidos da categoria; os testes
+  em lote agora mostram um exemplo do que veio (título, preço, vendedor,
+  fotos e atributos).
+
 ## Ajuste 207 - 2026-12-11
 
 **KADOSYS Hub: diagnóstico testa concorrente informado e o preço para ganhar**
