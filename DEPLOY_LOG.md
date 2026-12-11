@@ -17,6 +17,22 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 207 - 2026-12-11
+
+**KADOSYS Hub: diagnóstico testa concorrente informado e o preço para ganhar**
+
+- Página Diagnóstico da API:
+  - novo campo para colar o link ou o código de um anúncio de **outro
+    vendedor**, que testa `/items/{id}`, `/items/{id}/description` e
+    `/items/bulk` com ele;
+  - testa o **price_to_win** (`/items/{id}/price_to_win?version=v2`) de
+    dois anúncios seus: status, preço para ganhar e vencedor;
+  - a lista dos seus anúncios agora é testada pelo caminho atual
+    `/users/{id}/items/search` (o mesmo da sincronização), no lugar de
+    `/sites/MLB/search?seller_id=`.
+
+---
+
 ## Ajuste 206 - 2026-12-11
 
 **KADOSYS Hub: Diagnóstico da API do Mercado Livre**

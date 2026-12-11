@@ -6,6 +6,7 @@ namespace Hub\Controllers;
 
 use Hub\Core\Auth;
 use Hub\Core\Controller;
+use Hub\Core\ComparadorConcorrentes;
 use Hub\Core\Csrf;
 use Hub\Core\DiagnosticoMl;
 use Hub\Core\MercadoLivreClient;
@@ -191,7 +192,10 @@ final class ContaMlController extends Controller
 
         if ($api !== null) {
             @set_time_limit(90);
-            $resultado = (new DiagnosticoMl($api, $conta->mlUserId, $conta->siteId))->executar(Anuncio::idsMlDaConta($conta->id, $loja->id, 2));
+            // Codigo ou link de um anuncio de outro vendedor (opcional) pra testar a leitura.
+            $lido = ComparadorConcorrentes::interpretarEntrada((string) $this->request->input('concorrente', ''));
+            $concorrente = $lido['item'] ?? null;
+            $resultado = (new DiagnosticoMl($api, $conta->mlUserId, $conta->siteId))->executar(Anuncio::idsMlDaConta($conta->id, $loja->id, 2), $concorrente);
             $relatorio = DiagnosticoMl::relatorio($resultado, $api->appId(), $conta->mlUserId);
         }
 
@@ -203,6 +207,7 @@ final class ContaMlController extends Controller
             'conta' => $conta,
             'resultado' => $resultado,
             'relatorio' => $relatorio,
+            'concorrente' => (string) $this->request->input('concorrente', ''),
         ], 'dashboard');
     }
 
