@@ -17,6 +17,44 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 195 - 2026-12-11
+
+**KADOSYS Hub: comparar anúncio com concorrentes**
+
+- Novo botão **Comparar com concorrentes** (ícone de pessoas na lista
+  de anúncios e botão na página de detalhe). Abre um popup que compara
+  o anúncio com até **5 anúncios de outros vendedores do mesmo item**.
+- Como os concorrentes são encontrados: primeiro os anúncios do mesmo
+  produto do catálogo do Mercado Livre; depois a busca por título na
+  mesma categoria; se a busca for recusada pra este app, busca o
+  produto no catálogo pelo título. O vendedor também pode **colar os
+  links** (ou códigos MLB) dos concorrentes que quer comparar, inclusive
+  links de página de produto (`/p/MLB...`).
+- O popup mostra:
+  - **O que melhorar**, por prioridade (alta, média, baixa): preço
+    acima da mediana, frete grátis, Full, anúncio Premium, fotos,
+    vídeo, título curto, palavras que os concorrentes usam no título,
+    descrição ausente ou curta, atributos obrigatórios e ficha técnica
+    incompleta, garantia e promoção;
+  - **Onde você está na frente**;
+  - **Lado a lado**: tabela com o seu anúncio e os concorrentes (preço e
+    diferença em %, promoção, tipo, frete, envio, fotos, vídeo, título,
+    descrição, ficha técnica, garantia, variações, condição, catálogo,
+    vendedor e reputação);
+  - **Ficha técnica**: cada atributo, com o valor de cada concorrente e
+    o que falta no seu (os obrigatórios da categoria aparecem marcados);
+  - **Palavras dos concorrentes no título** que não estão no seu.
+- Descrição, ficha da categoria e reputação dos vendedores são
+  opcionais: se a API recusar algum desses dados, o comparativo sai sem
+  ele em vez de falhar.
+- A comparação também atualiza a cópia local do anúncio.
+- **Testado** contra o servidor falso da API: busca automática,
+  catálogo, links colados (de anúncio e de produto), busca recusada,
+  lote e descrição recusados, link inválido ou do próprio vendedor,
+  tema claro e escuro e celular.
+
+---
+
 ## Ajuste 194 - 2026-12-11
 
 **KADOSYS Hub: sincronização falhava com "Resource deprecated (HTTP 403)"**

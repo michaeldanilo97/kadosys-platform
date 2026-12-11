@@ -184,6 +184,107 @@ final class MercadoLivreClient
     }
 
     /**
+     * Detalhes de varios itens, na ordem pedida: tenta a consulta em lote
+     * (20 por vez) e, se o Mercado Livre recusar o lote pra este app
+     * (recursoDescontinuado()), busca item por item.
+     *
+     * @param array<int, string> $ids
+     * @return array{itens: array<string, array>, erro: ?array}
+     *         "itens" so traz os encontrados (ID => corpo); "erro" e a
+     *         primeira resposta de erro que nao deu pra contornar.
+     */
+    public function detalhesDeItens(array $ids): array
+    {
+        $itens = [];
+        $loteRecusado = false;
+
+        foreach (array_chunk(array_values(array_unique($ids)), self::MULTIGET_MAX) as $lote) {
+            if (!$loteRecusado) {
+                $resposta = $this->buscarItens($lote);
+
+                if ($resposta['status'] === 200) {
+                    foreach (array_values($resposta['body']) as $i => $entrada) {
+                        if (isset($lote[$i]) && (int) ($entrada['code'] ?? 0) === 200 && is_array($entrada['body'] ?? null)) {
+                            $itens[$lote[$i]] = $entrada['body'];
+                        }
+                    }
+                    continue;
+                }
+
+                if (!self::recursoDescontinuado($resposta)) {
+                    return ['itens' => $itens, 'erro' => $resposta];
+                }
+
+                $loteRecusado = true;
+            }
+
+            foreach ($lote as $id) {
+                $resposta = $this->buscarItem($id);
+
+                if ($resposta['status'] === 200) {
+                    $itens[$id] = $resposta['body'];
+                } elseif ($resposta['status'] !== 404) {
+                    return ['itens' => $itens, 'erro' => $resposta];
+                }
+            }
+        }
+
+        return ['itens' => $itens, 'erro' => null];
+    }
+
+    /** Descricao do anuncio (texto puro em "plain_text"). @return array{status:int, body:array} */
+    public function descricaoItem(string $itemId): array
+    {
+        return $this->request('GET', '/items/' . rawurlencode($itemId) . '/description');
+    }
+
+    /**
+     * Anuncios de outros vendedores ligados ao mesmo produto do catalogo
+     * (os que disputam o mesmo "buy box").
+     *
+     * @return array{status:int, body:array}
+     */
+    public function itensDoProdutoCatalogo(string $produtoId, int $limite = 20): array
+    {
+        return $this->request('GET', '/products/' . rawurlencode($produtoId) . '/items?' . http_build_query(['limit' => $limite]));
+    }
+
+    /** Busca produtos do catalogo por texto. @return array{status:int, body:array} */
+    public function buscarProdutosCatalogo(string $siteId, string $texto, int $limite = 5): array
+    {
+        return $this->request('GET', '/products/search?' . http_build_query([
+            'status' => 'active',
+            'site_id' => $siteId,
+            'q' => $texto,
+            'limit' => $limite,
+        ]));
+    }
+
+    /** Busca publica de anuncios no site (ex.: MLB). @return array{status:int, body:array} */
+    public function buscarNoSite(string $siteId, string $texto, ?string $categoriaId, int $limite = 20): array
+    {
+        $query = ['q' => $texto, 'limit' => $limite];
+
+        if ($categoriaId !== null && $categoriaId !== '') {
+            $query['category'] = $categoriaId;
+        }
+
+        return $this->request('GET', '/sites/' . rawurlencode($siteId) . '/search?' . http_build_query($query));
+    }
+
+    /** Ficha de atributos da categoria (nome, obrigatorio etc.). @return array{status:int, body:array} */
+    public function atributosCategoria(string $categoriaId): array
+    {
+        return $this->request('GET', '/categories/' . rawurlencode($categoriaId) . '/attributes');
+    }
+
+    /** Dados publicos de um vendedor (apelido, reputacao). @return array{status:int, body:array} */
+    public function usuario(int $userId): array
+    {
+        return $this->request('GET', '/users/' . $userId);
+    }
+
+    /**
      * Atualizacao parcial de um item (PUT /items/{id}) - ex.:
      * ['price' => 99.9], ['available_quantity' => 3],
      * ['status' => 'paused'] ou, pra anuncios com variacoes,

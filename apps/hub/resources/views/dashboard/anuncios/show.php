@@ -8,6 +8,7 @@ use Hub\Models\AnuncioAlteracao;
  * @var Anuncio $anuncio
  * @var array<int, AnuncioAlteracao> $historico
  * @var string $csrf
+ * @var string $csrfToken
  * @var string|null $sucesso
  * @var string|null $erro
  */
@@ -50,7 +51,13 @@ $estoqueBloqueado = $anuncio->temVariacoes() || $anuncio->logistica === 'fulfill
             <?php endif; ?>
         </div>
         <?php if ($anuncio->permalink): ?>
+            <div class="hub-detalhe-botoes">
+            <button type="button" class="btn-k btn-k-grad"
+                    data-comparar="<?= $basePath ?>/dashboard/anuncios/<?= $anuncio->id ?>/comparar"
+                    data-csrf="<?= $e($csrfToken) ?>"
+                    data-comparar-titulo="<?= $e($anuncio->titulo) ?>"><i class="bi bi-people"></i> Comparar com concorrentes</button>
             <a href="<?= $e($anuncio->permalink) ?>" target="_blank" rel="noopener" class="btn-k btn-k-outline"><i class="bi bi-box-arrow-up-right"></i> Ver no Mercado Livre</a>
+            </div>
         <?php endif; ?>
     </div>
 
