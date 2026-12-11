@@ -131,6 +131,30 @@ final class DiagnosticoMl
                 });
             }
 
+            foreach ($meus as $meu) {
+                $ref = $this->api->referenciasDePreco($meu);
+                $anuncios = $ref['status'] === 200 ? MercadoLivreClient::anunciosDasReferencias((array) $ref['body']) : [];
+                $sugerido = $ref['body']['suggested_price']['amount'] ?? $ref['body']['suggested_price'] ?? null;
+                $this->registrar(
+                    'Referências de preços do seu anúncio ' . $meu,
+                    (string) ($ref['caminho'] ?? '/suggestions/items/' . $meu . '/details'),
+                    $ref,
+                    $ref['status'] === 200 ? sprintf(
+                        'Liberada%s: %d anúncio(s) parecido(s)%s.',
+                        is_numeric($sugerido) ? ', preço sugerido R$ ' . number_format((float) $sugerido, 2, ',', '.') : '',
+                        count($anuncios),
+                        $anuncios !== [] ? ' - ' . implode(', ', array_map(static fn ($a) => $a['id'], array_slice($anuncios, 0, 5))) : ''
+                    ) : ($ref['status'] === 404 ? 'O Mercado Livre não tem referência para este anúncio (HTTP 404) - teste com um anúncio ativo.' : null)
+                );
+
+                foreach ($anuncios as $a) {
+                    if (!in_array($a['id'], $meusItens, true)) {
+                        $outroItem ??= $a['id'];
+                        break;
+                    }
+                }
+            }
+
             $lote = $this->testar('Seus anúncios em lote (/items/bulk)', '/items/bulk?ids=' . implode(',', array_map('rawurlencode', $meus)), fn (array $b) => $this->resumoLote($b));
             $this->testes[count($this->testes) - 1]['ok'] = $this->testes[count($this->testes) - 1]['status'] === 200 && $this->ultimoLoteOk;
 

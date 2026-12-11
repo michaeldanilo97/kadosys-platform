@@ -2483,6 +2483,8 @@ body.hub-cmp-aberto { overflow: hidden; }
 .hub-cmp-preco { display: block; font-size: 1.05rem; margin: 0.35rem 0 0.1rem; color: var(--text); }
 .hub-cmp-meu .hub-cmp-preco { color: var(--primary-soft); }
 .hub-cmp-placar { display: flex; justify-content: center; gap: 0.55rem; margin-top: 0.45rem; font-size: 0.8rem; font-weight: 700; color: var(--text); }
+.hub-cmp-link { display: inline-block; margin-top: 0.4rem; padding: 0.2rem 0.6rem; border: 1px solid var(--primary-soft); border-radius: 999px; font-size: 0.75rem; font-weight: 600; color: var(--primary-soft); text-decoration: none; }
+.hub-cmp-link:hover { background: var(--primary-soft); color: #fff; }
 .hub-cmp-tag-melhor {
     display: inline-block;
     margin-top: 0.35rem;
