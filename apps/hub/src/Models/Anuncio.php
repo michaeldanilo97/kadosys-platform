@@ -291,6 +291,30 @@ final class Anuncio
      * Grava (insere ou atualiza) um item exatamente como veio da API do
      * Mercado Livre (GET /items/{id} ou o "body" do multiget).
      */
+    /** Situacoes (sub_status) do Mercado Livre em portugues. */
+    private const SUB_STATUS = [
+        'forbidden' => 'Proibido: o Mercado Livre bloqueou este anúncio por violar as regras de publicação',
+        'suspended' => 'Suspenso pelo Mercado Livre',
+        'held' => 'Retido pelo Mercado Livre (aguardando análise)',
+        'under_review' => 'Em revisão pelo Mercado Livre',
+        'waiting_for_patch' => 'Aguardando correção: o Mercado Livre pediu para ajustar o anúncio',
+        'freezed' => 'Congelado pelo Mercado Livre',
+        'deleted' => 'Excluído',
+        'out_of_stock' => 'Sem estoque',
+        'warning' => 'Com alerta do Mercado Livre',
+        'picture_download_pending' => 'Fotos ainda sendo processadas',
+        'pending_documentation' => 'Aguardando documentação',
+        'banned' => 'Banido pelo Mercado Livre',
+    ];
+
+    /** @return array<int, string> sub_status traduzidos (o codigo original fica entre parenteses se desconhecido) */
+    public function subStatusLabels(): array
+    {
+        $codigos = array_filter(array_map('trim', explode(',', (string) $this->subStatus)));
+
+        return array_values(array_map(static fn ($c) => self::SUB_STATUS[$c] ?? $c, $codigos));
+    }
+
     public static function upsertDoMl(int $lojaId, int $mlContaId, array $item): void
     {
         $variacoes = is_array($item['variations'] ?? null) ? $item['variations'] : [];

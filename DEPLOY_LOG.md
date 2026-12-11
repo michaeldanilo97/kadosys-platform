@@ -17,6 +17,41 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 205 - 2026-12-11
+
+**KADOSYS Hub: comparação com a primeira página do Mercado Livre (estilo "planos")**
+
+- O servidor não consegue pesquisar no Mercado Livre: a busca da API dá
+  403, o catálogo não informa vendedores e o site pede verificação de
+  conta. O navegador do vendedor consegue.
+- Novo modo **"Primeira página do Mercado Livre (recomendado)"** no
+  comparador:
+  1. arrastar o botão **"Hub: capturar"** para a barra de favoritos (só
+     uma vez);
+  2. clicar em "Pesquisar no Mercado Livre" (abre a busca pelo título,
+     EAN ou texto, editável);
+  3. na página de resultados, clicar no favorito.
+- O favorito lê os primeiros anúncios da página: código, título, preço,
+  preço "de", foto, frete grátis, Full, parcelamento sem juros, nota,
+  avaliações, vendidos, loja e patrocinado. Depois abre o Hub com esses
+  dados. O servidor valida tudo campo a campo (modo `pagina`) e compara
+  com os 5 primeiros de outros vendedores. O seu anúncio é ignorado se
+  aparecer na lista.
+- Tabela "Lado a lado" no estilo comparação de planos:
+  - ✓ (ponto forte), ! (atenção) e ✕ (ponto fraco) em cada célula;
+  - placar por anúncio e selo "★ Mais completo";
+  - coluna "Seu anúncio" em destaque, com o preço grande no cabeçalho;
+  - legenda e coluna de critérios fixa ao rolar para o lado.
+- Nova linha "Avaliação dos compradores". A sua nota vem de
+  `/reviews/item/{id}`.
+- "Disputa do Comprar agora": o status `not_listed` agora aparece em
+  português.
+- Detalhe do anúncio: a "Situação no Mercado Livre" (sub_status) agora
+  aparece em português. Exemplo: `forbidden` = proibido pelo Mercado
+  Livre por violar as regras de publicação.
+
+---
+
 ## Ajuste 204 - 2026-12-11
 
 **KADOSYS Hub: comparador consulta o "preço para ganhar" do anúncio de catálogo**

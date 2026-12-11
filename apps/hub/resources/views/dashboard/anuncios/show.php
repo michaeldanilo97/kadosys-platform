@@ -47,7 +47,7 @@ $estoqueBloqueado = $anuncio->temVariacoes() || $anuncio->logistica === 'fulfill
                 <?php if ($anuncio->temVariacoes()): ?><span class="hub-tag"><?= $anuncio->qtdVariacoes ?> variações</span><?php endif; ?>
             </div>
             <?php if ($anuncio->subStatus): ?>
-                <p class="hub-conta-erro"><i class="bi bi-info-circle"></i> Situação no Mercado Livre: <?= $e($anuncio->subStatus) ?></p>
+                <p class="hub-conta-erro"><i class="bi bi-info-circle"></i> Situação no Mercado Livre: <?= $e(implode(' · ', $anuncio->subStatusLabels())) ?> <small>(<?= $e($anuncio->subStatus) ?>)</small></p>
             <?php endif; ?>
         </div>
         <?php if ($anuncio->permalink): ?>
