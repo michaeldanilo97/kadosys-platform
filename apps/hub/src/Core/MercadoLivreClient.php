@@ -320,6 +320,18 @@ final class MercadoLivreClient
         return ['itens' => $itens, 'falhas' => $falhas, 'erro' => null];
     }
 
+    /**
+     * Disputa do "Comprar agora" de um anuncio MEU de catalogo: status
+     * (winning/competing/sharing_first_place/listed), preco para ganhar,
+     * vencedor (item_id, price) e "boosts" (frete gratis, Full, parcelas...).
+     *
+     * @return array{status:int, body:array}
+     */
+    public function precoParaGanhar(string $itemId, string $siteId = 'MLB'): array
+    {
+        return $this->request('GET', '/items/' . rawurlencode($itemId) . '/price_to_win?' . http_build_query(['siteId' => $siteId, 'version' => 'v2']));
+    }
+
     /** Produto do catalogo (nome, fotos, atributos, filhos, buy box). @return array{status:int, body:array} */
     public function produtoCatalogo(string $produtoId): array
     {

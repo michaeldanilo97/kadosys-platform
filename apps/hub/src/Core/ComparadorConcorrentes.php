@@ -93,6 +93,18 @@ final class ComparadorConcorrentes
     private int $paginasDeProduto = 0;
     private const MAX_PAGINAS_PRODUTO = 4;
 
+    /** @var array<int, string> "boosts" que faltam pra ganhar o "Comprar agora" */
+    private array $dicasDisputa = [];
+
+    private const BOOSTS = [
+        'free_shipping' => 'oferecer frete grátis',
+        'fulfillment' => 'usar o Mercado Envios Full',
+        'free_installments' => 'oferecer parcelamento sem juros',
+        'same_day_shipping' => 'envio no mesmo dia',
+        'shipping_collect' => 'usar a coleta do Mercado Envios',
+        'flex' => 'usar o Mercado Envios Flex',
+    ];
+
     private readonly PaginaPublicaMl $pagina;
 
     /** @var array<string, ?array> cache de produtos do catalogo */
@@ -217,6 +229,10 @@ final class ComparadorConcorrentes
 
         [$melhorias, $fortes] = $this->analisar($fichaMinha, $fichas, $atributos, $palavras);
 
+        foreach (array_reverse($this->dicasDisputa) as $dica) {
+            array_unshift($melhorias, ['nivel' => 'alta', 'titulo' => 'Ganhe o "Comprar agora": ' . $dica, 'detalhe' => 'Sugestão do próprio Mercado Livre para o seu anúncio de catálogo ganhar a disputa.']);
+        }
+
         return $base + [
             'ok' => true,
             'avisos' => $avisos,
@@ -287,6 +303,10 @@ final class ComparadorConcorrentes
     private function buscarAutomatico(array $meu, array $sugestoes): void
     {
         $produtoId = (string) ($meu['catalog_product_id'] ?? '');
+
+        if ($produtoId !== '' || !empty($meu['catalog_listing'])) {
+            $this->disputaCatalogo($produtoId);
+        }
 
         if ($produtoId !== '') {
             $n = $this->expandirProduto($produtoId, self::MAX_CONCORRENTES);
@@ -669,6 +689,68 @@ final class ComparadorConcorrentes
         }
 
         return $n;
+    }
+
+    /**
+     * "Preco para ganhar" do MEU anuncio de catalogo (/items/{id}/price_to_win):
+     * diz se estou ganhando o "Comprar agora", quem ganha e a que preco,
+     * e o que falta (boosts). O vencedor entra como concorrente.
+     */
+    private function disputaCatalogo(string $produtoId): void
+    {
+        $r = $this->api->precoParaGanhar($this->meuId, $this->siteId);
+
+        if ($r['status'] !== 200 || !is_array($r['body'])) {
+            $this->passo('Disputa do "Comprar agora" (preço para ganhar): ' . ($r['status'] === 404 ? 'seu anúncio não participa de uma página de catálogo.' : $this->recusa($r)), false);
+
+            return;
+        }
+
+        $b = $r['body'];
+        $status = (string) ($b['status'] ?? '');
+        $rotulos = [
+            'winning' => 'você está GANHANDO o "Comprar agora"',
+            'sharing_first_place' => 'você está DIVIDINDO o primeiro lugar',
+            'competing' => 'você está PERDENDO o "Comprar agora"',
+            'listed' => 'seu anúncio está no catálogo, mas não disputa (falta cumprir algum requisito)',
+        ];
+        $texto = 'Disputa do "Comprar agora": ' . ($rotulos[$status] ?? ($status !== '' ? $status : 'sem status'));
+
+        if (isset($b['price_to_win']) && is_numeric($b['price_to_win'])) {
+            $texto .= '; preço para ganhar ' . self::moeda((float) $b['price_to_win']);
+        }
+
+        $vencedor = is_array($b['winner'] ?? null) ? $b['winner'] : [];
+        $vencedorId = strtoupper((string) ($vencedor['item_id'] ?? ''));
+
+        if ($vencedorId !== '' && $vencedorId !== $this->meuId) {
+            $texto .= "; quem ganha: {$vencedorId}" . (isset($vencedor['price']) && is_numeric($vencedor['price']) ? ' a ' . self::moeda((float) $vencedor['price']) : '');
+            $pid = $produtoId !== '' ? $produtoId : (string) ($b['catalog_product_id'] ?? '');
+            $produto = $pid !== '' ? $this->produtoCompleto($pid) : null;
+            $this->adicionar(array_filter([
+                'price' => isset($vencedor['price']) && is_numeric($vencedor['price']) ? (float) $vencedor['price'] : null,
+            ], static fn ($v) => $v !== null) + $this->doProduto(['item_id' => $vencedorId], $pid, $produto));
+        }
+
+        if (isset($b['competitors_sharing_first_place']) && (int) $b['competitors_sharing_first_place'] > 0) {
+            $texto .= '; ' . (int) $b['competitors_sharing_first_place'] . ' concorrente(s) dividindo o primeiro lugar';
+        }
+
+        $this->passo($texto . '.', in_array($status, ['winning', 'sharing_first_place'], true));
+
+        // O que falta pra ganhar (frete gratis, Full, parcelas sem juros...).
+        foreach ((is_array($b['boosts'] ?? null) ? $b['boosts'] : []) as $boost) {
+            if (!is_array($boost) || !in_array((string) ($boost['status'] ?? ''), ['opportunity', 'not_boosted'], true)) {
+                continue;
+            }
+
+            $nome = self::BOOSTS[(string) ($boost['id'] ?? '')] ?? (string) ($boost['description'] ?? $boost['id'] ?? '');
+
+            if ($nome !== '') {
+                $this->dicasDisputa[] = $nome;
+                $this->passo('Para ganhar o "Comprar agora", o Mercado Livre sugere: ' . $nome . '.', false);
+            }
+        }
     }
 
     private function produtoCompleto(string $produtoId): ?array
