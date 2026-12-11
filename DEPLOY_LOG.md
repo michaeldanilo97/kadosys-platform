@@ -17,6 +17,28 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 193 - 2026-12-11
+
+**KADOSYS Hub: erro fatal ao conectar a conta do Mercado Livre (extensão sodium ausente)**
+
+- Reportado em produção ao conectar a primeira conta: `Undefined
+  constant "Hub\Core\SODIUM_CRYPTO_SECRETBOX_NONCEBYTES"`. O OAuth com
+  o Mercado Livre funcionou; quem quebrou foi a criptografia dos
+  tokens, que usava a extensão **sodium**, que não vem habilitada no
+  PHP do servidor.
+- `Hub\Core\Cripto` passa a usar **OpenSSL (AES-256-GCM)**, disponível
+  na hospedagem. Tokens no formato antigo (`v1:`, sodium) continuam
+  sendo lidos onde a extensão existir; tudo novo é gravado como `v2:`.
+  Nenhum token chegou a ser salvo em produção com o formato antigo (o
+  erro acontecia antes de gravar), então não há nada a migrar.
+- **Testado**: conexão OAuth + renovação do token + sincronização de 250
+  anúncios contra o servidor falso da API, tudo com tokens `v2:`;
+  token com chave errada ou adulterado é recusado.
+
+Depois do deploy, é só clicar em **Conectar conta** de novo.
+
+---
+
 ## Ajuste 192 - 2026-12-11
 
 **Novo produto: KADOSYS Hub (Fase 1 - gestão de anúncios do Mercado Livre)**
