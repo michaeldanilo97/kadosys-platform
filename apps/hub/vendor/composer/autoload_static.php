@@ -42,6 +42,7 @@ class ComposerStaticInit9c083a6e32d18b4ef38506ab0dd7b9d3
         'Hub\\Controllers\\LandingController' => __DIR__ . '/../..' . '/src/Controllers/LandingController.php',
         'Hub\\Controllers\\WebhookController' => __DIR__ . '/../..' . '/src/Controllers/WebhookController.php',
         'Hub\\Core\\Auth' => __DIR__ . '/../..' . '/src/Core/Auth.php',
+        'Hub\\Core\\ComparadorConcorrentes' => __DIR__ . '/../..' . '/src/Core/ComparadorConcorrentes.php',
         'Hub\\Core\\Controller' => __DIR__ . '/../..' . '/src/Core/Controller.php',
         'Hub\\Core\\Cripto' => __DIR__ . '/../..' . '/src/Core/Cripto.php',
         'Hub\\Core\\Csrf' => __DIR__ . '/../..' . '/src/Core/Csrf.php',

@@ -55,6 +55,7 @@ $router->post('/dashboard/anuncios/sincronizar', [AnuncioController::class, 'sin
 $router->get('/dashboard/anuncios/{id}', [AnuncioController::class, 'show'], [AuthMiddleware::class]);
 $router->post('/dashboard/anuncios/{id}/atualizar', [AnuncioController::class, 'atualizar'], [AuthMiddleware::class]);
 $router->post('/dashboard/anuncios/{id}/status', [AnuncioController::class, 'status'], [AuthMiddleware::class]);
+$router->post('/dashboard/anuncios/{id}/comparar', [AnuncioController::class, 'comparar'], [AuthMiddleware::class]);
 
 // Tela de assinatura pendente (trial vencido / fatura Pix vencida / pagamento aguardando confirmacao).
 $router->get('/dashboard/assinatura', [AssinaturaController::class, 'index'], [AuthMiddleware::class]);

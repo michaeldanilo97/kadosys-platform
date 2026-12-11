@@ -17,6 +17,7 @@ return array(
     'Hub\\Controllers\\LandingController' => $baseDir . '/src/Controllers/LandingController.php',
     'Hub\\Controllers\\WebhookController' => $baseDir . '/src/Controllers/WebhookController.php',
     'Hub\\Core\\Auth' => $baseDir . '/src/Core/Auth.php',
+    'Hub\\Core\\ComparadorConcorrentes' => $baseDir . '/src/Core/ComparadorConcorrentes.php',
     'Hub\\Core\\Controller' => $baseDir . '/src/Core/Controller.php',
     'Hub\\Core\\Cripto' => $baseDir . '/src/Core/Cripto.php',
     'Hub\\Core\\Csrf' => $baseDir . '/src/Core/Csrf.php',

@@ -206,6 +206,10 @@ $linkPagina = static function (int $p) use ($filtros, $basePath): string {
                                                     </button>
                                                 </form>
                                             <?php endif; ?>
+                                            <button type="button" class="crud-icon-btn hub-btn-comparar" title="Comparar com concorrentes"
+                                                    data-comparar="<?= $basePath ?>/dashboard/anuncios/<?= $anuncio->id ?>/comparar"
+                                                    data-csrf="<?= $e($csrfToken) ?>"
+                                                    data-comparar-titulo="<?= $e($anuncio->titulo) ?>"><i class="bi bi-people"></i></button>
                                             <a href="<?= $basePath ?>/dashboard/anuncios/<?= $anuncio->id ?>" class="crud-icon-btn" title="Detalhes"><i class="bi bi-eye"></i></a>
                                             <?php if ($anuncio->permalink): ?>
                                                 <a href="<?= $e($anuncio->permalink) ?>" target="_blank" rel="noopener" class="crud-icon-btn" title="Ver no Mercado Livre"><i class="bi bi-box-arrow-up-right"></i></a>

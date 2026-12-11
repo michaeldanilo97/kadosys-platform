@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hub\Controllers;
 
 use Hub\Core\Auth;
+use Hub\Core\ComparadorConcorrentes;
 use Hub\Core\Controller;
 use Hub\Core\Csrf;
 use Hub\Core\MercadoLivreClient;
@@ -71,7 +72,7 @@ final class AnuncioController extends Controller
             'sucesso' => Session::flash('anuncios_sucesso'),
             'erro' => Session::flash('anuncios_erro'),
             'voltar' => $this->request->server['REQUEST_URI'] ?? '',
-            'scripts' => ['sincronizar.js'],
+            'scripts' => ['sincronizar.js', 'comparar.js'],
         ], 'dashboard');
     }
 
@@ -106,6 +107,50 @@ final class AnuncioController extends Controller
         $this->jsonResponse($resultado, $resultado['ok'] ? 200 : 502);
     }
 
+    /**
+     * Comparativo com ate 5 anuncios concorrentes (JSON) - aberto no
+     * popup de assets/js/comparar.js. "concorrentes" (opcional): links ou
+     * codigos colados pelo vendedor, separados por linha/virgula/espaco.
+     */
+    public function comparar(string $id): void
+    {
+        [, $loja] = $this->contexto();
+
+        if (!Csrf::verify($this->request->input('_csrf_token'))) {
+            $this->jsonResponse(['ok' => false, 'erro' => 'Sessão expirada. Recarregue a página.'], 419);
+        }
+
+        $anuncio = Anuncio::find((int) $id, $loja->id);
+
+        if ($anuncio === null) {
+            $this->jsonResponse(['ok' => false, 'erro' => 'Anúncio não encontrado.'], 404);
+        }
+
+        $conta = ContaMl::find($anuncio->mlContaId, $loja->id);
+        $api = $conta?->conectada() ? $conta->clienteAutenticado(new MercadoLivreClient()) : null;
+
+        if ($api === null) {
+            $this->jsonResponse(['ok' => false, 'erro' => 'A conta do Mercado Livre deste anúncio precisa ser reconectada (Contas Mercado Livre).'], 409);
+        }
+
+        $texto = mb_substr((string) $this->request->input('concorrentes', ''), 0, 3000, 'UTF-8');
+        $entradas = array_slice(preg_split('/[\s,;]+/u', $texto, -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, ComparadorConcorrentes::MAX_CONCORRENTES);
+
+        session_write_close();
+        @set_time_limit(90);
+
+        $resultado = (new ComparadorConcorrentes($api))->comparar($anuncio->mlItemId, $entradas);
+
+        // Aproveita a leitura do proprio anuncio pra atualizar a copia local.
+        if (!empty($resultado['meu_item_bruto']['id'])) {
+            Anuncio::upsertDoMl($anuncio->lojaId, $anuncio->mlContaId, $resultado['meu_item_bruto']);
+        }
+
+        unset($resultado['meu_item_bruto']);
+
+        $this->jsonResponse($resultado, $resultado['ok'] ? 200 : 502);
+    }
+
     public function show(string $id): void
     {
         [$usuario, $loja] = $this->contexto();
@@ -124,6 +169,8 @@ final class AnuncioController extends Controller
             'anuncio' => $anuncio,
             'historico' => AnuncioAlteracao::doAnuncio($anuncio->id, $loja->id),
             'csrf' => Csrf::field(),
+            'csrfToken' => Csrf::token(),
+            'scripts' => ['comparar.js'],
             'sucesso' => Session::flash('anuncios_sucesso'),
             'erro' => Session::flash('anuncios_erro'),
         ], 'dashboard');
