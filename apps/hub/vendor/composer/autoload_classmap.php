@@ -22,6 +22,7 @@ return array(
     'Hub\\Core\\Cripto' => $baseDir . '/src/Core/Cripto.php',
     'Hub\\Core\\Csrf' => $baseDir . '/src/Core/Csrf.php',
     'Hub\\Core\\Database' => $baseDir . '/src/Core/Database.php',
+    'Hub\\Core\\DiagnosticoMl' => $baseDir . '/src/Core/DiagnosticoMl.php',
     'Hub\\Core\\Documento' => $baseDir . '/src/Core/Documento.php',
     'Hub\\Core\\Mailer' => $baseDir . '/src/Core/Mailer.php',
     'Hub\\Core\\MercadoLivreClient' => $baseDir . '/src/Core/MercadoLivreClient.php',

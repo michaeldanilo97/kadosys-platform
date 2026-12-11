@@ -7,6 +7,7 @@ namespace Hub\Controllers;
 use Hub\Core\Auth;
 use Hub\Core\Controller;
 use Hub\Core\Csrf;
+use Hub\Core\DiagnosticoMl;
 use Hub\Core\MercadoLivreClient;
 use Hub\Core\Session;
 use Hub\Models\Anuncio;
@@ -172,6 +173,37 @@ final class ContaMlController extends Controller
             $conta->nickname
         ));
         $this->redirect('/dashboard/contas');
+    }
+
+    /** Contas > "Diagnóstico da API": o que o Mercado Livre libera pra esta conta/aplicativo. */
+    public function diagnostico(string $id): void
+    {
+        [$usuario, $loja] = $this->contexto();
+        $conta = ContaMl::find((int) $id, $loja->id);
+
+        if ($conta === null) {
+            $this->redirect('/dashboard/contas');
+        }
+
+        $resultado = null;
+        $relatorio = '';
+        $api = $conta->conectada() ? $conta->clienteAutenticado(new MercadoLivreClient()) : null;
+
+        if ($api !== null) {
+            @set_time_limit(90);
+            $resultado = (new DiagnosticoMl($api, $conta->mlUserId, $conta->siteId))->executar(Anuncio::idsMlDaConta($conta->id, $loja->id, 2));
+            $relatorio = DiagnosticoMl::relatorio($resultado, $api->appId(), $conta->mlUserId);
+        }
+
+        echo $this->view('dashboard.contas.diagnostico', [
+            'pageTitle' => 'Diagnóstico da API - KADOSYS Hub',
+            'activeMenu' => 'contas',
+            'user' => $usuario,
+            'loja' => $loja,
+            'conta' => $conta,
+            'resultado' => $resultado,
+            'relatorio' => $relatorio,
+        ], 'dashboard');
     }
 
     private function mensagemLimite(Loja $loja): string

@@ -47,6 +47,7 @@ class ComposerStaticInit9c083a6e32d18b4ef38506ab0dd7b9d3
         'Hub\\Core\\Cripto' => __DIR__ . '/../..' . '/src/Core/Cripto.php',
         'Hub\\Core\\Csrf' => __DIR__ . '/../..' . '/src/Core/Csrf.php',
         'Hub\\Core\\Database' => __DIR__ . '/../..' . '/src/Core/Database.php',
+        'Hub\\Core\\DiagnosticoMl' => __DIR__ . '/../..' . '/src/Core/DiagnosticoMl.php',
         'Hub\\Core\\Documento' => __DIR__ . '/../..' . '/src/Core/Documento.php',
         'Hub\\Core\\Mailer' => __DIR__ . '/../..' . '/src/Core/Mailer.php',
         'Hub\\Core\\MercadoLivreClient' => __DIR__ . '/../..' . '/src/Core/MercadoLivreClient.php',
