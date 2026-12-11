@@ -17,6 +17,24 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 203 - 2026-12-11
+
+**KADOSYS Hub: consultas em lote migradas para /items/bulk**
+
+- O Mercado Livre descontinuou `/items?ids=` e `/users?ids=`, com prazo
+  de migração em 25/10/2026, que já passou. Os substitutos são
+  `/items/bulk?ids=` e `/users/bulk?ids=`. Era daí que vinha o erro
+  "Resource deprecated" (403) na sincronização.
+- `MercadoLivreClient::buscarItens()` agora usa `/items/bulk?ids=`. Se
+  o novo não responder, cai no antigo e, depois, item por item.
+- A resposta é normalizada (lista `{code, body}`, lista de itens ou
+  `{results: [...]}`) e casada pelo ID do anúncio, não só pela posição.
+- A sincronização de anúncios e o comparador de concorrentes usam o novo
+  caminho automaticamente. `/users?ids=` não era usado: o Hub consulta
+  `/users/{id}`, que não mudou.
+
+---
+
 ## Ajuste 202 - 2026-12-11
 
 **KADOSYS Hub: comparador reconhece mais formatos na página do produto**
