@@ -17,6 +17,28 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 214 - 2026-12-14
+
+**KADOSYS Hub: lucro livre com frete e impostos, descrição automática e erro "invalid_fields"**
+
+- Anunciar produto: a conta de lucro agora desconta a tarifa, o **frete
+  grátis pago por você** (`/users/{id}/shipping_options/free`, com as
+  medidas do pacote), os **impostos (%)**, o seu custo e outros custos
+  (embalagem etc.). Mostra o **lucro livre**, o **preço mínimo sem
+  prejuízo** e o **preço para o lucro desejado (%)**, com botão "Usar".
+  Considera o frete grátis obrigatório a partir de R$ 79 no MLB.
+- Medidas do pacote vêm do catálogo (PACKAGE_*) ou do padrão da categoria
+  (`/categories/{id}/shipping_preferences`), editáveis; escolha de como
+  você envia (agência, coleta, Places, Full). Impostos, margem, outros
+  custos e forma de envio ficam lembrados no navegador.
+- Botão **Gerar descrição**: texto puro com nome, destaques e ficha
+  técnica do catálogo e as suas condições (condição, garantia, prazo de
+  preparo, frete).
+- Erro `body.invalid_fields` ao publicar: o Hub agora mostra o texto
+  completo do Mercado Livre e confere de novo sem cada parte opcional
+  (site_id, retirada no local, código da garantia, título) - se isso
+  resolver, publica assim; senão diz qual campo foi recusado.
+
 ## Ajuste 213 - 2026-12-14
 
 **KADOSYS Hub: anunciar a partir de um produto do catálogo**

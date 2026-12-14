@@ -61,6 +61,7 @@ class ComposerStaticInit9c083a6e32d18b4ef38506ab0dd7b9d3
         'Hub\\Core\\Request' => __DIR__ . '/../..' . '/src/Core/Request.php',
         'Hub\\Core\\Router' => __DIR__ . '/../..' . '/src/Core/Router.php',
         'Hub\\Core\\Session' => __DIR__ . '/../..' . '/src/Core/Session.php',
+        'Hub\\Core\\SimuladorLucro' => __DIR__ . '/../..' . '/src/Core/SimuladorLucro.php',
         'Hub\\Core\\SincronizadorAnuncios' => __DIR__ . '/../..' . '/src/Core/SincronizadorAnuncios.php',
         'Hub\\Core\\View' => __DIR__ . '/../..' . '/src/Core/View.php',
         'Hub\\Models\\Anuncio' => __DIR__ . '/../..' . '/src/Models/Anuncio.php',

@@ -36,6 +36,7 @@ return array(
     'Hub\\Core\\Request' => $baseDir . '/src/Core/Request.php',
     'Hub\\Core\\Router' => $baseDir . '/src/Core/Router.php',
     'Hub\\Core\\Session' => $baseDir . '/src/Core/Session.php',
+    'Hub\\Core\\SimuladorLucro' => $baseDir . '/src/Core/SimuladorLucro.php',
     'Hub\\Core\\SincronizadorAnuncios' => $baseDir . '/src/Core/SincronizadorAnuncios.php',
     'Hub\\Core\\View' => $baseDir . '/src/Core/View.php',
     'Hub\\Models\\Anuncio' => $baseDir . '/src/Models/Anuncio.php',
