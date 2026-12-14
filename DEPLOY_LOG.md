@@ -17,6 +17,41 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 212 - 2026-12-14
+
+**KADOSYS Hub: 5 principais concorrentes só com a API oficial**
+
+- Comparador reescrito (`ComparadorConcorrentes`), usando só recursos
+  oficiais e documentados:
+  1. **Busca de anúncios** `GET /sites/MLB/search` (limit=50), com a melhor
+     consulta possível: GTIN/EAN; senão marca + modelo na categoria;
+     senão o título. No máximo 2 consultas; os dados do concorrente vêm do
+     próprio resultado (sem consultar cada anúncio). Depois de um 403 a
+     busca não é repetida por 6 horas.
+  2. Vencedor do "Comprar agora" do catálogo (`/products/{id}`,
+     `buy_box_winner`), quando o Mercado Livre informa.
+  3. `price_to_win` do seu anúncio de catálogo (vencedor e sugestões).
+  4. Referências de preços do seu anúncio
+     (`/suggestions/items/{id}/details`, `metadata.graph`).
+- **Correspondência** com o seu produto: mesmo GTIN (100%), mesmo produto
+  do catálogo (95%), mesma marca e modelo (80-90%) ou semelhança de título
+  e atributos. Ficam de fora: seus anúncios, repetidos, marca ou modelo
+  diferentes e mais de um anúncio do mesmo vendedor. Condição diferente
+  (usado x novo) perde pontos. A lista não é completada com produtos
+  diferentes.
+- Removidos: leitura de páginas do site, captura pelo navegador (modo
+  "Primeira página"), `/items/bulk` para anúncios de outros vendedores e
+  produtos dos "Mais vendidos" como concorrentes.
+- Resultado guardado em cache por 6 horas (por anúncio, pesquisa e preço),
+  com botão "Atualizar".
+- Página do anúncio: novo painel **Principais concorrentes**, que carrega
+  sozinho (foto, título, vendedor, preço, diferença %, condição, frete,
+  correspondência, fonte e link), com os selos Mais barato, Maior preço
+  e Mais semelhante e a posição do seu preço.
+- Diagnóstico da API: uma única chamada controlada à busca, com status,
+  corpo completo, headers relevantes e o tipo técnico da falha
+  (autenticação, autorização/política, parâmetros, limite).
+
 ## Ajuste 211 - 2026-12-11
 
 **KADOSYS Hub: leitura correta do /items/bulk e diagnóstico sem dados pessoais**

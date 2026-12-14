@@ -1,20 +1,16 @@
 /*
-    KADOSYS Hub - comparativo com concorrentes.
+    KADOSYS Hub - concorrentes de um anuncio.
 
     Botoes com [data-comparar="URL"] abrem um popup que faz POST nessa
     URL (ver AnuncioController::comparar / Hub\Core\ComparadorConcorrentes)
-    e mostra: o que melhorar (por prioridade), pontos fortes, tabela lado
-    a lado com ate 5 concorrentes, ficha tecnica e palavras do titulo.
-    O vendedor escolhe como pesquisar (automatico, primeira pagina do
-    Mercado Livre, titulo, EAN, texto ou links) e ve o diagnostico "Como
-    procuramos".
+    e mostra: os ate 5 concorrentes (preco, diferenca, condicao, frete,
+    correspondencia com o produto e link), o que melhorar, a tabela lado a
+    lado, a ficha tecnica e o diagnostico "Como procuramos".
 
-    "Primeira pagina do Mercado Livre": o servidor nao consegue ler o
-    site (o Mercado Livre pede verificacao), entao a captura e feita no
-    NAVEGADOR do vendedor por um favorito ("Hub: capturar", ver
-    capturarNaPagina): na pagina de resultados do Mercado Livre ele le os
-    primeiros anuncios e abre o Hub com os dados no "#hubcaptura=...".
-    O anuncio comparado fica guardado no localStorage (CHAVE_ALVO).
+    Elementos com [data-concorrentes-auto="URL"] (pagina do anuncio)
+    carregam a lista de concorrentes sozinhos ao abrir a pagina; o
+    servidor reaproveita o resultado guardado (cache), sem consultar o
+    Mercado Livre de novo a cada visita.
 
     Todo texto vindo da API entra via textContent (nunca innerHTML).
 */
@@ -22,24 +18,20 @@
     'use strict';
 
     var MODOS = [
-        ['auto', 'Automático (catálogo, EAN e título)'],
-        ['pagina', 'Primeira página do Mercado Livre (recomendado)'],
+        ['auto', 'Automático (GTIN/EAN, marca e modelo, título)'],
         ['titulo', 'Título (na mesma categoria)'],
         ['ean', 'Código de barras (EAN/GTIN)'],
         ['texto', 'Texto livre (todas as categorias)'],
         ['links', 'Links ou códigos dos anúncios']
     ];
     var DICAS = {
-        auto: 'Procura no catálogo do Mercado Livre pelo seu produto, pelo código de barras e pelo título.',
-        pagina: 'Compara com os primeiros anúncios que aparecem ao pesquisar no Mercado Livre (título, EAN ou o que o comprador digitaria).',
+        auto: 'Busca pelo GTIN/EAN do seu anúncio; sem ele, por marca e modelo e pelo título. Completa com o catálogo e as referências de preços do Mercado Livre.',
         titulo: 'Edite o título: tire palavras muito específicas (cor, quantidade) para achar mais concorrentes.',
         ean: 'O código de barras do produto (8 a 14 dígitos). Acha exatamente o mesmo item.',
         texto: 'Escreva o que o comprador pesquisaria, ex.: "amortecedor porta carro".',
         links: 'Cole até 5 links de anúncios do Mercado Livre (ou códigos MLB...), um por linha.'
     };
     var NIVEIS = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
-    var CHAVE_ALVO = 'kadosys_hub_cmp_alvo';
-    var ALVO_VALIDADE = 6 * 3600 * 1000;
 
     var overlay = null;
     var corpo = null;
@@ -112,10 +104,10 @@
         if (modo) { buscar(modo, termo); }
     }
 
-    function buscar(modo, termo) {
+    function buscar(modo, termo, atualizar) {
         corpo.replaceChildren(el('div', { classe: 'hub-cmp-carregando' }, [
             icone('bi-arrow-repeat hub-girando'),
-            el('strong', { texto: modo === 'links' || modo === 'pagina' ? 'Comparando com os anúncios do Mercado Livre...' : 'Buscando concorrentes no Mercado Livre...' }),
+            el('strong', { texto: modo === 'links' ? 'Comparando com os anúncios informados...' : 'Buscando concorrentes no Mercado Livre...' }),
             el('span', { texto: 'Isso pode levar alguns segundos.' })
         ]));
 
@@ -123,6 +115,7 @@
         dados.append('_csrf_token', atual.csrf);
         dados.append('modo', modo);
         dados.append('termo', termo);
+        if (atualizar) { dados.append('atualizar', '1'); }
 
         fetch(atual.url, { method: 'POST', body: dados, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json().catch(function () { return { ok: false, erro: 'Resposta inválida do servidor (HTTP ' + r.status + ').' }; }); })
@@ -137,8 +130,8 @@
     }
 
     function mostrarErro(r) {
-        // Busca automatica sem resultado: sugere a captura da primeira pagina.
-        if (r.modo === 'auto') { r = Object.assign({}, r, { modo: 'pagina', termo: sugestoes.titulo || '' }); }
+        // Busca automatica sem resultado: sugere pesquisar pelo titulo.
+        if (r.modo === 'auto') { r = Object.assign({}, r, { modo: 'titulo', termo: sugestoes.titulo || '' }); }
         corpo.replaceChildren(
             el('div', { classe: 'hub-cmp-erro' }, [icone('bi-exclamation-triangle'), el('span', { texto: r.erro || 'Erro ao comparar.' })]),
             formularioBusca(r, true),
@@ -167,6 +160,7 @@
 
         partes.push(formularioBusca(r, false));
         (r.avisos || []).forEach(function (a) { partes.push(el('p', { classe: 'hub-cmp-aviso', texto: a })); });
+        partes.push(secao('Seus concorrentes', 'bi-people', [listaConcorrentes(r, function () { buscar(r.modo || 'auto', r.modo === 'auto' ? '' : (r.termo || ''), true); })]));
 
         // O que melhorar
         if (r.melhorias.length) {
@@ -217,7 +211,94 @@
         return 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
-    function cabecalhoAnuncio(f, rotulo, meu, placar, melhor) {
+    // Destaques de um concorrente (indice em r.concorrentes).
+    function selos(destaques, i) {
+        var d = destaques || {};
+        var lista = [];
+        if (d.mais_barato === i) { lista.push(['barato', 'Mais barato']); }
+        if (d.mais_caro === i) { lista.push(['caro', 'Maior preço']); }
+        if (d.mais_semelhante === i) { lista.push(['semelhante', 'Mais semelhante']); }
+        return lista;
+    }
+
+    function seloEl(s) { return el('span', { classe: 'hub-cnc-selo selo-' + s[0], texto: s[1] }); }
+
+    function diferencaEl(dif) {
+        if (dif === null || dif === undefined) { return null; }
+        var texto = Math.abs(dif) < 0.5 ? 'mesmo preço' : (dif > 0 ? '+' : '−') + Math.abs(dif).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '% vs. você';
+        return el('span', { classe: 'hub-cnc-dif ' + (dif < -0.5 ? 'mais-barato' : (dif > 0.5 ? 'mais-caro' : '')), texto: texto });
+    }
+
+    function freteTexto(c) {
+        var partes = [];
+        if (c.condicao) { partes.push(c.condicao); }
+        partes.push(c.frete_gratis === true ? 'Frete grátis' : (c.frete_gratis === false ? 'Frete pago' : 'Frete n/d'));
+        if (c.envio) { partes.push(c.envio); }
+        return partes.join(' · ');
+    }
+
+    function dataHora(iso) {
+        var d = iso ? new Date(iso) : null;
+        return d && !isNaN(d) ? d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+    }
+
+    /*
+        Lista dos concorrentes (cartoes): foto, selos, titulo com link,
+        vendedor, preco e diferenca, condicao/frete, correspondencia e a
+        fonte. Usada no popup e no painel da pagina do anuncio.
+    */
+    function listaConcorrentes(r, aoAtualizar) {
+        var d = r.destaques || {};
+        var topo = [];
+
+        if (d.posicao) {
+            var med = d.posicao.diferenca_mediana;
+            topo.push(el('p', { classe: 'hub-cnc-posicao' }, [
+                icone('bi-bar-chart'),
+                el('strong', { texto: ' ' + d.posicao.texto }),
+                med !== null && med !== undefined && Math.abs(med) >= 0.5
+                    ? el('span', { texto: ' Você está ' + Math.abs(med).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '% ' + (med > 0 ? 'acima' : 'abaixo') + ' da mediana dos concorrentes.' })
+                    : null
+            ]));
+        }
+
+        var cartoes = r.concorrentes.map(function (c, i) {
+            var url = linkSeguro(c.permalink);
+            var thumb = linkSeguro(c.thumbnail);
+            var m = c.correspondencia || null;
+            return el('article', { classe: 'hub-cnc-card' + (d.mais_semelhante === i ? ' semelhante' : '') }, [
+                thumb ? el('img', { src: thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : el('span', { classe: 'hub-cmp-semfoto' }, [icone('bi-image')]),
+                el('div', { classe: 'hub-cnc-info' }, [
+                    el('div', { classe: 'hub-cnc-selos' }, selos(d, i).map(seloEl)),
+                    url ? el('a', { classe: 'hub-cnc-titulo', href: url, target: '_blank', rel: 'noopener', texto: c.titulo, title: c.titulo })
+                        : el('span', { classe: 'hub-cnc-titulo', texto: c.titulo }),
+                    el('small', { texto: c.vendedor || 'Vendedor não informado' }),
+                    el('small', { texto: freteTexto(c) }),
+                    m ? el('small', { classe: 'hub-cnc-match' + (m.pontos >= 80 ? ' forte' : ''), title: m.motivo }, [el('strong', { texto: m.rotulo + ' (' + m.pontos + '%)' }), ' · ' + m.motivo]) : null,
+                    c.fonte ? el('small', { classe: 'hub-cnc-fonte', texto: 'Fonte: ' + c.fonte }) : null
+                ]),
+                el('div', { classe: 'hub-cnc-preco' }, [
+                    el('strong', { texto: c.preco !== null && c.preco !== undefined ? moeda(c.preco) : 'Preço n/d' }),
+                    diferencaEl(c.diferenca),
+                    url ? el('a', { classe: 'hub-cmp-link', href: url, target: '_blank', rel: 'noopener', texto: 'Ver anúncio ↗' }) : null
+                ])
+            ]);
+        });
+
+        var rodape = null;
+        if (r.cache && r.cache.gerado_em) {
+            var atualizar = aoAtualizar ? el('button', { type: 'button', classe: 'hub-cnc-atualizar' }, [icone('bi-arrow-clockwise'), ' Atualizar']) : null;
+            if (atualizar) { atualizar.addEventListener('click', aoAtualizar); }
+            rodape = el('p', { classe: 'hub-cnc-cache' }, [
+                el('span', { texto: (r.cache.reaproveitado ? 'Resultado guardado de ' : 'Consultado agora, ') + dataHora(r.cache.gerado_em) + '.' }),
+                atualizar
+            ]);
+        }
+
+        return el('div', { classe: 'hub-cnc' }, topo.concat([el('div', { classe: 'hub-cnc-lista' }, cartoes), rodape]));
+    }
+
+    function cabecalhoAnuncio(f, rotulo, meu, placar, melhor, selosLista) {
         var url = linkSeguro(f.permalink);
         var thumb = linkSeguro(f.thumbnail);
         var titulo = url
@@ -229,8 +310,10 @@
             thumb ? el('img', { src: thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : el('span', { classe: 'hub-cmp-semfoto' }, [icone('bi-image')]),
             el('span', { classe: 'hub-cmp-titulo' }, [titulo]),
             el('strong', { classe: 'hub-cmp-preco', texto: f.preco !== null && f.preco !== undefined ? moeda(f.preco) : 'Preço n/d' }),
+            meu ? null : diferencaEl(f.diferenca),
+            (selosLista || []).length ? el('span', { classe: 'hub-cnc-selos' }, selosLista.map(seloEl)) : null,
             f.vendedor ? el('small', { texto: f.vendedor + (f.reputacao ? ' · ' + f.reputacao : '') }) : null,
-            url ? el('a', { classe: 'hub-cmp-link', href: url, target: '_blank', rel: 'noopener', texto: (meu ? 'Ver meu anúncio' : (f.produto ? 'Ver produto' : 'Ver anúncio')) + ' ↗' }) : null,
+            url ? el('a', { classe: 'hub-cmp-link', href: url, target: '_blank', rel: 'noopener', texto: (meu ? 'Ver meu anúncio' : 'Ver anúncio') + ' ↗' }) : null,
             el('span', { classe: 'hub-cmp-placar' }, [
                 el('span', { title: 'Pontos fortes' }, [marca('sim'), ' ' + placar.sim]),
                 el('span', { title: 'Atenção' }, [marca('alerta'), ' ' + placar.alerta]),
@@ -265,8 +348,8 @@
         var notas = placares.map(function (p) { return p.sim - p.nao; });
         var melhor = notas.indexOf(Math.max.apply(null, notas));
 
-        var cab = el('tr', {}, [el('th', { classe: 'hub-cmp-criterio', texto: 'Critério' }), cabecalhoAnuncio(r.meu, 'Você', true, placares[0], melhor === 0)]
-            .concat(r.concorrentes.map(function (c, i) { return cabecalhoAnuncio(c, 'Concorrente ' + (i + 1), false, placares[i + 1], melhor === i + 1); })));
+        var cab = el('tr', {}, [el('th', { classe: 'hub-cmp-criterio', texto: 'Critério' }), cabecalhoAnuncio(r.meu, 'Você', true, placares[0], melhor === 0, [])]
+            .concat(r.concorrentes.map(function (c, i) { return cabecalhoAnuncio(c, 'Concorrente ' + (i + 1), false, placares[i + 1], melhor === i + 1, selos(r.destaques, i)); })));
 
         var linhas = r.linhas.map(function (l) {
             return el('tr', {}, [el('th', { classe: 'hub-cmp-criterio', texto: l.criterio })].concat(l.celulas.map(function (c, i) {
@@ -319,18 +402,15 @@
         var campo = el('textarea', { rows: '2', 'aria-label': 'O que pesquisar' });
         var dica = el('p', { classe: 'hub-cmp-dica' });
         var botao = el('button', { type: 'submit', classe: 'btn-k btn-k-grad' }, [icone('bi-search'), ' Buscar concorrentes']);
-        var passosPagina = instrucoesPagina();
 
         function ajustar(trocouModo) {
             var modo = select.value;
             dica.textContent = DICAS[modo];
             campo.hidden = modo === 'auto';
-            passosPagina.hidden = modo !== 'pagina';
-            botao.replaceChildren(icone(modo === 'pagina' ? 'bi-box-arrow-up-right' : 'bi-search'), modo === 'pagina' ? ' Pesquisar no Mercado Livre' : ' Buscar concorrentes');
             campo.rows = modo === 'links' ? 4 : 2;
             campo.placeholder = modo === 'ean' ? 'Ex.: 7891234567895' : (modo === 'links' ? 'https://produto.mercadolivre.com.br/MLB-...' : 'Ex.: amortecedor porta carro');
             if (trocouModo) {
-                campo.value = modo === 'titulo' || modo === 'texto' || modo === 'pagina' ? (sugestoes.titulo || '') : (modo === 'ean' ? (sugestoes.ean || '') : '');
+                campo.value = modo === 'titulo' || modo === 'texto' ? (sugestoes.titulo || '') : (modo === 'ean' ? (sugestoes.ean || '') : '');
                 if (!campo.hidden) { campo.focus(); }
             }
         }
@@ -344,142 +424,16 @@
             select,
             dica,
             campo,
-            passosPagina,
             botao
         ]);
 
         form.addEventListener('submit', function (ev) {
             ev.preventDefault();
             if (select.value !== 'auto' && !campo.value.trim()) { campo.focus(); return; }
-            if (select.value === 'pagina') { pesquisarNoMercadoLivre(campo.value.trim()); return; }
             buscar(select.value, select.value === 'auto' ? '' : campo.value.trim());
         });
 
         return form;
-    }
-
-    // ------------------------------------------------------------------
-    // Captura da primeira pagina do Mercado Livre (no navegador)
-    // ------------------------------------------------------------------
-
-    function instrucoesPagina() {
-        var favorito = el('a', {
-            classe: 'hub-cmp-favorito',
-            href: linkDoFavorito(),
-            title: 'Arraste este botão para a barra de favoritos do navegador'
-        }, [icone('bi-bookmark-star-fill'), ' Hub: capturar']);
-        favorito.addEventListener('click', function (ev) {
-            ev.preventDefault();
-            window.alert('Arraste o botão "Hub: capturar" para a barra de favoritos do navegador (Ctrl+Shift+B mostra a barra). Depois use-o na página de resultados do Mercado Livre.');
-        });
-
-        return el('ol', { classe: 'hub-cmp-instrucoes' }, [
-            el('li', {}, [el('span', { texto: 'Só na primeira vez: arraste ' }), favorito, el('span', { texto: ' para a barra de favoritos do navegador.' })]),
-            el('li', { texto: 'Clique em "Pesquisar no Mercado Livre": a busca abre em outra aba.' }),
-            el('li', { texto: 'Na página de resultados, clique no favorito "Hub: capturar". A comparação abre aqui no Hub.' })
-        ]);
-    }
-
-    function pesquisarNoMercadoLivre(termo) {
-        try {
-            localStorage.setItem(CHAVE_ALVO, JSON.stringify({ url: atual.url, csrf: atual.csrf, titulo: atual.titulo, ts: Date.now() }));
-        } catch (e) { /* sem localStorage: a captura pede pra abrir o comparador de novo */ }
-
-        var slug = termo.toLowerCase().replace(/[\s\/]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-        window.open('https://lista.mercadolivre.com.br/' + encodeURIComponent(slug).replace(/%2D/gi, '-'), '_blank', 'noopener');
-    }
-
-    function linkDoFavorito() {
-        // Endereco do Hub (com a subpasta, se houver) tirado da URL do comparador.
-        var base = location.origin + String((atual && atual.url) || '').replace(/\/dashboard\/anuncios\/.*$/, '');
-        return 'javascript:' + encodeURIComponent('(' + capturarNaPagina.toString() + ')(' + JSON.stringify(base) + ');void 0;');
-    }
-
-    /*
-        Roda na pagina do MERCADO LIVRE (favorito), nao no Hub: nada de
-        variaveis de fora, nada de comentario de linha (o favorito vira
-        uma linha so). Le os primeiros resultados da busca e abre o Hub.
-    */
-    function capturarNaPagina(H) {
-        if (!/mercadoli(vre|bre)\./i.test(location.hostname)) { alert('Abra a pesquisa no Mercado Livre e clique de novo no favorito "Hub: capturar".'); return; }
-        function tx(e) { return e ? (e.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
-        function valor(c) {
-            if (!c) { return null; }
-            var f = c.querySelector('.andes-money-amount__fraction'), ct = c.querySelector('.andes-money-amount__cents');
-            if (!f) { return null; }
-            var n = parseFloat(tx(f).replace(/\./g, '') + '.' + (ct ? tx(ct).replace(/\D/g, '') : '0'));
-            return isNaN(n) ? null : n;
-        }
-        var lista = document.querySelectorAll('li.ui-search-layout__item');
-        if (!lista.length) { lista = document.querySelectorAll('.poly-card, .ui-search-result__wrapper'); }
-        var itens = [], vistos = {};
-        for (var k = 0; k < lista.length && itens.length < 10; k++) {
-            var c = lista[k], id = null, prod = null, link = '';
-            var as = c.querySelectorAll('a[href]');
-            for (var j = 0; j < as.length && !id; j++) {
-                var h = as[j].href;
-                try { h = decodeURIComponent(h); } catch (e) { h = as[j].href; }
-                var m = h.match(/[?&#]wid=(ML[A-Z])-?(\d{6,})/i) || h.match(/\/(ML[A-Z])-(\d{6,})/i);
-                if (m) { id = (m[1] + m[2]).toUpperCase(); link = as[j].href.split('#')[0]; }
-                else if (!prod) { var p = h.match(/\/p\/(ML[A-Z]\d{5,})/i); if (p) { prod = p[1].toUpperCase(); link = as[j].href.split('#')[0]; } }
-            }
-            id = id || prod;
-            if (!id || vistos[id]) { continue; }
-            vistos[id] = 1;
-            var t = tx(c);
-            var agora = c.querySelector('.poly-price__current .andes-money-amount, .ui-search-price__second-line .andes-money-amount') || c.querySelector('.andes-money-amount:not(.andes-money-amount--previous)');
-            if (agora && agora.closest('s')) { agora = null; }
-            var ant = c.querySelector('s.andes-money-amount--previous, .andes-money-amount--previous');
-            var img = c.querySelector('img');
-            var nota = c.querySelector('.poly-reviews__rating, .ui-search-reviews__rating-number');
-            var qtd = c.querySelector('.poly-reviews__total, .ui-search-reviews__amount');
-            var loja = c.querySelector('.poly-component__seller, .ui-search-official-store-label');
-            var vend = t.match(/\+?\s*([\d.]+)\s*(mil)?\s*vendid/i);
-            itens.push({
-                id: id,
-                link: link,
-                titulo: tx(c.querySelector('.poly-component__title, .ui-search-item__title, h2, h3')),
-                preco: valor(agora),
-                preco_original: valor(ant),
-                thumb: img ? (img.getAttribute('data-src') || img.currentSrc || img.src || '') : '',
-                frete_gratis: /frete gr[aá]tis|chegar[aá] gr[aá]tis|envio gr[aá]tis/i.test(t),
-                full: !!c.querySelector('[aria-label="FULL"], [aria-label="Full"], [class*="full-icon"], [class*="icon-full"]') || /\bFULL\b/.test(t),
-                sem_juros: /sem juros/i.test(t),
-                nota: nota ? parseFloat(tx(nota).replace(',', '.')) : null,
-                avaliacoes: qtd ? (parseInt(tx(qtd).replace(/\D/g, ''), 10) || 0) : null,
-                vendidos: vend ? parseInt(vend[1].replace(/\./g, ''), 10) * (vend[2] ? 1000 : 1) : null,
-                loja: tx(loja).replace(/^(por|vendido por)\s+/i, ''),
-                patrocinado: /patrocinado/i.test(t)
-            });
-        }
-        if (!itens.length) { alert('Não encontramos resultados nesta página. Faça uma pesquisa no Mercado Livre e, na lista de resultados, clique de novo no favorito.'); return; }
-        var campo = document.querySelector('input[name="as_word"], input.nav-search-input');
-        var dados = { v: 1, q: campo && campo.value ? campo.value : document.title, url: location.href.split('#')[0], itens: itens };
-        window.open(H + '/dashboard/anuncios#hubcaptura=' + encodeURIComponent(JSON.stringify(dados)), '_blank');
-    }
-
-    /** O Hub foi aberto pelo favorito com os resultados capturados no "#hubcaptura=". */
-    function receberCaptura() {
-        var h = location.hash || '';
-        if (h.indexOf('#hubcaptura=') !== 0) { return; }
-
-        var json = '';
-        try { json = decodeURIComponent(h.slice(12)); JSON.parse(json); } catch (e) { return; }
-        history.replaceState(null, '', location.pathname + location.search);
-
-        var alvo = null;
-        try { alvo = JSON.parse(localStorage.getItem(CHAVE_ALVO) || 'null'); } catch (e) { alvo = null; }
-
-        var csrfPagina = document.querySelector('[data-csrf]');
-        if (alvo && csrfPagina) { alvo.csrf = csrfPagina.getAttribute('data-csrf'); }
-
-        if (!alvo || !alvo.url || Date.now() - (alvo.ts || 0) > ALVO_VALIDADE) {
-            abrirCom({ url: '', csrf: '', titulo: 'Captura do Mercado Livre' }, null, '');
-            mostrarErro({ erro: 'Não sabemos com qual anúncio comparar. Abra o anúncio aqui no Hub, clique em "Comparar com concorrentes", escolha "Primeira página do Mercado Livre" e clique em "Pesquisar no Mercado Livre". Depois use o favorito de novo.', modo: 'pagina', termo: '' });
-            return;
-        }
-
-        abrirCom(alvo, 'pagina', json);
     }
 
     document.addEventListener('click', function (ev) {
@@ -490,9 +444,44 @@
         }
     });
 
+    // ------------------------------------------------------------------
+    // Painel da pagina do anuncio: carrega os concorrentes ao abrir.
+    // ------------------------------------------------------------------
+
+    function carregarPainel(painel, atualizar) {
+        var conteudo = painel.querySelector('.hub-cnc-conteudo') || painel;
+        conteudo.replaceChildren(el('p', { classe: 'hub-cnc-carregando' }, [icone('bi-arrow-repeat hub-girando'), ' Buscando concorrentes no Mercado Livre...']));
+
+        var dados = new FormData();
+        dados.append('_csrf_token', painel.getAttribute('data-csrf'));
+        dados.append('modo', 'auto');
+        dados.append('termo', '');
+        if (atualizar) { dados.append('atualizar', '1'); }
+
+        fetch(painel.getAttribute('data-concorrentes-auto'), { method: 'POST', body: dados, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json().catch(function () { return { ok: false, erro: 'Resposta inválida do servidor (HTTP ' + r.status + ').' }; }); })
+            .then(function (r) {
+                if (!r.ok) {
+                    conteudo.replaceChildren(
+                        el('p', { classe: 'hub-cmp-erro' }, [icone('bi-exclamation-triangle'), el('span', { texto: r.erro || 'Não foi possível buscar os concorrentes.' })]),
+                        diagnostico(r.passos, false)
+                    );
+                    return;
+                }
+                var partes = (r.avisos || []).map(function (a) { return el('p', { classe: 'hub-cmp-aviso', texto: a }); });
+                partes.push(listaConcorrentes(r, function () { carregarPainel(painel, true); }));
+                conteudo.replaceChildren.apply(conteudo, partes);
+            })
+            .catch(function () { conteudo.replaceChildren(el('p', { classe: 'hub-cmp-erro', texto: 'Falha de conexão ao buscar os concorrentes.' })); });
+    }
+
+    function iniciarPaineis() {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-concorrentes-auto]'), function (p) { carregarPainel(p, false); });
+    }
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', receberCaptura);
+        document.addEventListener('DOMContentLoaded', iniciarPaineis);
     } else {
-        receberCaptura();
+        iniciarPaineis();
     }
 })();
