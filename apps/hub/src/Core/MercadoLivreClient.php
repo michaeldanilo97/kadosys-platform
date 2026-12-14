@@ -399,6 +399,47 @@ final class MercadoLivreClient
         ]));
     }
 
+    /**
+     * Sugere a categoria pelo nome do produto (preditor oficial de
+     * categorias do site). @return array{status:int, body:array}
+     */
+    public function preverCategoria(string $siteId, string $texto, int $limite = 3): array
+    {
+        return $this->request('GET', '/sites/' . rawurlencode($siteId) . '/domain_discovery/search?' . http_build_query([
+            'limit' => $limite,
+            'q' => $texto,
+        ]));
+    }
+
+    /** Dados de uma categoria (nome, caminho). @return array{status:int, body:array} */
+    public function categoria(string $categoriaId): array
+    {
+        return $this->request('GET', '/categories/' . rawurlencode($categoriaId));
+    }
+
+    /**
+     * Confere um anuncio novo sem publicar: o Mercado Livre responde 204
+     * quando esta tudo certo, ou 400 com a lista de problemas em "cause".
+     *
+     * @return array{status:int, body:array}
+     */
+    public function validarItem(array $item): array
+    {
+        return $this->request('POST', '/items/validate', $item);
+    }
+
+    /** Publica um anuncio novo na conta do token (201 = criado). @return array{status:int, body:array} */
+    public function criarItem(array $item): array
+    {
+        return $this->request('POST', '/items', $item);
+    }
+
+    /** Descricao em texto puro de um anuncio recem-criado. @return array{status:int, body:array} */
+    public function criarDescricao(string $itemId, string $texto): array
+    {
+        return $this->request('POST', '/items/' . rawurlencode($itemId) . '/description', ['plain_text' => $texto]);
+    }
+
     /** Busca publica de anuncios no site (ex.: MLB). @return array{status:int, body:array} */
     public function buscarNoSite(string $siteId, string $texto, ?string $categoriaId, int $limite = 50): array
     {

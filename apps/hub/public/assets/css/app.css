@@ -2575,3 +2575,106 @@ a.hub-cnc-titulo:hover { text-decoration: underline; }
     .hub-cnc-card > img, .hub-cnc-card > .hub-cmp-semfoto { width: 48px; height: 48px; }
     .hub-cnc-preco { grid-column: 1 / -1; justify-items: start; text-align: left; grid-auto-flow: column; justify-content: start; align-items: center; }
 }
+
+/* ---- Anunciar produto (catalogo) ---------------------------------------- */
+
+.hub-anc-busca { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.hub-anc-busca input[type="search"] {
+    flex: 1 1 320px;
+    padding: 0.7rem 1rem;
+    border-radius: 10px;
+    border: 1px solid var(--glass-border);
+    background: var(--input-bg);
+    color: var(--text);
+    font-size: 0.95rem;
+}
+.hub-anc-busca select {
+    padding: 0.7rem 0.8rem;
+    border-radius: 10px;
+    border: 1px solid var(--glass-border);
+    background: var(--input-bg);
+    color: var(--text);
+}
+.hub-anc-dica { margin: 0.8rem 0 0; }
+.hub-anc-lista { display: grid; gap: 0.7rem; margin-top: 1rem; }
+.hub-anc-card { display: flex; align-items: center; gap: 1rem; padding: 0.8rem 1rem; flex-wrap: wrap; }
+.hub-anc-foto {
+    width: 72px;
+    height: 72px;
+    border-radius: 10px;
+    object-fit: contain;
+    background: #fff;
+    border: 1px solid var(--glass-border);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.hub-anc-info { flex: 1 1 260px; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.hub-anc-info strong { color: var(--text); }
+.hub-anc-info .hub-tag { align-self: flex-start; }
+.hub-anc-acoes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+.hub-anc-produto { display: flex; gap: 1.4rem; align-items: flex-start; flex-wrap: wrap; margin-bottom: 1rem; }
+.hub-anc-galeria { width: 260px; max-width: 100%; flex-shrink: 0; }
+.hub-anc-foto-grande {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 14px;
+    object-fit: contain;
+    background: #fff;
+    border: 1px solid var(--glass-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5rem;
+}
+.hub-anc-miniaturas { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
+.hub-anc-miniaturas button {
+    width: 46px;
+    height: 46px;
+    padding: 2px;
+    border-radius: 8px;
+    border: 2px solid var(--glass-border);
+    background: #fff;
+    cursor: pointer;
+}
+.hub-anc-miniaturas button.ativa { border-color: var(--primary); }
+.hub-anc-miniaturas img { width: 100%; height: 100%; object-fit: contain; }
+.hub-anc-produto .hub-detalhe-info { flex: 1 1 320px; display: flex; flex-direction: column; gap: 0.6rem; align-items: flex-start; }
+.hub-anc-variacao { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.hub-anc-opcao {
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid var(--glass-border);
+    color: var(--text);
+    font-size: 0.85rem;
+    text-decoration: none;
+}
+.hub-anc-opcao.ativa { border-color: var(--primary); background: rgba(96, 165, 250, 0.15); font-weight: 700; }
+.hub-anc-erro { color: var(--danger); }
+.hub-anc-problemas { margin: 0.5rem 0 0; padding-left: 1.2rem; }
+.hub-anc-par { display: flex; gap: 0.5rem; }
+.hub-anc-par input { flex: 1; min-width: 0; }
+.hub-anc-par select { width: auto; }
+.hub-anc-check label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.hub-anc-check input { width: auto; }
+.hub-anc-lucro {
+    border: 1px solid var(--glass-border);
+    background: var(--surface-strong);
+    border-radius: 12px;
+    padding: 0.8rem 1rem;
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.9rem;
+}
+.hub-anc-lucro div { display: flex; justify-content: space-between; gap: 1rem; }
+.hub-anc-lucro span { color: var(--text-dim); }
+.hub-anc-lucro strong { color: var(--text); }
+.hub-anc-lucro strong.pos { color: var(--success); }
+.hub-anc-lucro strong.neg { color: var(--danger); }
+.hub-anc-destaques { margin: 0 0 1rem; padding-left: 1.2rem; color: var(--text); font-size: 0.9rem; }
+.hub-anc-ficha { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.hub-anc-ficha th, .hub-anc-ficha td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--glass-border); vertical-align: top; }
+.hub-anc-ficha th { color: var(--text-dim); font-weight: 600; width: 42%; }
+.hub-anc-ficha td { color: var(--text); }

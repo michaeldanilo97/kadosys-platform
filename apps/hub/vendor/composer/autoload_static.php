@@ -32,6 +32,7 @@ class ComposerStaticInit9c083a6e32d18b4ef38506ab0dd7b9d3
 
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
+        'Hub\\Controllers\\AnunciarController' => __DIR__ . '/../..' . '/src/Controllers/AnunciarController.php',
         'Hub\\Controllers\\AnuncioController' => __DIR__ . '/../..' . '/src/Controllers/AnuncioController.php',
         'Hub\\Controllers\\AssinaturaController' => __DIR__ . '/../..' . '/src/Controllers/AssinaturaController.php',
         'Hub\\Controllers\\AuthController' => __DIR__ . '/../..' . '/src/Controllers/AuthController.php',
@@ -41,6 +42,7 @@ class ComposerStaticInit9c083a6e32d18b4ef38506ab0dd7b9d3
         'Hub\\Controllers\\FaturaController' => __DIR__ . '/../..' . '/src/Controllers/FaturaController.php',
         'Hub\\Controllers\\LandingController' => __DIR__ . '/../..' . '/src/Controllers/LandingController.php',
         'Hub\\Controllers\\WebhookController' => __DIR__ . '/../..' . '/src/Controllers/WebhookController.php',
+        'Hub\\Core\\AnuncioCatalogo' => __DIR__ . '/../..' . '/src/Core/AnuncioCatalogo.php',
         'Hub\\Core\\Auth' => __DIR__ . '/../..' . '/src/Core/Auth.php',
         'Hub\\Core\\ComparadorConcorrentes' => __DIR__ . '/../..' . '/src/Core/ComparadorConcorrentes.php',
         'Hub\\Core\\Controller' => __DIR__ . '/../..' . '/src/Core/Controller.php',

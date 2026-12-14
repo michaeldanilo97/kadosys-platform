@@ -247,6 +247,22 @@
         vendedor, preco e diferenca, condicao/frete, correspondencia e a
         fonte. Usada no popup e no painel da pagina do anuncio.
     */
+    // "Anunciar igual": abre a tela Anunciar produto ja procurando o
+    // mesmo produto no catalogo (pelo link ou pelo titulo do concorrente).
+    function linkAnunciar(c) {
+        var base = document.querySelector('[data-anunciar-base]');
+        var termo = c.permalink || c.titulo;
+        if (!base || !termo) {
+            return null;
+        }
+        var href = base.getAttribute('data-anunciar-base');
+        return el('a', {
+            classe: 'hub-cmp-link',
+            href: href + (href.indexOf('?') >= 0 ? '&' : '?') + 'q=' + encodeURIComponent(termo) + (c.titulo && c.permalink ? '&nome=' + encodeURIComponent(c.titulo) : ''),
+            texto: '+ Anunciar igual'
+        });
+    }
+
     function listaConcorrentes(r, aoAtualizar) {
         var d = r.destaques || {};
         var topo = [];
@@ -280,7 +296,8 @@
                 el('div', { classe: 'hub-cnc-preco' }, [
                     el('strong', { texto: c.preco !== null && c.preco !== undefined ? moeda(c.preco) : 'Preço n/d' }),
                     diferencaEl(c.diferenca),
-                    url ? el('a', { classe: 'hub-cmp-link', href: url, target: '_blank', rel: 'noopener', texto: 'Ver anúncio ↗' }) : null
+                    url ? el('a', { classe: 'hub-cmp-link', href: url, target: '_blank', rel: 'noopener', texto: 'Ver anúncio ↗' }) : null,
+                    linkAnunciar(c)
                 ])
             ]);
         });

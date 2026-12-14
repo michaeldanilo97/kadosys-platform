@@ -402,6 +402,16 @@ final class Anuncio
             ->execute($params);
     }
 
+    /** Id local do anuncio pelo codigo do Mercado Livre (null se ainda nao estiver no Hub). */
+    public static function idPeloItemMl(int $lojaId, string $mlItemId): ?int
+    {
+        $stmt = Database::connection()->prepare('SELECT id FROM anuncios WHERE loja_id = :loja AND ml_item_id = :item LIMIT 1');
+        $stmt->execute(['loja' => $lojaId, 'item' => $mlItemId]);
+        $id = $stmt->fetchColumn();
+
+        return $id !== false ? (int) $id : null;
+    }
+
     /** @return array<int, string> codigos MLB de alguns anuncios ativos da conta */
     public static function idsMlDaConta(int $mlContaId, int $lojaId, int $limite): array
     {

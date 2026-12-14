@@ -17,6 +17,35 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 213 - 2026-12-14
+
+**KADOSYS Hub: anunciar a partir de um produto do catálogo**
+
+- Novo menu **Anunciar produto** (`/dashboard/anunciar`) e botão na lista
+  de anúncios. Procura o produto no catálogo oficial do Mercado Livre por
+  nome, marca/modelo, código de barras, link de produto (`/p/MLB...`) ou
+  link do anúncio de um concorrente.
+- Link de concorrente: se o Mercado Livre liberar ler o anúncio e ele
+  estiver no catálogo, abre o mesmo produto; senão procura pelo nome que
+  vem no link. Nos cards de **Principais concorrentes** há o atalho
+  "+ Anunciar igual".
+- Tela do produto: fotos, variações (cor/tamanho), ficha técnica e
+  destaques oficiais do catálogo; categoria sugerida pelo preditor do
+  Mercado Livre (editável). O vendedor define preço, estoque, prazo de
+  preparo (`MANUFACTURING_TIME`), tipo (Clássico/Premium), condição,
+  garantia, frete grátis, SKU e descrição.
+- Calculadora de lucro: tarifa oficial (`/sites/MLB/listing_prices`),
+  quanto você recebe e o lucro sobre o seu custo (o custo não é enviado
+  ao Mercado Livre).
+- Publicação como anúncio de catálogo (`catalog_product_id` +
+  `catalog_listing`): primeiro `POST /items/validate` (mostra na tela o
+  que o Mercado Livre recusar, mantendo o que foi digitado), depois
+  `POST /items`. Se a categoria pedir `family_name` no lugar do título, o
+  Hub refaz a conferência sozinho. O anúncio novo já entra na lista.
+- Nada é copiado do anúncio de outro vendedor (fotos e textos de outro
+  vendedor são bloqueados pela API e protegidos pela política do Mercado
+  Livre): título, fotos e ficha vêm do catálogo oficial.
+
 ## Ajuste 212 - 2026-12-14
 
 **KADOSYS Hub: 5 principais concorrentes só com a API oficial**

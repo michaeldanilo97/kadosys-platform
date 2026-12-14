@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Hub\Controllers\AnuncioController;
+use Hub\Controllers\AnunciarController;
 use Hub\Controllers\AssinaturaController;
 use Hub\Controllers\AuthController;
 use Hub\Controllers\CadastroController;
@@ -57,6 +58,10 @@ $router->get('/dashboard/anuncios/{id}', [AnuncioController::class, 'show'], [Au
 $router->post('/dashboard/anuncios/{id}/atualizar', [AnuncioController::class, 'atualizar'], [AuthMiddleware::class]);
 $router->post('/dashboard/anuncios/{id}/status', [AnuncioController::class, 'status'], [AuthMiddleware::class]);
 $router->post('/dashboard/anuncios/{id}/comparar', [AnuncioController::class, 'comparar'], [AuthMiddleware::class]);
+$router->get('/dashboard/anunciar', [AnunciarController::class, 'index'], [AuthMiddleware::class]);
+$router->post('/dashboard/anunciar/tarifa', [AnunciarController::class, 'tarifa'], [AuthMiddleware::class]);
+$router->get('/dashboard/anunciar/produto/{id}', [AnunciarController::class, 'produto'], [AuthMiddleware::class]);
+$router->post('/dashboard/anunciar/produto/{id}', [AnunciarController::class, 'publicar'], [AuthMiddleware::class]);
 
 // Tela de assinatura pendente (trial vencido / fatura Pix vencida / pagamento aguardando confirmacao).
 $router->get('/dashboard/assinatura', [AssinaturaController::class, 'index'], [AuthMiddleware::class]);

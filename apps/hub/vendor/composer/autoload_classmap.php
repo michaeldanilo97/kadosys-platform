@@ -7,6 +7,7 @@ $baseDir = dirname($vendorDir);
 
 return array(
     'Composer\\InstalledVersions' => $vendorDir . '/composer/InstalledVersions.php',
+    'Hub\\Controllers\\AnunciarController' => $baseDir . '/src/Controllers/AnunciarController.php',
     'Hub\\Controllers\\AnuncioController' => $baseDir . '/src/Controllers/AnuncioController.php',
     'Hub\\Controllers\\AssinaturaController' => $baseDir . '/src/Controllers/AssinaturaController.php',
     'Hub\\Controllers\\AuthController' => $baseDir . '/src/Controllers/AuthController.php',
@@ -16,6 +17,7 @@ return array(
     'Hub\\Controllers\\FaturaController' => $baseDir . '/src/Controllers/FaturaController.php',
     'Hub\\Controllers\\LandingController' => $baseDir . '/src/Controllers/LandingController.php',
     'Hub\\Controllers\\WebhookController' => $baseDir . '/src/Controllers/WebhookController.php',
+    'Hub\\Core\\AnuncioCatalogo' => $baseDir . '/src/Core/AnuncioCatalogo.php',
     'Hub\\Core\\Auth' => $baseDir . '/src/Core/Auth.php',
     'Hub\\Core\\ComparadorConcorrentes' => $baseDir . '/src/Core/ComparadorConcorrentes.php',
     'Hub\\Core\\Controller' => $baseDir . '/src/Core/Controller.php',

@@ -43,6 +43,7 @@ if ($menu !== 'assinatura' && $loja?->metodoPagamento === 'trial' && $loja->tria
 $itensMenu = [
     ['slug' => 'painel', 'href' => '/dashboard', 'icone' => 'bi-house-door-fill', 'label' => 'Painel'],
     ['slug' => 'anuncios', 'href' => '/dashboard/anuncios', 'icone' => 'bi-megaphone-fill', 'label' => 'Anúncios'],
+    ['slug' => 'anunciar', 'href' => '/dashboard/anunciar', 'icone' => 'bi-plus-square-fill', 'label' => 'Anunciar produto'],
     ['slug' => 'contas', 'href' => '/dashboard/contas', 'icone' => 'bi-shop', 'label' => 'Contas Mercado Livre'],
     ['slug' => 'faturas', 'href' => '/dashboard/faturas', 'icone' => 'bi-receipt', 'label' => 'Faturas'],
 ];
