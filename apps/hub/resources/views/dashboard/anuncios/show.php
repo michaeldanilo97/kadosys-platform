@@ -71,6 +71,7 @@ $estoqueBloqueado = $anuncio->temVariacoes() || $anuncio->logistica === 'fulfill
     <?php if ($anuncio->permalink): ?>
         <div class="glass-card dash-panel hub-cnc-painel"
              data-concorrentes-auto="<?= $basePath ?>/dashboard/anuncios/<?= $anuncio->id ?>/comparar"
+         data-anunciar-base="<?= $basePath ?>/dashboard/anunciar?conta=<?= $anuncio->mlContaId ?>"
              data-csrf="<?= $e($csrfToken) ?>">
             <div class="dash-panel-head">
                 <h2><i class="bi bi-people"></i> Principais concorrentes</h2>

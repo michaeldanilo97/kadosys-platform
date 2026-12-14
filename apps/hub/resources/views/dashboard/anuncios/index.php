@@ -44,6 +44,7 @@ $linkPagina = static function (int $p) use ($filtros, $basePath): string {
         </div>
         <?php if ($contasConectadas !== []): ?>
             <div class="hub-sync-acoes">
+                <a href="<?= $basePath ?>/dashboard/anunciar" class="btn-k btn-k-outline"><i class="bi bi-plus-lg"></i> Anunciar produto</a>
                 <?php if (count($contasConectadas) === 1): ?>
                     <button type="button" class="btn-k btn-k-grad" data-sync-conta="<?= $contasConectadas[0]->id ?>" data-sync-nome="<?= $e($contasConectadas[0]->nickname) ?>">
                         <i class="bi bi-arrow-repeat"></i> Sincronizar
