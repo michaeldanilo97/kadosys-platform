@@ -339,7 +339,7 @@ final class AnuncioCatalogo
                 continue;
             }
 
-            $linha = (string) $causa['message'];
+            $linha = (string) $causa['message'] . (!empty($causa['code']) ? ' [' . $causa['code'] . ']' : '');
 
             if (($causa['type'] ?? 'error') === 'warning') {
                 $avisos[] = $linha;
@@ -349,7 +349,17 @@ final class AnuncioCatalogo
         }
 
         if ($erros === [] && $resposta['status'] >= 400) {
-            $erros[] = MercadoLivreClient::mensagemErro($resposta);
+            $corpo = is_array($resposta['body'] ?? null) ? $resposta['body'] : [];
+            $partes = [];
+
+            foreach (['message', 'error'] as $campo) {
+                if (is_string($corpo[$campo] ?? null) && trim($corpo[$campo]) !== '' && !in_array(trim($corpo[$campo]), $partes, true)) {
+                    $partes[] = trim($corpo[$campo]);
+                }
+            }
+
+            $erros[] = ($partes !== [] ? mb_substr(implode(' - ', $partes), 0, 600, 'UTF-8') : 'Erro inesperado na API do Mercado Livre.')
+                . ' (HTTP ' . (int) $resposta['status'] . ')';
         }
 
         return ['erros' => array_values(array_unique($erros)), 'avisos' => array_values(array_unique($avisos))];
@@ -426,6 +436,7 @@ final class AnuncioCatalogo
             'pai' => $filhos !== [],
             'filhos' => $filhos,
             'link' => (string) ($p['permalink'] ?? ('https://www.mercadolivre.com.br/p/' . $p['id'])),
+            'medidas' => self::medidasDosAtributos($valores),
         ];
 
         if (!$completo) {
@@ -509,6 +520,71 @@ final class AnuncioCatalogo
         }
 
         return $categoria;
+    }
+
+    /** Campo de corpo invalido (body.invalid_fields)? */
+    public static function camposInvalidos(array $resposta): bool
+    {
+        return str_contains(strtolower(json_encode($resposta['body'] ?? [], JSON_UNESCAPED_UNICODE) ?: ''), 'invalid_fields');
+    }
+
+    /**
+     * Medidas do pacote (cm e g) que o catalogo informa
+     * (PACKAGE_HEIGHT/WIDTH/LENGTH/WEIGHT).
+     *
+     * @param array<string, string> $valores
+     * @return array{0: int, 1: int, 2: int, 3: int}|null
+     */
+    public static function medidasDosAtributos(array $valores): ?array
+    {
+        $medidas = [];
+
+        foreach (['PACKAGE_HEIGHT', 'PACKAGE_WIDTH', 'PACKAGE_LENGTH'] as $id) {
+            $medidas[] = self::converter($valores[$id] ?? '', ['mm' => 0.1, 'cm' => 1, 'm' => 100], 'cm');
+        }
+
+        $medidas[] = self::converter($valores['PACKAGE_WEIGHT'] ?? '', ['mg' => 0.001, 'g' => 1, 'kg' => 1000], 'g');
+
+        return in_array(null, $medidas, true) ? null : array_map(static fn ($v) => max(1, (int) ceil($v)), $medidas);
+    }
+
+    /**
+     * Medidas padrao do pacote da categoria
+     * (/categories/{id}/shipping_preferences).
+     *
+     * @return array{0: int, 1: int, 2: int, 3: int}|null
+     */
+    public function medidasDaCategoria(string $categoriaId): ?array
+    {
+        $resposta = $this->api->preferenciasEnvioCategoria($categoriaId);
+        $d = $resposta['status'] === 200 && is_array($resposta['body']['dimensions'] ?? null) ? $resposta['body']['dimensions'] : null;
+
+        if ($d === null) {
+            return null;
+        }
+
+        $medidas = [$d['height'] ?? null, $d['width'] ?? null, $d['length'] ?? null, $d['weight'] ?? null];
+
+        foreach ($medidas as $m) {
+            if (!is_numeric($m) || $m <= 0) {
+                return null;
+            }
+        }
+
+        return array_map(static fn ($v) => (int) ceil((float) $v), $medidas);
+    }
+
+    /** "12 cm", "1,5 kg", "350 g" -> numero na unidade base; null se nao der. */
+    private static function converter(string $valor, array $fatores, string $padrao): ?float
+    {
+        if (!preg_match('/^\s*([\d.,]+)\s*([a-z]*)\s*$/i', $valor, $m)) {
+            return null;
+        }
+
+        $numero = (float) str_replace(',', '.', $m[1]);
+        $unidade = strtolower($m[2] !== '' ? $m[2] : $padrao);
+
+        return isset($fatores[$unidade]) && $numero > 0 ? $numero * $fatores[$unidade] : null;
     }
 
     /** "129,90", "1.299,90", "129.90", "R$ 129" -> float; false se invalido. */

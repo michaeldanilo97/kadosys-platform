@@ -418,6 +418,25 @@ final class MercadoLivreClient
     }
 
     /**
+     * Quanto o vendedor paga pelo frete gratis de um envio com essas
+     * medidas e preco (coverage.all_country.list_cost). Sem item_id e
+     * preciso mandar dimensions ("AxLxC,peso" em cm/g), item_price,
+     * listing_type_id e mode/logistic_type.
+     *
+     * @return array{status:int, body:array}
+     */
+    public function custoFreteGratis(int $userId, array $parametros): array
+    {
+        return $this->request('GET', '/users/' . $userId . '/shipping_options/free?' . http_build_query($parametros));
+    }
+
+    /** Medidas padrao de pacote da categoria. @return array{status:int, body:array} */
+    public function preferenciasEnvioCategoria(string $categoriaId): array
+    {
+        return $this->request('GET', '/categories/' . rawurlencode($categoriaId) . '/shipping_preferences');
+    }
+
+    /**
      * Confere um anuncio novo sem publicar: o Mercado Livre responde 204
      * quando esta tudo certo, ou 400 com a lista de problemas em "cause".
      *

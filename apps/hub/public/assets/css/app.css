@@ -2678,3 +2678,27 @@ a.hub-cnc-titulo:hover { text-decoration: underline; }
 .hub-anc-ficha th, .hub-anc-ficha td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--glass-border); vertical-align: top; }
 .hub-anc-ficha th { color: var(--text-dim); font-weight: 600; width: 42%; }
 .hub-anc-ficha td { color: var(--text); }
+.hub-anc-grupo {
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    padding: 0.8rem 1rem 1rem;
+    margin: 0;
+    min-width: 0;
+}
+.hub-anc-grupo legend { padding: 0 0.4rem; font-weight: 700; color: var(--text); font-size: 0.92rem; }
+.hub-anc-grupo legend small { font-weight: 400; }
+.hub-anc-grupo .form-hint { display: block; margin-top: 0.6rem; }
+.hub-anc-lucro .hub-anc-total { border-top: 1px solid var(--glass-border); padding-top: 0.4rem; margin-top: 0.2rem; }
+.hub-anc-usar {
+    margin-left: 0.5rem;
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--primary);
+    background: transparent;
+    color: var(--primary);
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.hub-anc-rotulo { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
+.hub-anc-rotulo label { margin: 0; }

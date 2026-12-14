@@ -1,6 +1,7 @@
 <?php
 
 use Hub\Core\AnuncioCatalogo;
+use Hub\Core\SimuladorLucro;
 use Hub\Models\ContaMl;
 
 /**
@@ -90,6 +91,7 @@ $categoria = $produto['categoria'];
             <?= $erroCampo('produto') ?>
 
             <form method="POST" action="<?= $e($acao) ?>" class="crud-form-grid" data-anunciar
+                  data-produto="<?= $e(json_encode(['nome' => $produto['nome'], 'marca' => $produto['marca'], 'modelo' => $produto['modelo'], 'destaques' => $produto['destaques'], 'atributos' => $produto['atributos'], 'resumo' => $produto['descricao']], JSON_UNESCAPED_UNICODE)) ?>"
                   data-tarifa-url="<?= $basePath ?>/dashboard/anunciar/tarifa" data-csrf="<?= $e($csrfToken) ?>"
                   data-confirm="Publicar este anúncio na conta <?= $e($conta->nickname) ?> do Mercado Livre?">
                 <?= $csrf ?>
@@ -133,6 +135,51 @@ $categoria = $produto['categoria'];
                     <span class="form-hint">Não é enviado ao Mercado Livre - só para calcular o lucro.</span>
                     <?= $erroCampo('custo') ?>
                 </div>
+
+                <fieldset class="crud-field-full hub-anc-grupo">
+                    <legend><i class="bi bi-calculator"></i> Seus custos <small class="text-dim">(só para a conta - não vão para o Mercado Livre)</small></legend>
+                    <div class="crud-form-grid">
+                        <div class="form-field">
+                            <label for="outros">Outros custos (R$)</label>
+                            <input type="text" id="outros" inputmode="decimal" placeholder="Embalagem, etiqueta..." data-lembrar="outros">
+                        </div>
+                        <div class="form-field">
+                            <label for="imposto">Impostos (% do preço)</label>
+                            <input type="text" id="imposto" inputmode="decimal" placeholder="Ex.: 6" data-lembrar="imposto">
+                        </div>
+                        <div class="form-field">
+                            <label for="margem">Lucro desejado (% do preço)</label>
+                            <input type="text" id="margem" inputmode="decimal" placeholder="Ex.: 15" data-lembrar="margem">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="crud-field-full hub-anc-grupo">
+                    <legend><i class="bi bi-truck"></i> Envio <small class="text-dim">(para calcular o frete grátis)</small></legend>
+                    <div class="crud-form-grid">
+                        <div class="form-field crud-field-full">
+                            <label for="logistica">Como você envia</label>
+                            <select id="logistica" name="logistica" data-lembrar="logistica">
+                                <?php foreach (SimuladorLucro::LOGISTICAS as $valor => $nome): ?>
+                                    <option value="<?= $valor ?>" <?= $dados['logistica'] === $valor ? 'selected' : '' ?>><?= $nome ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label>Pacote (cm): altura × largura × comprimento</label>
+                            <div class="hub-anc-par">
+                                <input type="number" name="altura" min="1" max="300" value="<?= $e((string) $dados['altura']) ?>" placeholder="A" aria-label="Altura (cm)">
+                                <input type="number" name="largura" min="1" max="300" value="<?= $e((string) $dados['largura']) ?>" placeholder="L" aria-label="Largura (cm)">
+                                <input type="number" name="comprimento" min="1" max="300" value="<?= $e((string) $dados['comprimento']) ?>" placeholder="C" aria-label="Comprimento (cm)">
+                            </div>
+                        </div>
+                        <div class="form-field">
+                            <label for="peso">Peso com embalagem (g)</label>
+                            <input type="number" id="peso" name="peso" min="1" max="100000" value="<?= $e((string) $dados['peso']) ?>" placeholder="Ex.: 350">
+                        </div>
+                    </div>
+                    <span class="form-hint"><?= $dados['peso'] !== null ? 'Medidas preenchidas pelo catálogo/categoria - confira com o seu pacote.' : 'Informe as medidas do pacote para o Hub calcular o frete grátis.' ?></span>
+                </fieldset>
 
                 <div class="crud-field-full hub-anc-lucro" data-lucro hidden></div>
 
@@ -198,7 +245,10 @@ $categoria = $produto['categoria'];
                 </div>
 
                 <div class="form-field crud-field-full">
-                    <label for="descricao">Descrição <small class="text-dim">opcional</small></label>
+                    <div class="hub-anc-rotulo">
+                        <label for="descricao">Descrição <small class="text-dim">opcional</small></label>
+                        <button type="button" class="btn-k btn-k-outline btn-k-sm" data-gerar-descricao><i class="bi bi-magic"></i> Gerar descrição</button>
+                    </div>
                     <textarea id="descricao" name="descricao" rows="5" maxlength="50000" placeholder="Informações suas: prazo, garantia, o que vem na caixa..."><?= $e($dados['descricao']) ?></textarea>
                 </div>
 
