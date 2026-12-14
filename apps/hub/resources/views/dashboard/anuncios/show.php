@@ -68,6 +68,21 @@ $estoqueBloqueado = $anuncio->temVariacoes() || $anuncio->logistica === 'fulfill
         <div class="glass-card kpi-card"><p class="kpi-label">Criado no ML em</p><p class="kpi-valor hub-kpi-menor"><?= $data($anuncio->mlCriadoEm) ?></p></div>
     </div>
 
+    <?php if ($anuncio->permalink): ?>
+        <div class="glass-card dash-panel hub-cnc-painel"
+             data-concorrentes-auto="<?= $basePath ?>/dashboard/anuncios/<?= $anuncio->id ?>/comparar"
+             data-csrf="<?= $e($csrfToken) ?>">
+            <div class="dash-panel-head">
+                <h2><i class="bi bi-people"></i> Principais concorrentes</h2>
+                <button type="button" class="btn-k btn-k-outline btn-k-sm"
+                        data-comparar="<?= $basePath ?>/dashboard/anuncios/<?= $anuncio->id ?>/comparar"
+                        data-csrf="<?= $e($csrfToken) ?>"
+                        data-comparar-titulo="<?= $e($anuncio->titulo) ?>"><i class="bi bi-layout-three-columns"></i> Comparação completa</button>
+            </div>
+            <div class="hub-cnc-conteudo"></div>
+        </div>
+    <?php endif; ?>
+
     <div class="hub-grid-2">
         <div class="glass-card dash-panel">
             <div class="dash-panel-head"><h2><i class="bi bi-pencil-square"></i> Editar no Mercado Livre</h2></div>

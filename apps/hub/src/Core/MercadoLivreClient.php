@@ -35,6 +35,9 @@ final class MercadoLivreClient
     /** /items/bulk nao respondeu neste servidor: usa o /items?ids= antigo. */
     private bool $semBulk = false;
 
+    /** @var array<string, string> headers da ultima resposta */
+    private array $ultimosCabecalhos = [];
+
     public function __construct(private ?string $accessToken = null)
     {
         $config = require dirname(__DIR__, 2) . '/config/mercadolivre.php';
@@ -264,65 +267,6 @@ final class MercadoLivreClient
         return $this->request('GET', '/items/' . rawurlencode($itemId));
     }
 
-    /**
-     * Detalhes de varios itens, na ordem pedida: tenta a consulta em lote
-     * (20 por vez) e, se o Mercado Livre recusar o lote pra este app
-     * (recursoDescontinuado()), busca item por item.
-     *
-     * @param array<int, string> $ids
-     * @return array{itens: array<string, array>, falhas: array<string, array{status:int, body:array}>, erro: ?array}
-     *         "itens": os encontrados (ID => corpo); "falhas": por ID, a
-     *         resposta de quem nao veio (ex.: 403 de anuncio de outro
-     *         vendedor); "erro": falha geral que impediu continuar.
-     */
-    public function detalhesDeItens(array $ids): array
-    {
-        $itens = [];
-        $falhas = [];
-        $loteRecusado = false;
-
-        foreach (array_chunk(array_values(array_unique($ids)), self::MULTIGET_MAX) as $lote) {
-            if (!$loteRecusado) {
-                $resposta = $this->buscarItens($lote);
-
-                if ($resposta['status'] === 200) {
-                    foreach (array_values($resposta['body']) as $i => $entrada) {
-                        if (!isset($lote[$i])) {
-                            continue;
-                        }
-
-                        $codigo = (int) ($entrada['code'] ?? 0);
-                        $corpo = is_array($entrada['body'] ?? null) ? $entrada['body'] : [];
-
-                        if ($codigo === 200 && !empty($corpo['id'])) {
-                            $itens[$lote[$i]] = $corpo;
-                        } else {
-                            $falhas[$lote[$i]] = ['status' => $codigo, 'body' => $corpo];
-                        }
-                    }
-                    continue;
-                }
-
-                if (!self::recursoDescontinuado($resposta)) {
-                    return ['itens' => $itens, 'falhas' => $falhas, 'erro' => $resposta];
-                }
-
-                $loteRecusado = true;
-            }
-
-            foreach ($lote as $id) {
-                $resposta = $this->buscarItem($id);
-
-                if ($resposta['status'] === 200 && !empty($resposta['body']['id'])) {
-                    $itens[$id] = $resposta['body'];
-                } else {
-                    $falhas[$id] = $resposta;
-                }
-            }
-        }
-
-        return ['itens' => $itens, 'falhas' => $falhas, 'erro' => null];
-    }
 
     /**
      * Disputa do "Comprar agora" de um anuncio MEU de catalogo: status
@@ -383,29 +327,15 @@ final class MercadoLivreClient
     }
 
     /**
-     * "Referencias de precos" do MEU anuncio: preco sugerido, o menor preco
-     * e o grafico com anuncios parecidos (de outros vendedores) e seus
-     * precos. O Mercado Livre documenta dois caminhos: tenta os dois.
+     * "Referencias de precos" do MEU anuncio (documentadas pelo Mercado
+     * Livre): preco sugerido, menor preco e, em metadata.graph, anuncios
+     * parecidos com o preco de cada um.
      *
-     * @return array{status:int, body:array, caminho?:string}
+     * @return array{status:int, body:array}
      */
     public function referenciasDePreco(string $itemId): array
     {
-        $primeira = null;
-
-        foreach (['/suggestions/items/', '/marketplace/benchmarks/items/'] as $base) {
-            $caminho = $base . rawurlencode($itemId) . '/details';
-            $resposta = $this->request('GET', $caminho) + ['caminho' => $caminho];
-
-            if ($resposta['status'] === 200 || in_array($resposta['status'], [401, 429], true)) {
-                return $resposta;
-            }
-
-            $primeira ??= $resposta;
-        }
-
-        // A recusa do caminho principal explica mais que a do alternativo.
-        return $primeira ?? ['status' => 0, 'body' => []];
+        return $this->request('GET', '/suggestions/items/' . rawurlencode($itemId) . '/details');
     }
 
     /**
@@ -418,9 +348,11 @@ final class MercadoLivreClient
     {
         $listas = [];
 
-        foreach (['graph', 'items', 'comparables', 'similar_items', 'competitors'] as $campo) {
-            if (is_array($corpo[$campo] ?? null)) {
-                $listas[] = $corpo[$campo];
+        foreach ([$corpo, is_array($corpo['metadata'] ?? null) ? $corpo['metadata'] : []] as $nivel) {
+            foreach (['graph', 'items'] as $campo) {
+                if (is_array($nivel[$campo] ?? null) && array_is_list($nivel[$campo])) {
+                    $listas[] = $nivel[$campo];
+                }
             }
         }
 
@@ -455,17 +387,6 @@ final class MercadoLivreClient
         return array_values($saida);
     }
 
-    /**
-     * "Mais vendidos" de uma categoria (/highlights/{site}/category/{id}):
-     * ate 20 posicoes, cada uma um anuncio (ITEM), produto do catalogo
-     * (PRODUCT) ou "user product" (USER_PRODUCT).
-     *
-     * @return array{status:int, body:array}
-     */
-    public function maisVendidos(string $siteId, string $categoriaId): array
-    {
-        return $this->request('GET', '/highlights/' . rawurlencode($siteId) . '/category/' . rawurlencode($categoriaId));
-    }
 
     /** Busca produtos do catalogo por texto. @return array{status:int, body:array} */
     public function buscarProdutosCatalogo(string $siteId, string $texto, int $limite = 5): array
@@ -479,27 +400,15 @@ final class MercadoLivreClient
     }
 
     /** Busca publica de anuncios no site (ex.: MLB). @return array{status:int, body:array} */
-    public function buscarNoSite(string $siteId, string $texto, ?string $categoriaId, int $limite = 20): array
+    public function buscarNoSite(string $siteId, string $texto, ?string $categoriaId, int $limite = 50): array
     {
-        $query = ['q' => $texto, 'limit' => $limite];
+        $query = ['q' => $texto, 'limit' => max(1, min(50, $limite))];
 
         if ($categoriaId !== null && $categoriaId !== '') {
             $query['category'] = $categoriaId;
         }
 
-        $caminho = '/sites/' . rawurlencode($siteId) . '/search?' . http_build_query($query);
-        $resposta = $this->request('GET', $caminho);
-
-        // Recusada com o token do app: tenta como busca publica (sem token).
-        if ($resposta['status'] === 403 && $this->accessToken !== null) {
-            $publica = $this->semToken()->request('GET', $caminho);
-
-            if ($publica['status'] === 200) {
-                return $publica;
-            }
-        }
-
-        return $resposta;
+        return $this->request('GET', '/sites/' . rawurlencode($siteId) . '/search?' . http_build_query($query));
     }
 
     /** O mesmo cliente sem access token (chamadas publicas). */
@@ -574,6 +483,45 @@ final class MercadoLivreClient
         $texto = strtolower((string) ($resposta['body']['message'] ?? '') . ' ' . (string) ($resposta['body']['error'] ?? ''));
 
         return str_contains($texto, 'deprecated') || str_contains($texto, 'no longer allowed');
+    }
+
+    /**
+     * Headers da ultima resposta que ajudam a entender uma recusa (os de
+     * autenticacao e cookies ficam de fora).
+     *
+     * @return array<string, string>
+     */
+    public function cabecalhosUltimaResposta(): array
+    {
+        return array_filter(
+            $this->ultimosCabecalhos,
+            static fn (string $nome) => !in_array($nome, ['set-cookie', 'authorization', 'cookie'], true),
+            ARRAY_FILTER_USE_KEY
+        );
+    }
+
+    /**
+     * Tipo tecnico de uma falha: conexao, parametros (400), autenticacao
+     * (401), autorizacao/politica de acesso (403), nao encontrado (404),
+     * limite de requisicoes (429) ou erro do Mercado Livre (5xx).
+     */
+    public static function classificarErro(array $resposta): string
+    {
+        $status = (int) ($resposta['status'] ?? 0);
+        $corpo = is_array($resposta['body'] ?? null) ? $resposta['body'] : [];
+        $codigo = (string) ($corpo['code'] ?? $corpo['error'] ?? '');
+
+        return match (true) {
+            $status === 0 => 'conexão: o servidor não recebeu resposta do Mercado Livre',
+            $status === 400 => 'parâmetros: o Mercado Livre recusou a consulta como inválida',
+            $status === 401 => 'autenticação: o token foi recusado (inválido ou expirado)',
+            $status === 403 && (str_contains($codigo, 'PA_UNAUTHORIZED') || ($corpo['blocked_by'] ?? '') === 'PolicyAgent') => 'política de acesso: o token é válido, mas uma política do Mercado Livre bloqueia este recurso para o aplicativo',
+            $status === 403 => 'autorização: o token é válido, mas o Mercado Livre não libera este recurso para o aplicativo',
+            $status === 404 => 'não encontrado',
+            $status === 429 => 'limite de requisições',
+            $status >= 500 => 'instabilidade do Mercado Livre',
+            default => 'HTTP ' . $status,
+        };
     }
 
     /**
@@ -666,6 +614,7 @@ final class MercadoLivreClient
     private function executarUmaVez(string $method, string $path, array $headers, ?string $body): array
     {
         $retryAfter = null;
+        $cabecalhos = [];
         $ch = curl_init($this->apiUrl . $path);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
@@ -673,9 +622,14 @@ final class MercadoLivreClient
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT => 25,
-            CURLOPT_HEADERFUNCTION => static function ($ch, string $linha) use (&$retryAfter): int {
+            CURLOPT_HEADERFUNCTION => static function ($ch, string $linha) use (&$retryAfter, &$cabecalhos): int {
                 if (stripos($linha, 'retry-after:') === 0 && is_numeric(trim(substr($linha, 12)))) {
                     $retryAfter = (float) trim(substr($linha, 12));
+                }
+
+                if (str_contains($linha, ':')) {
+                    [$nome, $valor] = explode(':', $linha, 2);
+                    $cabecalhos[strtolower(trim($nome))] = trim($valor);
                 }
 
                 return strlen($linha);
@@ -687,6 +641,7 @@ final class MercadoLivreClient
         }
 
         $resposta = curl_exec($ch);
+        $this->ultimosCabecalhos = $cabecalhos;
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $erroCurl = curl_error($ch);
         curl_close($ch);

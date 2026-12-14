@@ -134,13 +134,13 @@ final class AnuncioController extends Controller
         }
 
         $modo = (string) $this->request->input('modo', 'auto');
-        // "pagina" traz os resultados capturados da busca do Mercado Livre (JSON).
-        $termo = mb_substr(trim((string) $this->request->input('termo', '')), 0, $modo === 'pagina' ? 30000 : 3000, 'UTF-8');
+        $termo = mb_substr(trim((string) $this->request->input('termo', '')), 0, 3000, 'UTF-8');
+        $atualizar = (string) $this->request->input('atualizar', '') === '1';
 
         session_write_close();
         @set_time_limit(90);
 
-        $resultado = (new ComparadorConcorrentes($api))->comparar($anuncio->mlItemId, $modo, $termo);
+        $resultado = (new ComparadorConcorrentes($api))->comparar($anuncio->mlItemId, $modo, $termo, $atualizar);
 
         // Aproveita a leitura do proprio anuncio pra atualizar a copia local.
         if (!empty($resultado['meu_item_bruto']['id'])) {

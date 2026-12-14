@@ -2499,21 +2499,6 @@ body.hub-cmp-aberto { overflow: hidden; }
 
 .hub-cmp-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; margin: 0.6rem 0 0; font-size: 0.78rem; color: var(--text-dim); }
 
-.hub-cmp-instrucoes { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.45rem; font-size: 0.86rem; color: var(--text-dim); }
-.hub-cmp-instrucoes[hidden] { display: none; }
-.hub-cmp-favorito {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.2rem 0.65rem;
-    border-radius: 999px;
-    border: 1px dashed var(--primary);
-    background: rgba(59, 130, 246, 0.12);
-    color: var(--primary-soft);
-    font-weight: 600;
-    cursor: grab;
-    white-space: nowrap;
-}
 
 /* Diagnostico da API (Contas > Diagnostico) */
 .hub-diag { display: grid; gap: 0.5rem; }
@@ -2543,3 +2528,50 @@ body.hub-cmp-aberto { overflow: hidden; }
 .hub-diag-form label { font-size: 0.9rem; }
 .hub-diag-form div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .hub-diag-form input { flex: 1 1 320px; padding: 0.6rem 0.8rem; border-radius: 10px; border: 1px solid var(--glass-border); background: var(--input-bg); color: var(--text); }
+
+/* ---- Concorrentes (lista com preço, diferença e correspondência) ---- */
+.btn-k-sm { padding: 0.35rem 0.8rem; font-size: 0.82rem; }
+.hub-cnc-painel { margin-bottom: 1.5rem; }
+.hub-cnc-carregando { color: var(--text-dim); display: flex; align-items: center; gap: 0.4rem; margin: 0; }
+.hub-cnc-posicao { margin: 0 0 0.8rem; font-size: 0.92rem; color: var(--text); }
+.hub-cnc-posicao span { color: var(--text-dim); }
+.hub-cnc-lista { display: grid; gap: 0.6rem; }
+.hub-cnc-card {
+    display: grid;
+    grid-template-columns: 64px 1fr auto;
+    gap: 0.8rem;
+    align-items: center;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    background: var(--surface-strong);
+}
+.hub-cnc-card.semelhante { border-color: var(--primary-soft); }
+.hub-cnc-card > img, .hub-cnc-card > .hub-cmp-semfoto { width: 64px; height: 64px; object-fit: contain; border-radius: 8px; background: #fff; }
+.hub-cnc-info { display: grid; gap: 0.15rem; min-width: 0; }
+.hub-cnc-info small { color: var(--text-dim); font-size: 0.78rem; }
+.hub-cnc-titulo { font-weight: 600; color: var(--text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.hub-cnc-titulo:hover { text-decoration: underline; }
+.hub-cnc-match strong { color: var(--text); font-weight: 600; }
+.hub-cnc-match.forte strong { color: #16a34a; }
+.hub-cnc-fonte { font-style: italic; }
+.hub-cnc-preco { display: grid; justify-items: end; gap: 0.2rem; text-align: right; }
+.hub-cnc-preco strong { font-size: 1.05rem; color: var(--text); white-space: nowrap; }
+.hub-cnc-dif { font-size: 0.76rem; font-weight: 700; color: var(--text-dim); white-space: nowrap; }
+.hub-cnc-dif.mais-barato { color: #dc2626; }
+.hub-cnc-dif.mais-caro { color: #16a34a; }
+.hub-cnc-selos { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: center; }
+.hub-cnc-info .hub-cnc-selos { justify-content: flex-start; }
+.hub-cnc-selos:empty { display: none; }
+.hub-cnc-selo { font-size: 0.68rem; font-weight: 700; padding: 0.1rem 0.5rem; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.02em; }
+.hub-cnc-selo.selo-barato { background: rgba(220, 38, 38, 0.12); color: #dc2626; }
+.hub-cnc-selo.selo-caro { background: rgba(22, 163, 74, 0.12); color: #16a34a; }
+.hub-cnc-selo.selo-semelhante { background: rgba(59, 130, 246, 0.14); color: var(--primary-soft); }
+.hub-cnc-cache { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0.7rem 0 0; font-size: 0.78rem; color: var(--text-dim); }
+.hub-cnc-atualizar { background: none; border: 1px solid var(--glass-border); border-radius: 999px; padding: 0.2rem 0.7rem; color: var(--text); cursor: pointer; font-size: 0.78rem; }
+.hub-cnc-atualizar:hover { border-color: var(--primary-soft); color: var(--primary-soft); }
+@media (max-width: 640px) {
+    .hub-cnc-card { grid-template-columns: 48px 1fr; }
+    .hub-cnc-card > img, .hub-cnc-card > .hub-cmp-semfoto { width: 48px; height: 48px; }
+    .hub-cnc-preco { grid-column: 1 / -1; justify-items: start; text-align: left; grid-auto-flow: column; justify-content: start; align-items: center; }
+}
