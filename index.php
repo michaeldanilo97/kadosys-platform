@@ -223,6 +223,26 @@
                             <a href="https://food.kadosys.com.br" class="btn btn-link text-primary p-0 text-decoration-none fw-semibold mt-3">Acessar <i class="fas fa-arrow-right ms-2"></i></a>
                         </div>
                     </div>
+                    <!-- Sistema: Hub (ativo, em desenvolvimento) -->
+                    <div class="col-lg-4 col-md-6" data-aos="fade-up" data-aos-delay="220">
+                        <div class="glass-card h-100 p-4 card-hover">
+                            <div class="d-flex justify-content-between align-items-start mb-4">
+                                <div class="icon-box">
+                                    <i class="fas fa-store fs-2 text-primary"></i>
+                                </div>
+                                <span class="system-status status-beta"><i class="fas fa-circle"></i> Ativo · Em desenvolvimento</span>
+                            </div>
+                            <h3 class="h4 fw-bold mb-2">Kadosys<sup class="brand-tm">TM</sup> Hub</h3>
+                            <p class="text-gray-400 mb-3">Gestão de anúncios do Mercado Livre em um só painel, com novidades chegando a cada semana.</p>
+                            <ul class="system-preview">
+                                <li><i class="fas fa-check"></i> Várias contas do Mercado Livre conectadas</li>
+                                <li><i class="fas fa-check"></i> Preço, estoque e status editados em um clique</li>
+                                <li><i class="fas fa-check"></i> Comparação com os principais concorrentes</li>
+                                <li><i class="fas fa-check"></i> Anunciar pelo catálogo com cálculo de lucro</li>
+                            </ul>
+                            <a href="https://hub.kadosys.com.br" class="btn btn-link text-primary p-0 text-decoration-none fw-semibold mt-3">Acessar <i class="fas fa-arrow-right ms-2"></i></a>
+                        </div>
+                    </div>
                     <!-- Sistema: Creches (em desenvolvimento) -->
                     <div class="col-lg-4 col-md-6" data-aos="fade-up" data-aos-delay="250">
                         <div class="glass-card h-100 p-4 card-hover">
@@ -539,6 +559,13 @@
                             </div>
                             <small class="text-green fw-semibold">Acessar</small>
                         </a>
+                        <a href="https://hub.kadosys.com.br" class="list-group-item list-group-item-action bg-transparent text-white border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
+                            <div>
+                                <i class="fas fa-store text-primary me-3"></i>
+                                <span>Kadosys<sup class="brand-tm">TM</sup> Hub</span>
+                            </div>
+                            <small class="text-amber fw-semibold">Acessar · em desenvolvimento</small>
+                        </a>
                         <div class="list-group-item bg-transparent text-white border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center system-item-soon">
                             <div>
                                 <i class="fas fa-baby text-primary me-3"></i>
@@ -598,6 +625,7 @@
                         <li><a href="https://barbearias.kadosys.com.br">Kadosys<sup class="brand-tm">TM</sup> Barbearias</a></li>
                         <li><a href="https://academias.kadosys.com.br">Kadosys<sup class="brand-tm">TM</sup> Academias</a></li>
                         <li><a href="https://food.kadosys.com.br">Kadosys<sup class="brand-tm">TM</sup> Food</a></li>
+                        <li><a href="https://hub.kadosys.com.br">Kadosys<sup class="brand-tm">TM</sup> Hub</a></li>
                         <li><a href="#sistemas">Kadosys<sup class="brand-tm">TM</sup> Creches</a></li>
                         <li><a href="#sistemas">Kadosys<sup class="brand-tm">TM</sup> Condomínios</a></li>
                         <li><a href="#sistemas">Kadosys<sup class="brand-tm">TM</sup> Sites</a></li>
