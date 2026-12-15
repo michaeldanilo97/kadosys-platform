@@ -11,6 +11,7 @@ use Superadmin\Core\Csrf;
  * @var int $totalFood
  * @var string|null $sucesso
  * @var string|null $erro
+ * @var array<int, string> $indisponiveis
  * @var string $csrf
  */
 $basePath = $config['base_path'] ?? '';
@@ -48,6 +49,9 @@ $rotulosPagamento = [
 <?php if (!empty($sucesso)): ?>
     <div class="flash flash-success"><?= htmlspecialchars($sucesso, ENT_QUOTES, 'UTF-8') ?></div>
 <?php endif; ?>
+<?php foreach (($indisponiveis ?? []) as $aviso): ?>
+    <div class="flash flash-error">Banco indisponível - os sites deste produto não aparecem na lista. <?= htmlspecialchars($aviso, ENT_QUOTES, 'UTF-8') ?></div>
+<?php endforeach; ?>
 <?php if (!empty($erro)): ?>
     <div class="flash flash-error"><?= htmlspecialchars($erro, ENT_QUOTES, 'UTF-8') ?></div>
 <?php endif; ?>
