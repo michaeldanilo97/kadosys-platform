@@ -703,6 +703,16 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--gray-400);
 }
 
+/* Ativo, mas ainda recebendo funcionalidades */
+.status-beta {
+    background: rgba(251, 191, 36, 0.12);
+    color: #FBBF24;
+}
+
+.text-amber {
+    color: #FBBF24;
+}
+
 .system-preview {
     list-style: none;
     margin: 0;

@@ -17,6 +17,14 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 215 - 2026-12-15
+
+**Site principal: KADOSYS Hub ativo (em desenvolvimento)**
+
+- Novo card **Kadosys Hub** em "Nossos Sistemas", com o selo amarelo
+  "Ativo · Em desenvolvimento" e botão Acessar (hub.kadosys.com.br).
+- Hub incluído também na lista de sistemas do modal de acesso e no rodapé.
+
 ## Ajuste 214 - 2026-12-14
 
 **KADOSYS Hub: lucro livre com frete e impostos, descrição automática e erro "invalid_fields"**
