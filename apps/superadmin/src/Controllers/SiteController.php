@@ -31,10 +31,13 @@ final class SiteController extends Controller
     {
         $busca = trim((string) $this->request->input('busca', ''));
 
+        // Um banco fora do ar (ou sem credencial no servidor) nao pode
+        // derrubar a pagina inteira: lista os outros produtos e avisa.
+        $indisponiveis = [];
         $sites = array_merge(
-            array_map(self::normalizarIgreja(...), SiteIgreja::listarTodas()),
-            array_map(self::normalizarBarbearia(...), SiteBarbearia::listarTodas()),
-            array_map(self::normalizarFood(...), SiteFood::listarTodas()),
+            self::listarComSeguranca('Igrejas', static fn () => array_map(self::normalizarIgreja(...), SiteIgreja::listarTodas()), $indisponiveis),
+            self::listarComSeguranca('Barbearias', static fn () => array_map(self::normalizarBarbearia(...), SiteBarbearia::listarTodas()), $indisponiveis),
+            self::listarComSeguranca('Food', static fn () => array_map(self::normalizarFood(...), SiteFood::listarTodas()), $indisponiveis),
         );
 
         if ($busca !== '') {
@@ -58,6 +61,7 @@ final class SiteController extends Controller
             'totalFood' => count(array_filter($sites, static fn ($s) => $s['produto'] === 'food')),
             'sucesso' => Session::flash('sites_sucesso'),
             'erro' => Session::flash('sites_erro'),
+            'indisponiveis' => $indisponiveis,
             'csrf' => Csrf::field(),
         ], 'dashboard');
     }
@@ -267,5 +271,21 @@ final class SiteController extends Controller
             'acesso_motivo' => $acesso['motivo'],
             'acesso_vencimento' => $acesso['vencimento'],
         ];
+    }
+
+    /**
+     * @param array<int, string> $indisponiveis recebe a mensagem de cada banco que falhou
+     * @return array<int, array>
+     */
+    private static function listarComSeguranca(string $produto, callable $listar, array &$indisponiveis): array
+    {
+        try {
+            return $listar();
+        } catch (\RuntimeException|\PDOException $e) {
+            error_log('[superadmin] ' . $produto . ': ' . $e->getMessage() . ($e->getPrevious() ? ' | ' . $e->getPrevious()->getMessage() : ''));
+            $indisponiveis[] = $produto . ': ' . $e->getMessage();
+
+            return [];
+        }
     }
 }

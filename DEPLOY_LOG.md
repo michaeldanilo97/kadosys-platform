@@ -17,6 +17,19 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 216 - 2026-12-15
+
+**Super Admin: lista de sites não cai quando um banco não conecta**
+
+- `admin.kadosys.com.br` dava erro fatal (Access denied for user ''@'localhost')
+  quando o banco central do Igrejas não tinha credencial configurada no
+  servidor. Agora a página Sites mostra os produtos que conectam (Barbearias,
+  Food) e um aviso em vermelho para o produto cujo banco falhou. O detalhe
+  técnico vai para o error_log.
+- Para os sites do Igrejas voltarem, crie no servidor (Gerenciador de
+  Arquivos do cPanel) `apps/superadmin/config/database_igrejas.local.php`
+  com `username` e `password` do banco `kadosys1_igrejas`.
+
 ## Ajuste 215 - 2026-12-15
 
 **Site principal: KADOSYS Hub ativo (em desenvolvimento)**
