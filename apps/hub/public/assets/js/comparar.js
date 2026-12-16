@@ -229,6 +229,45 @@
         return el('span', { classe: 'hub-cnc-dif ' + (dif < -0.5 ? 'mais-barato' : (dif > 0.5 ? 'mais-caro' : '')), texto: texto });
     }
 
+    // Mudanca de preco de um concorrente acompanhado (cron), ex.: "baixou 5% (era R$ 50,00)".
+    function variacaoEl(a) {
+        if (!a || a.preco_anterior === null || a.preco_anterior === undefined || a.variacao === null || Math.abs(a.variacao) < 0.1) { return null; }
+        var texto = (a.variacao < 0 ? '↓ baixou ' : '↑ subiu ') + Math.abs(a.variacao).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '% (era ' + moeda(a.preco_anterior) + (a.preco_mudou_em ? ', ' + dataHora(a.preco_mudou_em) : '') + ')';
+        return el('span', { classe: 'hub-cnc-variacao ' + (a.variacao < 0 ? 'baixou' : 'subiu'), texto: texto });
+    }
+
+    function acompanhadosPorId(r) {
+        var mapa = {};
+        (r.acompanhados || []).forEach(function (a) { mapa[a.id] = a; });
+        return mapa;
+    }
+
+    // Concorrentes ja acompanhados (do banco), quando a busca de agora falha.
+    function listaAcompanhados(lista) {
+        if (!lista || !lista.length) { return null; }
+        return el('div', { classe: 'hub-cnc' }, [
+            el('p', { classe: 'hub-cmp-aviso', texto: 'Concorrentes que o Hub já acompanha (preço atualizado automaticamente):' }),
+            el('div', { classe: 'hub-cnc-lista' }, lista.map(function (a) {
+                var url = linkSeguro(a.permalink);
+                var thumb = linkSeguro(a.thumbnail);
+                return el('article', { classe: 'hub-cnc-card' }, [
+                    thumb ? el('img', { src: thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : el('span', { classe: 'hub-cmp-semfoto' }, [icone('bi-image')]),
+                    el('div', { classe: 'hub-cnc-info' }, [
+                        url ? el('a', { classe: 'hub-cnc-titulo', href: url, target: '_blank', rel: 'noopener', texto: a.titulo, title: a.titulo }) : el('span', { classe: 'hub-cnc-titulo', texto: a.titulo }),
+                        el('small', { texto: a.vendedor || 'Vendedor não informado' }),
+                        a.rotulo ? el('small', { classe: 'hub-cnc-match', texto: a.rotulo + (a.correspondencia !== null ? ' (' + a.correspondencia + '%)' : '') }) : null,
+                        a.preco_atualizado_em ? el('small', { classe: 'hub-cnc-fonte', texto: 'Preço de ' + dataHora(a.preco_atualizado_em) }) : null
+                    ]),
+                    el('div', { classe: 'hub-cnc-preco' }, [
+                        el('strong', { texto: a.preco !== null ? moeda(a.preco) : 'Preço n/d' }),
+                        variacaoEl(a),
+                        url ? el('a', { classe: 'hub-cmp-link', href: url, target: '_blank', rel: 'noopener', texto: 'Ver anúncio ↗' }) : null
+                    ])
+                ]);
+            }))
+        ]);
+    }
+
     function freteTexto(c) {
         var partes = [];
         if (c.condicao) { partes.push(c.condicao); }
@@ -278,6 +317,7 @@
             ]));
         }
 
+        var acompanhados = acompanhadosPorId(r);
         var cartoes = r.concorrentes.map(function (c, i) {
             var url = linkSeguro(c.permalink);
             var thumb = linkSeguro(c.thumbnail);
@@ -296,6 +336,7 @@
                 el('div', { classe: 'hub-cnc-preco' }, [
                     el('strong', { texto: c.preco !== null && c.preco !== undefined ? moeda(c.preco) : 'Preço n/d' }),
                     diferencaEl(c.diferenca),
+                    variacaoEl(acompanhados[c.id]),
                     url ? el('a', { classe: 'hub-cmp-link', href: url, target: '_blank', rel: 'noopener', texto: 'Ver anúncio ↗' }) : null,
                     linkAnunciar(c)
                 ])
@@ -481,6 +522,7 @@
                 if (!r.ok) {
                     conteudo.replaceChildren(
                         el('p', { classe: 'hub-cmp-erro' }, [icone('bi-exclamation-triangle'), el('span', { texto: r.erro || 'Não foi possível buscar os concorrentes.' })]),
+                        listaAcompanhados(r.acompanhados) || el('span'),
                         diagnostico(r.passos, false)
                     );
                     return;

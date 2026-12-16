@@ -388,6 +388,25 @@ final class MercadoLivreClient
     }
 
 
+    /**
+     * Preco e frete de varios anuncios de uma vez pelo multiget oficial
+     * (/items?ids=, so os campos necessarios). Anuncio que o Mercado
+     * Livre nao libera volta com o proprio code (403/404) e fica de fora.
+     *
+     * @param array<int, string> $ids
+     * @return array{status:int, body:array}
+     */
+    public function precosDeItens(array $ids): array
+    {
+        $ids = array_slice(array_values(array_filter($ids, static fn ($id) => is_string($id) && preg_match('/^ML[A-Z]\d+$/', $id))), 0, self::MULTIGET_MAX);
+
+        if ($ids === []) {
+            return ['status' => 200, 'body' => []];
+        }
+
+        return $this->request('GET', '/items?ids=' . implode(',', $ids) . '&attributes=id,price,shipping,status');
+    }
+
     /** Busca produtos do catalogo por texto. @return array{status:int, body:array} */
     public function buscarProdutosCatalogo(string $siteId, string $texto, int $limite = 5): array
     {

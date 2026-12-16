@@ -38,10 +38,13 @@ final class ComparadorConcorrentes
     /** Validade do resultado guardado. */
     public const CACHE_TTL = 6 * 3600;
     private const PASTA_CACHE = 'kadosys_hub_concorrentes';
-    private const VERSAO_CACHE = 4;
+    private const VERSAO_CACHE = 5;
 
     /** Pontuacao minima de correspondencia pra entrar na lista. */
     private const CORRESPONDENCIA_MINIMA = 45;
+
+    /** Ultimo recurso: o produto do catalogo mais parecido entra mesmo com menos pontos. */
+    private const CORRESPONDENCIA_RESERVA = 20;
     private const MAX_CONSULTAS_BUSCA = 2;
     private const LIMITE_BUSCA = 50;
 
@@ -90,6 +93,8 @@ final class ComparadorConcorrentes
         'disputa' => 'Vencedor do "Comprar agora"',
         'referencia' => 'Referências de preços do Mercado Livre',
         'link' => 'Link informado',
+        'ofertas' => 'Ofertas do produto no catálogo',
+        'parecido' => 'Produto parecido do catálogo',
     ];
 
     /** Fatores (boosts) do price_to_win: nome legivel => o que fazer no Mercado Livre. */
@@ -136,6 +141,18 @@ final class ComparadorConcorrentes
     private array $disputa = [];
 
     private ?float $precoSugerido = null;
+
+    /** Pontuacao minima em vigor (baixa so no ultimo recurso). */
+    private int $minimo = self::CORRESPONDENCIA_MINIMA;
+
+    /** @var array<string, true> produtos do catalogo achados pelo meu GTIN/EAN (= mesmo produto) */
+    private array $produtosDoGtin = [];
+
+    /** Produtos do catalogo ja consultados (ofertas), pra nao repetir. */
+    private array $produtosConsultados = [];
+
+    /** @var array<string, array> produtos do catalogo achados por texto, com a pontuacao */
+    private array $produtosParecidos = [];
 
     /** @var array<string, ?array> cache de /products/{id} */
     private array $produtos = [];
@@ -214,6 +231,12 @@ final class ComparadorConcorrentes
             if (!$this->completo()) {
                 $this->buscarPorReferencias();
             }
+
+            if ($this->candidatos === [] && $this->produtosParecidos === [] && $modo !== 'ean') {
+                $this->catalogoPorTexto($meu);
+            }
+
+            $this->garantirOpcao();
         }
 
         $resultado = $this->montar($meu);
@@ -230,12 +253,22 @@ final class ComparadorConcorrentes
     // Estrategias de busca
     // ------------------------------------------------------------------
 
+    /**
+     * Ordem, da mais certeira pra mais ampla:
+     *   1. o produto do catalogo do anuncio (ofertas + vencedor);
+     *   2. o GTIN/EAN no catalogo;
+     *   3. a busca de anuncios do site (quando o ML libera);
+     *   4. produtos do catalogo parecidos (marca + modelo, titulo);
+     *   5. no fim (comparar): disputa, referencias e, se ainda nao
+     *      houver ninguem, o produto mais parecido do catalogo.
+     */
     private function buscarAutomatico(array $meu): void
     {
         $categoria = (string) ($meu['category_id'] ?? '');
         $r = $this->referencia;
 
-        // Uma consulta por vez, da mais precisa pra mais ampla.
+        $this->doCatalogo();
+
         $plano = [];
 
         if ($r['gtins'] !== []) {
@@ -261,15 +294,136 @@ final class ComparadorConcorrentes
         }
 
         if ($this->buscaRecusada) {
-            $this->passo('Sem a busca de anúncios, usamos as outras fontes oficiais: catálogo, disputa do "Comprar agora" e referências de preços.', false);
+            $this->passo('Sem a busca de anúncios, seguimos pelo catálogo: produtos parecidos, disputa do "Comprar agora" e referências de preços.', false);
         }
 
         if (!$this->completo()) {
-            $this->vencedorDoCatalogo();
+            $this->catalogoPorTexto($meu);
         }
 
         if ($r['gtins'] === []) {
             $this->passo('Seu anúncio não tem GTIN/EAN na ficha técnica: a correspondência usa marca, modelo, título e atributos.', false);
+        }
+    }
+
+    /**
+     * Produtos do catalogo achados por texto (marca + modelo e titulo):
+     * pontua cada um pelo nome e atributos e traz as ofertas dos melhores.
+     */
+    private function catalogoPorTexto(array $meu): void
+    {
+        $r = $this->referencia;
+        $consultas = [];
+
+        if ($r['marca_texto'] !== '' && $r['modelo_texto'] !== '') {
+            $consultas[] = $r['marca_texto'] . ' ' . $r['modelo_texto'];
+        }
+
+        $titulo = $this->textoDeBusca((string) ($meu['title'] ?? ''), 8);
+
+        if ($titulo !== '') {
+            $consultas[] = $titulo;
+        }
+
+        foreach (array_unique($consultas) as $texto) {
+            $resposta = $this->api->buscarProdutosCatalogo($this->siteId, $texto, 10);
+
+            if ($resposta['status'] !== 200) {
+                $this->passo('Catálogo por "' . $texto . '": ' . $this->recusa($resposta) . '.', false);
+                continue;
+            }
+
+            $achados = 0;
+
+            foreach ((array) ($resposta['body']['results'] ?? []) as $p) {
+                if (!is_array($p) || empty($p['id']) || isset($this->produtosParecidos[(string) $p['id']])) {
+                    continue;
+                }
+
+                $match = $this->correspondenciaSemMinimo(['title' => $p['name'] ?? '', 'attributes' => $p['attributes'] ?? null, 'catalog_product_id' => (string) $p['id'], '_fonte' => 'parecido']);
+
+                if ($match !== null) {
+                    $this->produtosParecidos[(string) $p['id']] = $p + ['_match' => $match];
+                    $achados++;
+                }
+            }
+
+            $this->passo(sprintf('Catálogo por "%s": %d produto(s) compatível(is).', $texto, $achados), $achados > 0);
+
+            if ($achados > 0 && count(array_filter($this->produtosParecidos, fn ($p) => $p['_match']['pontos'] >= self::CORRESPONDENCIA_MINIMA)) >= 3) {
+                break;
+            }
+        }
+
+        uasort($this->produtosParecidos, static fn ($a, $b) => $b['_match']['pontos'] <=> $a['_match']['pontos']);
+
+        foreach (array_slice($this->produtosParecidos, 0, 3, true) as $id => $p) {
+            if ($this->completo() || $p['_match']['pontos'] < self::CORRESPONDENCIA_MINIMA) {
+                break;
+            }
+
+            $this->ofertasDoProduto((string) $id, 'parecido');
+        }
+    }
+
+    /** Correspondencia ignorando a pontuacao minima (pra ordenar produtos do catalogo). */
+    private function correspondenciaSemMinimo(array $c): ?array
+    {
+        $minimo = $this->minimo;
+        $this->minimo = 0;
+        $match = $this->correspondencia($c);
+        $this->minimo = $minimo;
+
+        return $match;
+    }
+
+    /**
+     * Ultimo recurso pra sempre haver com o que comparar: aceita o produto
+     * do catalogo mais parecido (pontuacao menor), com as ofertas dele ou,
+     * sem elas, o proprio produto (link da pagina do catalogo).
+     */
+    private function garantirOpcao(): void
+    {
+        if ($this->candidatos !== [] || $this->produtosParecidos === []) {
+            return;
+        }
+
+        $this->minimo = self::CORRESPONDENCIA_RESERVA;
+
+        foreach (array_slice($this->produtosParecidos, 0, 3, true) as $id => $p) {
+            if ($p['_match']['pontos'] < self::CORRESPONDENCIA_RESERVA) {
+                break;
+            }
+
+            $antes = count($this->candidatos);
+            $this->ofertasDoProduto((string) $id, 'parecido');
+
+            if (count($this->candidatos) === $antes) {
+                $produto = $this->produto((string) $id) ?? $p;
+                $foto = $produto['pictures'][0] ?? $p['pictures'][0] ?? null;
+                $faixa = $produto['buy_box_winner_price_range'] ?? null;
+                $this->adicionar([
+                    'id' => (string) $id,
+                    'title' => $produto['name'] ?? $p['name'] ?? null,
+                    // faixa de preco do vencedor, quando o catalogo informa
+                    'price' => is_array($faixa) && is_numeric($faixa['min']['price'] ?? null) ? (float) $faixa['min']['price'] : null,
+                    'attributes' => is_array($produto['attributes'] ?? null) ? $produto['attributes'] : (is_array($p['attributes'] ?? null) ? $p['attributes'] : null),
+                    'catalog_product_id' => (string) $id,
+                    'permalink' => 'https://www.mercadolivre.com.br/p/' . rawurlencode((string) $id),
+                    'thumbnail' => is_array($foto) ? ($foto['secure_url'] ?? $foto['url'] ?? null) : null,
+                    '_fonte' => 'parecido',
+                ]);
+            }
+
+            if ($this->candidatos !== []) {
+                break;
+            }
+        }
+
+        $this->minimo = self::CORRESPONDENCIA_MINIMA;
+
+        if ($this->candidatos !== []) {
+            $this->passo('Nenhum concorrente idêntico: mostramos o produto mais parecido do catálogo para você ter uma base de comparação.', true);
         }
     }
 
@@ -285,10 +439,10 @@ final class ComparadorConcorrentes
 
         // O codigo informado passa a valer como o GTIN do produto.
         $this->referencia['gtins'] = array_values(array_unique(array_merge([$codigo], $this->referencia['gtins'])));
-        $this->buscarNoSite($codigo, null, 'GTIN/EAN ' . $codigo);
+        $this->doCatalogo();
 
         if (!$this->completo()) {
-            $this->vencedorDoCatalogo();
+            $this->buscarNoSite($codigo, null, 'GTIN/EAN ' . $codigo);
         }
     }
 
@@ -298,6 +452,10 @@ final class ComparadorConcorrentes
 
         if ($texto !== '') {
             $this->buscarNoSite($texto, $categoriaId, '"' . $texto . '"');
+
+            if (!$this->completo()) {
+                $this->catalogoPorTexto(['title' => $texto]);
+            }
         }
     }
 
@@ -364,10 +522,11 @@ final class ComparadorConcorrentes
     }
 
     /**
-     * Vencedor do "Comprar agora" do meu produto de catalogo (ou dos
-     * produtos com o meu GTIN). O Mercado Livre nem sempre informa.
+     * Produto do catalogo do meu anuncio e os produtos com o meu GTIN:
+     * ofertas de cada um (/products/{id}/items) e o vencedor do
+     * "Comprar agora" (buy_box_winner), quando o Mercado Livre informa.
      */
-    private function vencedorDoCatalogo(): void
+    private function doCatalogo(): void
     {
         $produtos = [];
 
@@ -382,38 +541,88 @@ final class ComparadorConcorrentes
                 foreach ((array) ($r['body']['results'] ?? []) as $p) {
                     if (is_array($p) && !empty($p['id'])) {
                         $produtos[] = (string) $p['id'];
+                        $this->produtosDoGtin[(string) $p['id']] = true;
+
+                        // produto "pai": as ofertas ficam nos filhos (variacoes)
+                        foreach (array_slice((array) ($p['children_ids'] ?? []), 0, 2) as $filho) {
+                            $produtos[] = (string) $filho;
+                            $this->produtosDoGtin[(string) $filho] = true;
+                        }
                     }
                 }
+
+                $this->passo('Catálogo pelo GTIN/EAN ' . $this->referencia['gtins'][0] . ': ' . (count($produtos) > ($this->referencia['catalogo'] !== '' ? 1 : 0) ? 'produto encontrado.' : 'nenhum produto com esse código.'), true);
             } else {
                 $this->passo('Catálogo pelo GTIN/EAN: ' . $this->recusa($r) . '.', false);
             }
         }
 
-        $produtos = array_slice(array_values(array_unique($produtos)), 0, 3);
+        foreach (array_slice(array_values(array_unique($produtos)), 0, 4) as $id) {
+            if ($this->completo()) {
+                break;
+            }
 
-        if ($produtos === []) {
+            $this->ofertasDoProduto($id, 'ofertas');
+        }
+    }
+
+    /** Ofertas de um produto do catalogo + o vencedor do "Comprar agora". */
+    private function ofertasDoProduto(string $produtoId, string $fonte): void
+    {
+        if (isset($this->produtosConsultados[$produtoId])) {
             return;
         }
 
-        $comVencedor = 0;
+        $this->produtosConsultados[$produtoId] = true;
+        $produto = $this->produto($produtoId);
+        $nome = $produto !== null ? '"' . mb_substr((string) ($produto['name'] ?? $produtoId), 0, 60, 'UTF-8') . '"' : $produtoId;
+        $n = 0;
 
-        foreach ($produtos as $id) {
-            $produto = $this->produto($id);
-            $vencedor = is_array($produto['buy_box_winner'] ?? null) ? $produto['buy_box_winner'] : null;
+        if (!self::recusado('produto_ofertas')) {
+            $r = $this->api->itensDoProdutoCatalogo($produtoId, 20);
 
-            if ($vencedor === null || empty($vencedor['item_id'])) {
-                continue;
+            if ($r['status'] === 200) {
+                foreach ((array) ($r['body']['results'] ?? []) as $oferta) {
+                    if (is_array($oferta)) {
+                        $n += $this->adicionar($this->doProduto($oferta, $produtoId, $produto, $fonte)) ? 1 : 0;
+                    }
+                }
+
+                $this->passo(sprintf('Ofertas do produto %s no catálogo: %d concorrente(s) válido(s).', $nome, $n), $n > 0);
+            } elseif ($r['status'] === 403) {
+                self::marcarRecusa('produto_ofertas');
+                $this->passo('Ofertas do catálogo (/products/{id}/items): ' . $this->recusa($r) . ' - seguimos com o vencedor do "Comprar agora".', false);
+            } elseif ($r['status'] !== 404) {
+                $this->passo('Ofertas do produto ' . $nome . ': ' . $this->recusa($r) . '.', false);
             }
-
-            $comVencedor++;
-            $this->adicionar($this->doProduto($vencedor, $id, $produto, 'catalogo'));
         }
 
-        $this->passo(sprintf(
-            'Catálogo (%s): %s.',
-            implode(', ', $produtos),
-            $comVencedor > 0 ? "{$comVencedor} produto(s) informaram o vendedor do \"Comprar agora\"" : 'o Mercado Livre não informou o vendedor do "Comprar agora" (buy_box_winner vazio)'
-        ), $comVencedor > 0);
+        $vencedor = is_array($produto['buy_box_winner'] ?? null) ? $produto['buy_box_winner'] : null;
+
+        if ($vencedor !== null && !empty($vencedor['item_id'])) {
+            $n += $this->adicionar($this->doProduto($vencedor, $produtoId, $produto, $fonte === 'ofertas' ? 'catalogo' : $fonte)) ? 1 : 0;
+        }
+
+        // Produto "pai" (agrupa cores/tamanhos): as ofertas ficam nos filhos.
+        if ($n === 0 && !$this->completo()) {
+            $filhos = (array) ($produto['children_ids'] ?? []);
+
+            foreach ((array) ($produto['pickers'] ?? []) as $picker) {
+                foreach ((array) ($picker['products'] ?? []) as $opcao) {
+                    $filhos[] = (string) ($opcao['product_id'] ?? '');
+                }
+            }
+
+            foreach (array_slice(array_values(array_unique(array_filter($filhos, 'is_string'))), 0, 2) as $filho) {
+                if ($filho !== '' && $filho !== $produtoId) {
+                    if (isset($this->produtosDoGtin[$produtoId])) {
+                        $this->produtosDoGtin[$filho] = true;
+                    }
+
+                    $this->ofertasDoProduto($filho, $fonte);
+                }
+            }
+        }
     }
 
     /** price_to_win do MEU anuncio de catalogo: situacao, preco pra ganhar e vencedor. */
@@ -698,6 +907,10 @@ final class ComparadorConcorrentes
             return ['pontos' => 95, 'rotulo' => 'Mesmo produto', 'motivo' => 'mesmo produto do catálogo'];
         }
 
+        if ($catalogo !== '' && isset($this->produtosDoGtin[$catalogo])) {
+            return ['pontos' => 100, 'rotulo' => 'Mesmo produto', 'motivo' => 'produto do catálogo com o mesmo GTIN/EAN'];
+        }
+
         if (in_array($c['_fonte'] ?? '', ['disputa'], true)) {
             return ['pontos' => 95, 'rotulo' => 'Mesmo produto', 'motivo' => 'disputa o mesmo "Comprar agora"'];
         }
@@ -755,7 +968,7 @@ final class ComparadorConcorrentes
 
         $pontos = max(0, min(79, $pontos));
 
-        if ($pontos < self::CORRESPONDENCIA_MINIMA) {
+        if ($pontos < $this->minimo) {
             return null;
         }
 
@@ -775,7 +988,7 @@ final class ComparadorConcorrentes
             $motivos[] = 'parecido segundo o Mercado Livre';
         }
 
-        return ['pontos' => $pontos, 'rotulo' => $pontos >= 65 ? 'Muito parecido' : 'Similar', 'motivo' => implode(', ', $motivos)];
+        return ['pontos' => $pontos, 'rotulo' => $pontos >= 65 ? 'Muito parecido' : ($pontos >= self::CORRESPONDENCIA_MINIMA ? 'Similar' : 'O mais parecido encontrado'), 'motivo' => implode(', ', $motivos)];
     }
 
     /** Guarda um candidato valido (ou completa os dados de um ja guardado). */
@@ -817,7 +1030,7 @@ final class ComparadorConcorrentes
             $match['rotulo'] = 'Mesmo modelo, outra condição';
             $match['motivo'] .= ', mas ' . mb_strtolower(self::CONDICOES[$dele] ?? $dele, 'UTF-8');
 
-            if ($match['pontos'] < self::CORRESPONDENCIA_MINIMA) {
+            if ($match['pontos'] < $this->minimo) {
                 return false;
             }
         }
@@ -1066,6 +1279,7 @@ final class ComparadorConcorrentes
             'garantia' => $garantia,
             'condicao' => isset($item['condition']) ? (string) $item['condition'] : null,
             'catalogo' => array_key_exists('catalog_listing', $item) ? !empty($item['catalog_listing']) : null,
+            'catalogo_id' => !empty($item['catalog_product_id']) ? (string) $item['catalog_product_id'] : null,
             'vendidos' => isset($item['sold_quantity']) && is_numeric($item['sold_quantity']) ? (int) $item['sold_quantity'] : null,
         ];
     }
@@ -1089,6 +1303,7 @@ final class ComparadorConcorrentes
             'envio' => $f['logistica_label'],
             'correspondencia' => $f['correspondencia'],
             'fonte' => $f['fonte'],
+            'catalogo_id' => $f['catalogo_id'],
             'parcial' => $f['parcial'],
             'patrocinado' => false,
         ];

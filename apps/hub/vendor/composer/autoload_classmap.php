@@ -41,6 +41,7 @@ return array(
     'Hub\\Core\\View' => $baseDir . '/src/Core/View.php',
     'Hub\\Models\\Anuncio' => $baseDir . '/src/Models/Anuncio.php',
     'Hub\\Models\\AnuncioAlteracao' => $baseDir . '/src/Models/AnuncioAlteracao.php',
+    'Hub\\Models\\AnuncioConcorrente' => $baseDir . '/src/Models/AnuncioConcorrente.php',
     'Hub\\Models\\ContaMl' => $baseDir . '/src/Models/ContaMl.php',
     'Hub\\Models\\FaturaLoja' => $baseDir . '/src/Models/FaturaLoja.php',
     'Hub\\Models\\Loja' => $baseDir . '/src/Models/Loja.php',

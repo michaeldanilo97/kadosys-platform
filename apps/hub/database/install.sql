@@ -196,3 +196,34 @@ CREATE TABLE IF NOT EXISTS anuncio_alteracoes (
     CONSTRAINT anuncio_alteracoes_loja_id_foreign
         FOREIGN KEY (loja_id) REFERENCES lojas (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Concorrentes acompanhados de cada anuncio: gravados sozinhos a cada
+-- comparacao; o cron cron/acompanhar_concorrentes.php atualiza o preco
+-- pela API oficial. (O Hub tambem cria esta tabela sozinho no primeiro
+-- uso - Hub\Models\AnuncioConcorrente::garantirTabela.)
+CREATE TABLE IF NOT EXISTS anuncio_concorrentes (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    loja_id INT UNSIGNED NOT NULL,
+    anuncio_id INT UNSIGNED NOT NULL,
+    ml_item_id VARCHAR(30) NOT NULL,
+    produto_catalogo VARCHAR(30) NULL,
+    titulo VARCHAR(255) NULL,
+    permalink VARCHAR(500) NULL,
+    thumbnail VARCHAR(500) NULL,
+    vendedor VARCHAR(120) NULL,
+    correspondencia TINYINT UNSIGNED NULL,
+    rotulo VARCHAR(60) NULL,
+    fonte VARCHAR(80) NULL,
+    preco DECIMAL(12,2) NULL,
+    preco_anterior DECIMAL(12,2) NULL,
+    preco_mudou_em DATETIME NULL,
+    frete_gratis TINYINT(1) NULL,
+    visto_em DATETIME NOT NULL,
+    preco_atualizado_em DATETIME NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY anuncio_concorrentes_unico (anuncio_id, ml_item_id),
+    KEY anuncio_concorrentes_loja_index (loja_id),
+    KEY anuncio_concorrentes_produto_index (produto_catalogo),
+    CONSTRAINT anuncio_concorrentes_anuncio_foreign
+        FOREIGN KEY (anuncio_id) REFERENCES anuncios (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
