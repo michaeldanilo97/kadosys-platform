@@ -38,7 +38,7 @@ final class ComparadorConcorrentes
     /** Validade do resultado guardado. */
     public const CACHE_TTL = 6 * 3600;
     private const PASTA_CACHE = 'kadosys_hub_concorrentes';
-    private const VERSAO_CACHE = 3;
+    private const VERSAO_CACHE = 4;
 
     /** Pontuacao minima de correspondencia pra entrar na lista. */
     private const CORRESPONDENCIA_MINIMA = 45;
@@ -92,13 +92,28 @@ final class ComparadorConcorrentes
         'link' => 'Link informado',
     ];
 
+    /** Fatores (boosts) do price_to_win: nome legivel => o que fazer no Mercado Livre. */
     private const BOOSTS = [
-        'free_shipping' => 'oferecer frete grátis',
-        'fulfillment' => 'usar o Mercado Envios Full',
-        'free_installments' => 'oferecer parcelamento sem juros',
-        'same_day_shipping' => 'envio no mesmo dia',
-        'shipping_collect' => 'usar a coleta do Mercado Envios',
-        'flex' => 'usar o Mercado Envios Flex',
+        'free_shipping' => ['Frete grátis', 'ative o frete grátis no anúncio (Editar > Forma de entrega). Acima de R$ 79 ele já é obrigatório e pago por você.'],
+        'fulfillment' => ['Mercado Envios Full', 'envie estoque para o centro de distribuição do Mercado Livre (Vendas > Full). Anúncio Full costuma ganhar por prazo e confiança.'],
+        'free_installments' => ['Parcelamento sem juros', 'mude o tipo do anúncio para Premium, que inclui parcelamento sem juros para o comprador (a tarifa é maior).'],
+        'same_day_shipping' => ['Envio no mesmo dia', 'despache no mesmo dia da venda (tempo de preparo 0, Flex ou Full na sua região).'],
+        'shipping_collect' => ['Coleta do Mercado Envios', 'peça a coleta em Vendas > Preferências de envio para o pacote sair mais rápido.'],
+        'flex' => ['Mercado Envios Flex', 'ative o Flex (entrega pela sua conta na sua cidade) em Preferências de envio.'],
+        'delivery_time' => ['Prazo de entrega', 'o vencedor chega antes. Zere ou reduza o "tempo de preparo", despache mais cedo ou use Full/Flex.'],
+        'shipping_cost' => ['Custo de envio', 'o frete do vencedor sai mais barato para o comprador. Ofereça frete grátis ou use Full para baratear o envio.'],
+        'price' => ['Preço', 'baixe o preço até o "preço para ganhar" indicado pelo Mercado Livre.'],
+        'reputation' => ['Reputação', 'o vencedor tem reputação melhor. Evite atrasos, cancelamentos e reclamações para subir de cor.'],
+    ];
+
+    /** Descricoes que o ML manda sem id conhecido => chave de BOOSTS (a primeira que casar). */
+    private const BOOSTS_POR_TEXTO = [
+        'custo de envio' => 'shipping_cost', 'costo de env' => 'shipping_cost', 'shipping cost' => 'shipping_cost',
+        'frete gr' => 'free_shipping', 'free shipping' => 'free_shipping', 'envío gratis' => 'free_shipping',
+        'mesmo dia' => 'same_day_shipping', 'same day' => 'same_day_shipping',
+        'prazo' => 'delivery_time', 'delivery' => 'delivery_time', 'tiempo de entrega' => 'delivery_time',
+        'fulfillment' => 'fulfillment', 'full' => 'fulfillment', 'parcel' => 'free_installments', 'cuotas' => 'free_installments', 'installment' => 'free_installments',
+        'flex' => 'flex', 'coleta' => 'shipping_collect', 'reputa' => 'reputation', 'preço' => 'price', 'precio' => 'price', 'price' => 'price',
     ];
 
     /** Recusas guardadas (403) - o recurso e pulado ate expirar. */
@@ -114,8 +129,11 @@ final class ComparadorConcorrentes
     /** @var array<string, array> ID do anuncio => candidato (formato de /items + _fonte) */
     private array $candidatos = [];
 
-    /** @var array<int, string> "boosts" que faltam pra ganhar o "Comprar agora" */
+    /** @var array<string, array{0:string,1:string}> fatores que faltam pra ganhar o "Comprar agora" */
     private array $dicasDisputa = [];
+
+    /** Resumo da disputa (status, preco para ganhar, vencedor) para o card de melhorias. */
+    private array $disputa = [];
 
     private ?float $precoSugerido = null;
 
@@ -435,17 +453,82 @@ final class ComparadorConcorrentes
 
         $this->passo($texto . '.', in_array($status, ['winning', 'sharing_first_place'], true));
 
+        $this->disputa = [
+            'status' => $status,
+            'preco' => isset($b['price_to_win']) && is_numeric($b['price_to_win']) ? (float) $b['price_to_win'] : null,
+            'vencedor' => $vencedorId !== '' && $vencedorId !== $this->meuId && isset($vencedor['price']) && is_numeric($vencedor['price']) ? (float) $vencedor['price'] : null,
+        ];
+
         foreach ((is_array($b['boosts'] ?? null) ? $b['boosts'] : []) as $boost) {
             if (!is_array($boost) || !in_array((string) ($boost['status'] ?? ''), ['opportunity', 'not_boosted'], true)) {
                 continue;
             }
 
-            $nome = self::BOOSTS[(string) ($boost['id'] ?? '')] ?? (string) ($boost['description'] ?? $boost['id'] ?? '');
+            $chave = self::chaveBoost((string) ($boost['id'] ?? ''), (string) ($boost['description'] ?? ''));
 
-            if ($nome !== '') {
-                $this->dicasDisputa[] = $nome;
+            if ($chave !== null) {
+                $this->dicasDisputa[$chave] = self::BOOSTS[$chave];
+            } elseif (($texto = trim((string) ($boost['description'] ?? $boost['id'] ?? ''))) !== '') {
+                $this->dicasDisputa[mb_strtolower($texto)] = [$texto, 'fator indicado pelo Mercado Livre em que o vencedor está melhor que você.'];
             }
         }
+    }
+
+    private static function chaveBoost(string $id, string $descricao): ?string
+    {
+        $id = strtolower($id);
+
+        if (isset(self::BOOSTS[$id])) {
+            return $id;
+        }
+
+        $texto = mb_strtolower($descricao . ' ' . str_replace('_', ' ', $id));
+
+        foreach (self::BOOSTS_POR_TEXTO as $trecho => $chave) {
+            if (str_contains($texto, $trecho)) {
+                return $chave;
+            }
+        }
+
+        return null;
+    }
+
+    /** Um card so com o que falta para ganhar o "Comprar agora", em vez de um por fator. */
+    private function cardDisputa(): ?array
+    {
+        if ($this->dicasDisputa === []) {
+            return null;
+        }
+
+        $itens = [];
+
+        foreach ($this->dicasDisputa as [$nome, $acao]) {
+            $itens[] = $nome . ': ' . $acao;
+        }
+
+        $resumo = [];
+        $rotulos = ['competing' => 'Hoje você está perdendo a disputa.', 'listed' => 'Hoje seu anúncio não está disputando.', 'sharing_first_place' => 'Hoje você divide o primeiro lugar.'];
+
+        if (isset($rotulos[$this->disputa['status'] ?? ''])) {
+            $resumo[] = $rotulos[$this->disputa['status']];
+        }
+
+        if (($this->disputa['vencedor'] ?? null) !== null) {
+            $resumo[] = 'O vencedor vende a ' . self::moeda($this->disputa['vencedor']) . '.';
+        }
+
+        if (($this->disputa['preco'] ?? null) !== null) {
+            $resumo[] = 'Preço para ganhar: ' . self::moeda($this->disputa['preco']) . '.';
+        }
+
+        $resumo[] = sprintf('O Mercado Livre (price_to_win) aponta %d fator(es) em que o vencedor está melhor. Comece pelo que for mais barato para você:', count($itens));
+
+        return [
+            'nivel' => 'alta',
+            'titulo' => 'Como ganhar o "Comprar agora"',
+            'detalhe' => implode(' ', $resumo),
+            'itens' => $itens,
+        ];
     }
 
     /** Referencias de precos do meu anuncio: preco sugerido e anuncios parecidos. */
@@ -834,8 +917,15 @@ final class ComparadorConcorrentes
             ]);
         }
 
-        foreach (array_reverse($this->dicasDisputa) as $dica) {
-            array_unshift($melhorias, ['nivel' => 'alta', 'titulo' => 'Ganhe o "Comprar agora": ' . $dica, 'detalhe' => 'Sugestão do próprio Mercado Livre (price_to_win) para o seu anúncio de catálogo ganhar a disputa.']);
+        if (($card = $this->cardDisputa()) !== null) {
+            // o que ja aparece no card da disputa nao repete em outro card
+            $repetidos = array_values(array_intersect_key(
+                ['free_shipping' => 'Ofereça frete grátis', 'fulfillment' => 'Avalie enviar pelo Full', 'free_installments' => 'Considere o anúncio Premium'],
+                $this->dicasDisputa
+            ));
+            $melhorias = array_values(array_filter($melhorias, static fn (array $m) => !in_array($m['titulo'], $repetidos, true)));
+
+            array_unshift($melhorias, $card);
         }
 
         $avisos = [];

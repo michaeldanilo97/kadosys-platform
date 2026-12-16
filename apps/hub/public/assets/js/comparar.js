@@ -168,7 +168,7 @@
                 el('ul', { classe: 'hub-cmp-melhorias' }, r.melhorias.map(function (m) {
                     return el('li', { classe: 'nivel-' + m.nivel }, [
                         el('span', { classe: 'hub-cmp-nivel', texto: NIVEIS[m.nivel] || m.nivel }),
-                        el('div', {}, [el('strong', { texto: m.titulo }), el('p', { texto: m.detalhe })])
+                        el('div', {}, [el('strong', { texto: m.titulo }), el('p', { texto: m.detalhe })].concat(m.itens && m.itens.length ? [el('ul', { classe: 'hub-cmp-itens' }, m.itens.map(function (t) { return el('li', { texto: t }); }))] : []))
                     ]);
                 }))
             ]));
