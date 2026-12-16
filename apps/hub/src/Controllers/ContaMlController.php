@@ -40,6 +40,7 @@ final class ContaMlController extends Controller
     {
         [$usuario, $loja] = $this->contexto();
         $client = new MercadoLivreClient();
+        $this->conferirContas($loja->id, $client);
 
         echo $this->view('dashboard.contas.index', [
             'pageTitle' => 'Contas Mercado Livre - KADOSYS Hub',
@@ -209,6 +210,31 @@ final class ContaMlController extends Controller
             'relatorio' => $relatorio,
             'concorrente' => (string) $this->request->input('concorrente', ''),
         ], 'dashboard');
+    }
+
+    /**
+     * Confere no Mercado Livre se as contas "conectadas" ainda tem acesso
+     * (o vendedor pode ter desvinculado o app por la). Uma vez a cada
+     * poucos minutos por conta, pra nao gastar requisicoes a cada visita.
+     */
+    private function conferirContas(int $lojaId, MercadoLivreClient $client): void
+    {
+        if (!$client->configurado()) {
+            return;
+        }
+
+        $conferidas = (array) Session::get('contas_conferidas', []);
+
+        foreach (ContaMl::daLoja($lojaId) as $conta) {
+            if (!$conta->conectada() || (($conferidas[$conta->id] ?? 0) > time() - 300 && !str_contains((string) $conta->ultimoErro, '401'))) {
+                continue;
+            }
+
+            $conta->conferirAcesso($client);
+            $conferidas[$conta->id] = time();
+        }
+
+        Session::set('contas_conferidas', $conferidas);
     }
 
     private function mensagemLimite(Loja $loja): string

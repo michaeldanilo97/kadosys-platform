@@ -354,6 +354,12 @@ final class SincronizadorAnuncios
         $erro = 'Falha na ' . $etapa . ': ' . MercadoLivreClient::mensagemErro($resposta);
         ContaMl::registrarErro($conta->id, $erro);
 
+        // 401 = token recusado (ex.: o vendedor desvinculou o app no
+        // Mercado Livre): tenta renovar; se nao der, a conta vira "expirada".
+        if (($resposta['status'] ?? 0) === 401) {
+            $conta->aposRecusaDoToken($this->client);
+        }
+
         return ['ok' => false, 'erro' => $erro];
     }
 }
