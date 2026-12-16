@@ -23,8 +23,8 @@ final class MercadoLivreClient
      */
     public const MULTIGET_MAX = 20;
 
-    /** Esperas (segundos) antes de repetir uma leitura que voltou 429. */
-    private const ESPERAS_LIMITE = [1.0, 2.0];
+    /** Esperas (segundos) antes de repetir uma chamada que voltou 429. */
+    private const ESPERAS_LIMITE = [1.0, 2.0, 4.0];
 
     private string $clientId;
     private string $clientSecret;
@@ -591,6 +591,10 @@ final class MercadoLivreClient
      */
     public static function mensagemErro(array $resposta): string
     {
+        if ((int) ($resposta['status'] ?? 0) === 429) {
+            return 'O Mercado Livre está limitando as requisições agora (muitas chamadas em pouco tempo). Aguarde cerca de 1 minuto e tente de novo - nada foi alterado. (HTTP 429)';
+        }
+
         $body = $resposta['body'] ?? [];
         $partes = [];
 
@@ -654,9 +658,13 @@ final class MercadoLivreClient
     private function executar(string $method, string $path, array $headers, ?string $body): array
     {
         // 429 (limite de requisicoes por minuto do Mercado Livre): espera
-        // e tenta de novo - so em leituras (GET), que podem repetir sem
-        // efeito colateral.
-        $esperas = $method === 'GET' ? self::ESPERAS_LIMITE : [];
+        // e tenta de novo. O 429 e recusado antes de processar, mas so
+        // repete o que e seguro repetir: leituras (GET), alteracoes com
+        // valores absolutos (PUT de preco/estoque/status) e a conferencia
+        // /items/validate. Criar anuncio (POST /items) nunca repete, pra
+        // nao correr o risco de publicar duas vezes.
+        $repetivel = $method === 'GET' || $method === 'PUT' || ($method === 'POST' && str_ends_with((string) parse_url($path, PHP_URL_PATH), '/validate'));
+        $esperas = $repetivel ? self::ESPERAS_LIMITE : [];
 
         while (true) {
             [$resposta, $retryAfter] = $this->executarUmaVez($method, $path, $headers, $body);
@@ -666,7 +674,7 @@ final class MercadoLivreClient
             }
 
             $espera = array_shift($esperas);
-            usleep((int) (min(max($retryAfter ?? $espera, $espera), 3.0) * 1_000_000));
+            usleep((int) (min(max($retryAfter ?? $espera, $espera), 5.0) * 1_000_000));
         }
     }
 

@@ -17,6 +17,21 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 218 - 2026-12-16
+
+**KADOSYS Hub: descrição reconhecida corretamente e limite de requisições (429)**
+
+- Comparativo: deixou de dizer "Seu anúncio está sem descrição" para
+  anúncios que têm descrição. Agora lê o texto também quando vem só em
+  HTML, tenta `/items/{id}/descriptions` quando `/description` responde
+  404, e não acusa falta de descrição em anúncio de catálogo (que mostra a
+  descrição do produto). Resultados guardados antes foram descartados.
+- Alterar preço/estoque/status: quando o Mercado Livre responde 429
+  (`local_rate_limited`, limite de requisições), o Hub espera e tenta de
+  novo sozinho (até 3 vezes). Se ainda assim recusar, a mensagem explica
+  que nada foi alterado e pede para aguardar cerca de 1 minuto. Criar
+  anúncio nunca é repetido automaticamente.
+
 ## Ajuste 217 - 2026-12-16
 
 **KADOSYS Hub: erros de publicação explicados e conta de lucro mais clara**
