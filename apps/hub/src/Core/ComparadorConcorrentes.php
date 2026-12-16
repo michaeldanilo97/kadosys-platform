@@ -38,7 +38,7 @@ final class ComparadorConcorrentes
     /** Validade do resultado guardado. */
     public const CACHE_TTL = 6 * 3600;
     private const PASTA_CACHE = 'kadosys_hub_concorrentes';
-    private const VERSAO_CACHE = 2;
+    private const VERSAO_CACHE = 3;
 
     /** Pontuacao minima de correspondencia pra entrar na lista. */
     private const CORRESPONDENCIA_MINIMA = 45;
@@ -970,7 +970,7 @@ final class ComparadorConcorrentes
             'fotos' => $completo && is_array($item['pictures'] ?? null) ? count($item['pictures']) : null,
             'video' => $completo ? !empty($item['video_id']) : null,
             'titulo_len' => $titulo !== '' ? mb_strlen($titulo, 'UTF-8') : null,
-            'descricao_len' => $meu ? $this->tamanhoDescricao($id) : null,
+            'descricao_len' => $meu ? $this->tamanhoDescricao($id, $item) : null,
             'atributos' => is_array($item['attributes'] ?? null) && $item['attributes'] !== [] ? $this->fichaAtributos($item) : null,
             'variacoes' => $completo ? (is_array($item['variations'] ?? null) ? count($item['variations']) : 0) : null,
             'garantia' => $garantia,
@@ -1116,21 +1116,63 @@ final class ComparadorConcorrentes
     }
 
     /** Tamanho da descricao: int, 0 = sem descricao, null = nao deu pra consultar. */
-    private function tamanhoDescricao(string $itemId): ?int
+    /**
+     * Tamanho da descricao do seu anuncio. 0 so quando da pra afirmar que
+     * nao tem descricao; null quando nao da pra saber (ai o Hub nao
+     * sugere "escreva uma descricao" a toa).
+     *
+     * - "plain_text" pode vir vazio com o texto em "text" (HTML);
+     * - alguns anuncios (catalogo / user products) respondem 404 no
+     *   /description e devolvem a descricao no /descriptions (lista);
+     * - anuncio de catalogo sem descricao propria mostra a descricao do
+     *   produto do catalogo pro comprador.
+     */
+    private function tamanhoDescricao(string $itemId, array $item = []): ?int
     {
         $resposta = $this->api->descricaoItem($itemId);
 
-        if ($resposta['status'] === 404) {
-            return 0;
+        if ($resposta['status'] === 200) {
+            return self::tamanhoTexto($resposta['body']);
         }
 
-        if ($resposta['status'] !== 200) {
+        if ($resposta['status'] !== 404) {
             return null;
         }
 
-        $texto = trim((string) ($resposta['body']['plain_text'] ?? $resposta['body']['text'] ?? ''));
+        $lista = $this->api->consultar('/items/' . rawurlencode($itemId) . '/descriptions');
 
-        return mb_strlen($texto, 'UTF-8');
+        if ($lista['status'] === 200 && is_array($lista['body'])) {
+            $maior = 0;
+
+            foreach ((array_is_list($lista['body']) ? $lista['body'] : [$lista['body']]) as $d) {
+                if (is_array($d)) {
+                    $maior = max($maior, self::tamanhoTexto($d));
+                }
+            }
+
+            if ($maior > 0) {
+                return $maior;
+            }
+        }
+
+        if (!empty($item['catalog_listing']) || !empty($item['descriptions'])) {
+            return null;
+        }
+
+        return 0;
+    }
+
+    private static function tamanhoTexto(array $descricao): int
+    {
+        foreach (['plain_text', 'text'] as $campo) {
+            $texto = trim(html_entity_decode(strip_tags((string) ($descricao[$campo] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+            if ($texto !== '') {
+                return mb_strlen($texto, 'UTF-8');
+            }
+        }
+
+        return 0;
     }
 
     /** @return array<string, string> */
