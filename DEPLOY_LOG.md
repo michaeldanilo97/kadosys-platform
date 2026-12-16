@@ -17,6 +17,19 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 220 - 2026-12-16
+
+**KADOSYS Hub: conta desvinculada no Mercado Livre deixa de aparecer como "Conectada"**
+
+- Ao abrir "Contas Mercado Livre", o Hub confere no ML se cada conta
+  ainda tem acesso (no máximo uma vez a cada 5 minutos por conta).
+- Quando uma chamada volta "invalid access token (HTTP 401)", por
+  exemplo na sincronização, o Hub tenta renovar o token na hora. Se a
+  autorização foi revogada, a conta passa para "Expirada" com o aviso
+  para reconectar. Se a renovação funcionar, o aviso antigo some.
+
+---
+
 ## Ajuste 219 - 2026-12-16
 
 **KADOSYS Hub: dicas do "Comprar agora" mais claras**

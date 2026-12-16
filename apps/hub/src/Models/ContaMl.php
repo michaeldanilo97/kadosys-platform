@@ -194,7 +194,7 @@ final class ContaMl
      * marca a conta como 'expirada', com o motivo em ultimo_erro)
      * quando nao da pra renovar - o vendedor precisa reconectar.
      */
-    public function clienteAutenticado(MercadoLivreClient $client): ?MercadoLivreClient
+    public function clienteAutenticado(MercadoLivreClient $client, bool $forcarRenovacao = false): ?MercadoLivreClient
     {
         if (!$this->conectada()) {
             return null;
@@ -205,7 +205,7 @@ final class ContaMl
         $vencido = $this->tokenExpiraEm === null
             || strtotime($this->tokenExpiraEm) - time() < self::MARGEM_RENOVACAO_SEGUNDOS;
 
-        if ($accessToken !== null && !$vencido) {
+        if ($accessToken !== null && !$vencido && !$forcarRenovacao) {
             return $client->comToken($accessToken);
         }
 
@@ -263,6 +263,38 @@ final class ContaMl
         ]);
 
         return $client->comToken((string) $token['access_token']);
+    }
+
+    /**
+     * Confere se a autorizacao ainda vale de verdade. O Mercado Livre so
+     * avisa que o vendedor desvinculou o app quando uma chamada volta
+     * 401 - nessa hora forca a renovacao, que falha (invalid_grant) e
+     * marca a conta como expirada. Retorna se continua conectada.
+     */
+    public function conferirAcesso(MercadoLivreClient $client): bool
+    {
+        $api = $this->clienteAutenticado($client);
+
+        if ($api === null) {
+            return false;
+        }
+
+        if ($api->usuarioAtual()['status'] !== 401) {
+            // acesso ok: some o aviso antigo de token recusado
+            if (str_contains((string) $this->ultimoErro, '401')) {
+                Database::connection()->prepare('UPDATE ml_contas SET ultimo_erro = NULL WHERE id = :id')->execute(['id' => $this->id]);
+            }
+
+            return true;
+        }
+
+        return $this->clienteAutenticado($client, true) !== null;
+    }
+
+    /** Depois de um 401 numa chamada comum: tenta renovar; se nao der, marca expirada. */
+    public function aposRecusaDoToken(MercadoLivreClient $client): void
+    {
+        $this->clienteAutenticado($client, true);
     }
 
     private function marcarExpirada(string $motivo): void
