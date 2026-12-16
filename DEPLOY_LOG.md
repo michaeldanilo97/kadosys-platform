@@ -17,6 +17,34 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 221 - 2026-12-16
+
+**KADOSYS Hub: concorrentes sempre encontrados (catálogo, EAN ou mais parecido) e acompanhados sozinhos**
+
+- Ao abrir um anúncio, o comparativo procura nesta ordem, só pela API
+  oficial:
+  1. ofertas do produto do catálogo do anúncio (`/products/{id}/items`) e
+     o vencedor do "Comprar agora";
+  2. o produto do catálogo com o mesmo GTIN/EAN e as ofertas dele (conta
+     como "Mesmo produto");
+  3. a busca de anúncios do site, quando o Mercado Livre libera;
+  4. produtos parecidos do catálogo (marca + modelo e título), com as
+     ofertas dos mais semelhantes. Produto "pai" (cores/tamanhos) usa as
+     ofertas das variações;
+  5. disputa do "Comprar agora" e referências de preços.
+  Se nada for idêntico, aparece **o produto mais parecido do catálogo**,
+  para sempre haver uma base de comparação.
+- **Concorrentes acompanhados:** os concorrentes encontrados ficam salvos
+  sozinhos (nada para cadastrar). Um cron novo atualiza o preço deles e o
+  painel mostra "↓ baixou X% (era R$ ...)" ou "↑ subiu". Se a busca de
+  agora falhar, o painel mostra os que já são acompanhados.
+- **Configurar no cPanel (Cron Jobs)**, a cada 6 horas:
+  `php /home/kadosys1/public_html/apps/hub/cron/acompanhar_concorrentes.php`
+- A tabela `anuncio_concorrentes` é criada sozinha no primeiro uso (também
+  está em `database/install.sql`).
+
+---
+
 ## Ajuste 220 - 2026-12-16
 
 **KADOSYS Hub: conta desvinculada no Mercado Livre deixa de aparecer como "Conectada"**

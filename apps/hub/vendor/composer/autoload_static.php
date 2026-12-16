@@ -66,6 +66,7 @@ class ComposerStaticInit9c083a6e32d18b4ef38506ab0dd7b9d3
         'Hub\\Core\\View' => __DIR__ . '/../..' . '/src/Core/View.php',
         'Hub\\Models\\Anuncio' => __DIR__ . '/../..' . '/src/Models/Anuncio.php',
         'Hub\\Models\\AnuncioAlteracao' => __DIR__ . '/../..' . '/src/Models/AnuncioAlteracao.php',
+        'Hub\\Models\\AnuncioConcorrente' => __DIR__ . '/../..' . '/src/Models/AnuncioConcorrente.php',
         'Hub\\Models\\ContaMl' => __DIR__ . '/../..' . '/src/Models/ContaMl.php',
         'Hub\\Models\\FaturaLoja' => __DIR__ . '/../..' . '/src/Models/FaturaLoja.php',
         'Hub\\Models\\Loja' => __DIR__ . '/../..' . '/src/Models/Loja.php',

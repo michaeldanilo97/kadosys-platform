@@ -13,6 +13,7 @@ use Hub\Core\Session;
 use Hub\Core\SincronizadorAnuncios;
 use Hub\Models\Anuncio;
 use Hub\Models\AnuncioAlteracao;
+use Hub\Models\AnuncioConcorrente;
 use Hub\Models\ContaMl;
 use Hub\Models\Loja;
 use Hub\Models\User;
@@ -148,6 +149,19 @@ final class AnuncioController extends Controller
         }
 
         unset($resultado['meu_item_bruto']);
+
+        // Os concorrentes achados passam a ser acompanhados sozinhos (o cron
+        // atualiza o preco deles). Falha aqui nao derruba a comparacao.
+        try {
+            if ($resultado['ok'] && empty($resultado['cache']['reaproveitado'])) {
+                AnuncioConcorrente::salvarDaComparacao($loja->id, $anuncio->id, (array) ($resultado['concorrentes'] ?? []));
+            }
+
+            $resultado['acompanhados'] = AnuncioConcorrente::doAnuncio($anuncio->id, $loja->id);
+        } catch (\Throwable $erro) {
+            error_log('[hub] concorrentes acompanhados: ' . $erro->getMessage());
+            $resultado['acompanhados'] = [];
+        }
 
         $this->jsonResponse($resultado, $resultado['ok'] ? 200 : 502);
     }
