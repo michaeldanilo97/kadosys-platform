@@ -17,6 +17,22 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 219 - 2026-12-16
+
+**KADOSYS Hub: dicas do "Comprar agora" mais claras**
+
+- Comparativo: as sugestões do Mercado Livre (price_to_win) viraram um
+  card só, "Como ganhar o 'Comprar agora'". Ele mostra a situação da
+  disputa, o preço do vencedor, o preço para ganhar e, para cada fator,
+  o que fazer no Mercado Livre (frete grátis, Full, Premium, prazo,
+  custo de envio, etc.).
+- Fatores que vinham sem tradução ("Prazo de entrega", "Custo de envio")
+  agora são reconhecidos.
+- Cards repetidos (frete grátis, Full, Premium) não aparecem duas vezes.
+- O cache do comparativo foi renovado para mostrar o novo formato.
+
+---
+
 ## Ajuste 218 - 2026-12-16
 
 **KADOSYS Hub: descrição reconhecida corretamente e limite de requisições (429)**
