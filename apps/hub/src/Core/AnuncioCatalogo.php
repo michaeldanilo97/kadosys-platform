@@ -334,12 +334,21 @@ final class AnuncioCatalogo
         $erros = [];
         $avisos = [];
 
-        foreach (($resposta['body']['cause'] ?? []) as $causa) {
-            if (!is_array($causa) || empty($causa['message'])) {
+        foreach (self::causas($resposta) as $causa) {
+            $codigo = (string) ($causa['code'] ?? $causa['cause_id'] ?? '');
+
+            // Aviso que nao impede a publicacao e so confunde: a conta nao
+            // usa o Mercado Envios 1 (o Hub publica em me2).
+            if ($codigo === 'shipping.lost_me1_by_user') {
                 continue;
             }
 
-            $linha = (string) $causa['message'] . (!empty($causa['code']) ? ' [' . $causa['code'] . ']' : '');
+            $texto = trim((string) ($causa['message'] ?? ''));
+            $texto = $texto !== '' ? $texto : ($codigo !== '' ? 'Código ' . $codigo : json_encode($causa, JSON_UNESCAPED_UNICODE));
+            $referencias = is_array($causa['references'] ?? null) ? implode(', ', array_map('strval', $causa['references'])) : '';
+            $linha = self::traduzir($codigo, $texto)
+                . ($codigo !== '' && !str_contains($texto, $codigo) ? ' [' . $codigo . ']' : '')
+                . ($referencias !== '' ? ' (campo: ' . $referencias . ')' : '');
 
             if (($causa['type'] ?? 'error') === 'warning') {
                 $avisos[] = $linha;
@@ -359,10 +368,68 @@ final class AnuncioCatalogo
             }
 
             $erros[] = ($partes !== [] ? mb_substr(implode(' - ', $partes), 0, 600, 'UTF-8') : 'Erro inesperado na API do Mercado Livre.')
-                . ' (HTTP ' . (int) $resposta['status'] . ')';
+                . ' (HTTP ' . (int) $resposta['status'] . ') - o Mercado Livre não disse o motivo; veja a resposta completa abaixo.';
         }
 
-        return ['erros' => array_values(array_unique($erros)), 'avisos' => array_values(array_unique($avisos))];
+        $bruto = json_encode($resposta['body'] ?? null, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '';
+
+        return [
+            'erros' => array_values(array_unique($erros)),
+            'avisos' => array_values(array_unique($avisos)),
+            'bruto' => mb_substr($bruto, 0, 6000, 'UTF-8'),
+        ];
+    }
+
+    /**
+     * Erro 400 sem nenhum motivo claro (so avisos, ou causas vazias)?
+     * Nesse caso vale conferir de novo sem as partes dispensaveis.
+     */
+    public static function semMotivoClaro(array $resposta): bool
+    {
+        if ($resposta['status'] < 400 || $resposta['status'] >= 500) {
+            return false;
+        }
+
+        foreach (self::causas($resposta) as $causa) {
+            if (($causa['type'] ?? 'error') !== 'warning' && trim((string) ($causa['message'] ?? '')) !== '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** @return array<int, array> */
+    private static function causas(array $resposta): array
+    {
+        $causas = $resposta['body']['cause'] ?? [];
+
+        return is_array($causas) ? array_values(array_filter($causas, 'is_array')) : [];
+    }
+
+    /** Explicacao em portugues pros erros mais comuns de publicacao. */
+    private static function traduzir(string $codigo, string $texto): string
+    {
+        $dicas = [
+            'item.attributes.missing_required' => 'Falta um atributo obrigatório da categoria',
+            'item.attributes.missing_conditional_required' => 'Falta um atributo obrigatório da categoria',
+            'item.listing_type_id.invalid' => 'Tipo de anúncio não permitido para esta conta/categoria - troque Clássico/Premium',
+            'item.listing_type_id.unavailable' => 'Tipo de anúncio indisponível para esta conta - troque Clássico/Premium',
+            'item.price.invalid' => 'Preço fora do permitido para esta categoria',
+            'item.category_id.invalid' => 'Categoria inválida para este produto - escolha outra sugestão',
+            'item.catalog_product_id.invalid' => 'Este produto do catálogo não aceita anúncios agora',
+            'item.catalog_listing.not_eligible' => 'Este produto não pode receber anúncio de catálogo',
+            'seller.unable_to_list' => 'A conta não pode publicar agora (verifique pendências na conta do Mercado Livre)',
+            'shipping.mode.invalid' => 'Forma de envio não aceita para esta conta',
+        ];
+
+        foreach ($dicas as $prefixo => $dica) {
+            if ($codigo !== '' && str_starts_with($codigo, $prefixo)) {
+                return $dica . ': ' . $texto;
+            }
+        }
+
+        return $texto;
     }
 
     // ------------------------------------------------------------------

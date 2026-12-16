@@ -11,7 +11,7 @@ use Hub\Models\ContaMl;
  * @var array $produto
  * @var array $dados
  * @var array<string, string> $erros
- * @var array{erros: array, avisos: array}|null $problemas
+ * @var array{erros: array, avisos: array, bruto?: string}|null $problemas
  * @var string $csrf
  * @var string $csrfToken
  * @var string|null $erro
@@ -35,6 +35,12 @@ $categoria = $produto['categoria'];
                 <?php foreach ($problemas['erros'] as $p): ?><li><?= $e($p) ?></li><?php endforeach; ?>
                 <?php foreach ($problemas['avisos'] as $p): ?><li class="text-dim">Aviso: <?= $e($p) ?></li><?php endforeach; ?>
             </ul>
+            <?php if (!empty($problemas['bruto'])): ?>
+                <details class="hub-anc-bruto">
+                    <summary>Ver resposta completa do Mercado Livre</summary>
+                    <pre><?= $e($problemas['bruto']) ?></pre>
+                </details>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 

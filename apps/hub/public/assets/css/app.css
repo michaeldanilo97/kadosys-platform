@@ -2702,3 +2702,19 @@ a.hub-cnc-titulo:hover { text-decoration: underline; }
 }
 .hub-anc-rotulo { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
 .hub-anc-rotulo label { margin: 0; }
+.hub-anc-nota { margin: 0.1rem 0 0; font-size: 0.82rem; color: var(--text-dim); }
+.hub-anc-bruto { margin-top: 0.6rem; }
+.hub-anc-bruto summary { cursor: pointer; font-weight: 600; }
+.hub-anc-bruto pre {
+    margin: 0.5rem 0 0;
+    max-height: 280px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 0.78rem;
+    color: var(--text);
+    background: rgba(127, 127, 127, 0.12);
+    border: 1px solid var(--glass-border);
+    padding: 0.6rem;
+    border-radius: 8px;
+}
