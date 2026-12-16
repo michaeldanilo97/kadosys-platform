@@ -17,6 +17,26 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 217 - 2026-12-16
+
+**KADOSYS Hub: erros de publicação explicados e conta de lucro mais clara**
+
+- "Validation error" sem motivo: o Hub agora mostra todos os itens do
+  erro (inclusive os que vêm só com código), uma explicação em português
+  para os erros mais comuns (atributo obrigatório, tipo de anúncio,
+  categoria, catálogo, conta) e um "Ver resposta completa do Mercado
+  Livre". O aviso "User has not mode me1" (que não impede a publicação)
+  deixou de aparecer.
+- Nesse tipo de erro o Hub confere de novo sozinho sem as partes
+  dispensáveis (site_id, título, retirada no local, código da garantia)
+  e publica se resolver; se o problema for o tipo de anúncio, diz para
+  trocar Clássico/Premium.
+- Conta de lucro: explica quando o preço alvo sobe por causa do frete
+  grátis obrigatório (mostra o custo do frete nesse preço) e mostra o
+  maior lucro possível até R$ 78,99, quando o comprador paga o frete.
+- Descrição gerada sem dados técnicos do catálogo (ex.: "Origem do dado
+  do pacote", valores em código).
+
 ## Ajuste 216 - 2026-12-15
 
 **Super Admin: lista de sites não cai quando um banco não conecta**

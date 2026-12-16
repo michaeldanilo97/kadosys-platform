@@ -124,11 +124,12 @@ final class AnunciarController extends Controller
 
         // body.invalid_fields: o Mercado Livre nao diz qual campo. Descobre
         // conferindo de novo sem cada parte opcional.
-        if ($validacao['status'] >= 400 && AnuncioCatalogo::camposInvalidos($validacao)) {
+        if ($validacao['status'] >= 400 && (AnuncioCatalogo::camposInvalidos($validacao) || AnuncioCatalogo::semMotivoClaro($validacao))) {
             [$item, $validacao] = $this->isolarCampoInvalido($api, $item, $validacao);
         }
 
         if ($validacao['status'] >= 300) {
+            error_log('[hub anunciar] validate ' . $validacao['status'] . ' ' . $produto['id'] . ': ' . mb_substr((string) json_encode($validacao['body'], JSON_UNESCAPED_UNICODE), 0, 2000, 'UTF-8'));
             $this->formulario($usuario, $loja, $contas, $conta, $produto, $dados, [], AnuncioCatalogo::problemas($validacao));
         }
 
@@ -278,7 +279,7 @@ final class AnunciarController extends Controller
             }
 
             // Mantem o ajuste se o erro deixou de ser de campo invalido.
-            if (!AnuncioCatalogo::camposInvalidos($nova)) {
+            if (!AnuncioCatalogo::camposInvalidos($nova) && !AnuncioCatalogo::semMotivoClaro($nova)) {
                 return [$teste, $nova];
             }
 
@@ -301,14 +302,28 @@ final class AnunciarController extends Controller
             unset($teste[$campo]);
 
             if ($api->validarItem($teste)['status'] < 300) {
-                $resposta['body']['cause'] = [[
+                $resposta['body']['cause'] = is_array($resposta['body']['cause'] ?? null) ? $resposta['body']['cause'] : [];
+                $resposta['body']['cause'][] = [
                     'type' => 'error',
                     'code' => $campo,
                     'message' => 'O Mercado Livre recusou o campo ' . $nome . ' (' . $campo . '): ' . trim((string) ($resposta['body']['error'] ?? $resposta['body']['message'] ?? '')),
-                ]];
+                ];
 
                 return [$item, $resposta];
             }
+        }
+
+        // Tipo de anuncio nao liberado pra conta/categoria?
+        $outroTipo = ($item['listing_type_id'] ?? '') === 'gold_pro' ? 'gold_special' : 'gold_pro';
+        $teste = ['listing_type_id' => $outroTipo] + $item;
+
+        if ($api->validarItem($teste)['status'] < 300) {
+            $resposta['body']['cause'] = is_array($resposta['body']['cause'] ?? null) ? $resposta['body']['cause'] : [];
+            $resposta['body']['cause'][] = [
+                'type' => 'error',
+                'code' => 'listing_type_id',
+                'message' => 'O tipo ' . (AnuncioCatalogo::TIPOS[$item['listing_type_id']] ?? $item['listing_type_id']) . ' não foi aceito para este produto/conta - escolha ' . AnuncioCatalogo::TIPOS[$outroTipo] . ' e publique de novo.',
+            ];
         }
 
         return [$item, $resposta];

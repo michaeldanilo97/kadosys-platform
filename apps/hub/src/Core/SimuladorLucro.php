@@ -70,6 +70,25 @@ final class SimuladorLucro
         $temCusto = $custos['custo'] > 0 || $custos['outros'] > 0;
         $atual['preco_minimo'] = $temCusto ? $this->precoPara(0.0, $preco, $custos) : null;
         $atual['preco_alvo'] = $temCusto && $custos['margem'] > 0 ? $this->precoPara($custos['margem'], $preco, $custos) : null;
+        $atual['frete_alvo'] = null;
+        $atual['abaixo_limite'] = null;
+
+        if ($atual['preco_alvo'] !== null) {
+            $alvo = $this->conta($atual['preco_alvo'], $custos);
+            $atual['frete_alvo'] = $alvo['ok'] ? $alvo['frete'] : null;
+        }
+
+        // Sem frete gratis por opcao, abaixo de R$ 79 quem paga o frete e o
+        // comprador: mostra o melhor lucro possivel nessa faixa, pra ficar
+        // claro por que o preco alvo pode pular bem acima de R$ 79.
+        if ($temCusto && !$this->freteGratis) {
+            $teto = round(self::FRETE_GRATIS_OBRIGATORIO - 0.01, 2);
+            $conta = $this->conta($teto, $custos);
+
+            if ($conta['ok']) {
+                $atual['abaixo_limite'] = ['preco' => $teto, 'lucro' => $conta['lucro'], 'margem' => $conta['margem']];
+            }
+        }
 
         return $atual;
     }

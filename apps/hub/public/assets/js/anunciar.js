@@ -125,6 +125,13 @@
             div.querySelector('strong').appendChild(b);
         }
 
+        function observacao(texto) {
+            var p = document.createElement('p');
+            p.className = 'hub-anc-nota';
+            p.textContent = texto;
+            caixa.appendChild(p);
+        }
+
         function desenhar() {
             var p = numero(preco.value);
             if (!p) {
@@ -158,6 +165,13 @@
             }
             if (r.preco_alvo) {
                 botaoUsar(linha('Preço para ' + campo('#margem').value.replace('.', ',') + '% de lucro', moeda(r.preco_alvo)), r.preco_alvo);
+                if (r.frete_alvo) {
+                    observacao('Nesse preço o frete grátis é obrigatório e custa ' + moeda(r.frete_alvo) + ' para você - por isso o valor sobe.');
+                }
+            }
+            if (r.abaixo_limite && r.preco < 79) {
+                var a = r.abaixo_limite;
+                observacao('Até ' + moeda(a.preco) + ' o comprador paga o frete: o maior lucro nessa faixa é ' + moeda(a.lucro) + ' (' + String(a.margem).replace('.', ',') + '%).');
             }
             if ((r.custo > 0 || r.outros > 0) && !r.preco_minimo && r.completo) {
                 linha('Preço mínimo', 'impossível com essa margem/impostos');
@@ -263,8 +277,10 @@
         if (p.destaques && p.destaques.length) {
             blocos.push('DESTAQUES\n' + p.destaques.map(function (d) { return '- ' + d; }).join('\n'));
         }
-        var ignorar = /^(GTIN|EAN|C[oó]digo universal|SKU|Peso do pacote|Altura do pacote|Largura do pacote|Comprimento do pacote)/i;
-        var ficha = (p.atributos || []).filter(function (a) { return !ignorar.test(a.nome); }).slice(0, 25);
+        var ignorar = /^(GTIN|EAN|C[oó]digo universal|SKU|Peso do pacote|Altura do pacote|Largura do pacote|Comprimento do pacote|Origem do dado|Motivo de GTIN|Tipo de produto|N[uú]mero de pe[cç]a|Dados do pacote|Peso da embalagem)/i;
+        // Valores em codigo interno (ex.: CERTIFIED_MEASUREMENT) nao servem pro comprador.
+        var codigoInterno = /^[A-Z0-9]+(_[A-Z0-9]+)+$/;
+        var ficha = (p.atributos || []).filter(function (a) { return !ignorar.test(a.nome) && !codigoInterno.test(String(a.valor)); }).slice(0, 25);
         if (ficha.length) {
             blocos.push('FICHA TÉCNICA\n' + ficha.map(function (a) { return '- ' + a.nome + ': ' + a.valor; }).join('\n'));
         }
