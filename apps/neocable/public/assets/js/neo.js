@@ -19,3 +19,26 @@ document.addEventListener('DOMContentLoaded', () => {
         select?.addEventListener('change', () => { form.dataset.perfil = select.value; });
     });
 });
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Confirmacao antes de acoes destrutivas (excluir, remover).
+    document.querySelectorAll('form[data-confirmar]').forEach((form) => {
+        form.addEventListener('submit', (e) => {
+            if (!window.confirm(form.dataset.confirmar)) {
+                e.preventDefault();
+            }
+        });
+    });
+
+    // Mascara de CNPJ enquanto digita (o servidor valida de novo).
+    document.querySelectorAll('[data-mascara-cnpj]').forEach((input) => {
+        input.addEventListener('input', () => {
+            const d = input.value.replace(/\D/g, '').slice(0, 14);
+            input.value = d
+                .replace(/^(\d{2})(\d)/, '$1.$2')
+                .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+                .replace(/\.(\d{3})(\d)/, '.$1/$2')
+                .replace(/(\d{4})(\d)/, '$1-$2');
+        });
+    });
+});

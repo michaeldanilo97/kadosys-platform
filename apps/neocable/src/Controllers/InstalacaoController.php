@@ -67,12 +67,12 @@ final class InstalacaoController extends Controller
     /** Executa database/install.sql (idempotente). */
     public static function criarTabelas(): void
     {
-        $sql = (string) file_get_contents(dirname(__DIR__, 2) . '/database/install.sql');
-        $sql = preg_replace('/^\s*--.*$/m', '', $sql) ?? '';
-
-        foreach (array_filter(array_map('trim', explode(';', $sql))) as $comando) {
+        foreach (\Neo\Core\Migrador::comandos((string) file_get_contents(dirname(__DIR__, 2) . '/database/install.sql')) as $comando) {
             Database::connection()->exec($comando);
         }
+
+        // install.sql ja tem o esquema final: as migracoes so sao registradas.
+        \Neo\Core\Migrador::marcarTodasAplicadas();
     }
 
     private function bloquearSeIndisponivel(): void

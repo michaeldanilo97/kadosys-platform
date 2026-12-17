@@ -13,10 +13,10 @@ $fases = [1 => 'Acesso e usuários', 2 => 'Clientes, grupos e produtos', 3 => 'I
 
 <section class="cartao">
     <h2>Andamento do projeto</h2>
-    <p class="sub">Fase 1 entregue: acesso, perfis, permissões e rastreabilidade. As próximas fases dependem da sua validação.</p>
+    <p class="sub">Fases 1 e 2 entregues: acesso e permissões; clientes, grupos econômicos, produtos e famílias. As próximas fases dependem da sua validação.</p>
     <div class="fases">
         <?php foreach ($fases as $n => $nome): ?>
-            <div class="fase-item<?= $n === 1 ? ' atual' : '' ?>"><b>Fase <?= $n ?></b><?= View::e($nome) ?></div>
+            <div class="fase-item<?= $n <= \Neo\Core\Menu::FASE_ATUAL ? ' atual' : '' ?>"><b>Fase <?= $n ?></b><?= View::e($nome) ?></div>
         <?php endforeach; ?>
     </div>
 </section>
@@ -29,7 +29,7 @@ $fases = [1 => 'Acesso e usuários', 2 => 'Clientes, grupos e produtos', 3 => 'I
             <?php foreach ($modulo['itens'] as $item): ?>
                 <a class="modulo" href="<?= $base . $item['url'] ?>">
                     <span class="ic"><?= Icone::svg($item['icone']) ?></span>
-                    <?php if ($item['fase'] > 1): ?><span class="fase">Fase <?= (int) $item['fase'] ?></span><?php endif; ?>
+                    <?php if (!\Neo\Core\Menu::entregue($item)): ?><span class="fase">Fase <?= (int) $item['fase'] ?></span><?php endif; ?>
                     <strong><?= View::e($item['rotulo']) ?></strong>
                     <p><?= View::e($item['descricao']) ?></p>
                 </a>

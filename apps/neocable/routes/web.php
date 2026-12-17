@@ -11,6 +11,10 @@ declare(strict_types=1);
 */
 
 use Neo\Controllers\AuthController;
+use Neo\Controllers\ClienteController;
+use Neo\Controllers\FamiliaController;
+use Neo\Controllers\GrupoController;
+use Neo\Controllers\ProdutoController;
 use Neo\Controllers\InstalacaoController;
 use Neo\Controllers\PainelController;
 use Neo\Controllers\PerfilController;
@@ -42,8 +46,51 @@ $router->post('/perfil/senha', [PerfilController::class, 'trocarSenha'], [AuthMi
 // Comercial: cada pagina com a permissao do item do menu (paginas das
 // proximas fases ainda mostram "em construcao").
 foreach (Menu::MODULOS['comercial']['itens'] as $chave => $item) {
+    if (Menu::entregue($item)) {
+        continue; // rotas proprias abaixo
+    }
+
     $router->get($item['url'], [PainelController::class, 'modulo', $chave], [AuthMiddleware::class, 'perm:' . $item['perm']]);
 }
+
+// --- Fase 2: cadastros --------------------------------------------------
+// Rotas fixas (novo, importar) antes das com {id}.
+$ver = static fn (string $perm): array => [AuthMiddleware::class, 'perm:comercial.' . $perm];
+
+$router->get('/comercial/grupos', [GrupoController::class, 'index'], $ver('grupos.ver'));
+$router->post('/comercial/grupos', [GrupoController::class, 'criar'], $ver('grupos.editar'));
+$router->get('/comercial/grupos/{id}', [GrupoController::class, 'ver'], $ver('grupos.ver'));
+$router->post('/comercial/grupos/{id}', [GrupoController::class, 'atualizar'], $ver('grupos.editar'));
+$router->post('/comercial/grupos/{id}/excluir', [GrupoController::class, 'excluir'], $ver('grupos.editar'));
+$router->post('/comercial/grupos/{id}/associar', [GrupoController::class, 'associar'], $ver('grupos.editar'));
+$router->post('/comercial/grupos/{id}/desassociar', [GrupoController::class, 'desassociar'], $ver('grupos.editar'));
+
+$router->get('/comercial/clientes', [ClienteController::class, 'index'], $ver('clientes.ver'));
+$router->get('/comercial/clientes/novo', [ClienteController::class, 'novo'], $ver('clientes.editar'));
+$router->post('/comercial/clientes', [ClienteController::class, 'criar'], $ver('clientes.editar'));
+$router->get('/comercial/clientes/{id}', [ClienteController::class, 'ver'], $ver('clientes.ver'));
+$router->get('/comercial/clientes/{id}/editar', [ClienteController::class, 'editar'], $ver('clientes.editar'));
+$router->post('/comercial/clientes/{id}', [ClienteController::class, 'atualizar'], $ver('clientes.editar'));
+$router->post('/comercial/clientes/{id}/excluir', [ClienteController::class, 'excluir'], $ver('clientes.editar'));
+
+$router->get('/comercial/produtos', [ProdutoController::class, 'index'], $ver('produtos.ver'));
+$router->get('/comercial/produtos/novo', [ProdutoController::class, 'novo'], $ver('produtos.editar'));
+$router->post('/comercial/produtos', [ProdutoController::class, 'criar'], $ver('produtos.editar'));
+$router->get('/comercial/produtos/importar', [ProdutoController::class, 'importar'], $ver('produtos.editar'));
+$router->post('/comercial/produtos/importar', [ProdutoController::class, 'analisar'], $ver('produtos.editar'));
+$router->get('/comercial/produtos/importar/{token}', [ProdutoController::class, 'previa'], $ver('produtos.editar'));
+$router->post('/comercial/produtos/importar/{token}', [ProdutoController::class, 'confirmar'], $ver('produtos.editar'));
+$router->post('/comercial/produtos/importar/{token}/cancelar', [ProdutoController::class, 'cancelar'], $ver('produtos.editar'));
+$router->get('/comercial/produtos/{id}', [ProdutoController::class, 'ver'], $ver('produtos.ver'));
+$router->get('/comercial/produtos/{id}/editar', [ProdutoController::class, 'editar'], $ver('produtos.editar'));
+$router->post('/comercial/produtos/{id}', [ProdutoController::class, 'atualizar'], $ver('produtos.editar'));
+$router->post('/comercial/produtos/{id}/excluir', [ProdutoController::class, 'excluir'], $ver('produtos.editar'));
+
+$router->get('/comercial/familias', [FamiliaController::class, 'index'], $ver('produtos.ver'));
+$router->get('/comercial/familias/{id}', [FamiliaController::class, 'ver'], $ver('produtos.ver'));
+$router->post('/comercial/familias/{id}', [FamiliaController::class, 'renomear'], $ver('produtos.editar'));
+$router->post('/comercial/familias/{id}/foto', [FamiliaController::class, 'enviarFoto'], $ver('produtos.editar'));
+$router->post('/comercial/familias/{id}/foto/remover', [FamiliaController::class, 'removerFoto'], $ver('produtos.editar'));
 
 // Logistica (em desenvolvimento)
 $router->get('/logistica', [PainelController::class, 'logistica'], [AuthMiddleware::class]);

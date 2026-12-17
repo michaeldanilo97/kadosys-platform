@@ -33,6 +33,8 @@ $router = new Router(Request::capture(), $config['base_path'], $config);
 require dirname(__DIR__) . '/routes/web.php';
 
 try {
+    // Banco acompanha as fases sozinho (database/migracoes).
+    \Neo\Core\Migrador::aplicarPendentes();
     $router->dispatch();
 } catch (\Neo\Core\BancoIndisponivel $erro) {
     // Erro de configuracao do banco: mostra o motivo (sem senha) para corrigir no cPanel.

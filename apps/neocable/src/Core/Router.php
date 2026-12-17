@@ -56,6 +56,11 @@ final class Router
                 continue;
             }
 
+            // Arquivo maior que o limite do PHP: o corpo chega vazio (sem o token).
+            if ($this->request->method === 'POST' && $this->request->body === [] && (int) ($this->request->server['CONTENT_LENGTH'] ?? 0) > self::limitePost()) {
+                self::erro(413, 'Arquivo grande demais', 'O arquivo passa do limite de envio do servidor (' . ini_get('post_max_size') . '). Envie um arquivo menor.', $this->config);
+            }
+
             if ($this->request->method === 'POST' && !Csrf::verify(is_string($this->request->input('_csrf_token')) ? $this->request->input('_csrf_token') : null)) {
                 self::erro(419, 'Sessão expirada', 'O formulário expirou. Volte, recarregue a página e tente de novo.', $this->config);
             }
@@ -74,6 +79,20 @@ final class Router
         }
 
         self::erro(404, 'Página não encontrada', 'O endereço acessado não existe.', $this->config);
+    }
+
+    /** post_max_size em bytes. */
+    public static function limitePost(): int
+    {
+        $valor = trim((string) ini_get('post_max_size'));
+        $numero = (int) $valor;
+
+        return match (strtoupper(substr($valor, -1))) {
+            'G' => $numero * 1024 ** 3,
+            'M' => $numero * 1024 ** 2,
+            'K' => $numero * 1024,
+            default => $numero,
+        } ?: PHP_INT_MAX;
     }
 
     private function executarMiddleware(string $middleware): void
