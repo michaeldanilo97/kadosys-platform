@@ -90,7 +90,7 @@ final class Grafico
 
         foreach ($meses as $i => $m) {
             if ($i % $passo === 0 || ($i === $n - 1 && ($n - 1) % $passo > intdiv($passo, 2))) {
-                $svg .= '<text class="eixo" x="' . round($x($i), 1) . '" y="' . ($h - 8) . '" text-anchor="middle">' . self::rotuloMes($m) . '</text>';
+                $svg .= '<text class="eixo" x="' . round($x($i), 1) . '" y="' . ($h - 8) . '" text-anchor="' . ($n > 1 && $i === $n - 1 ? 'end' : 'middle') . '">' . self::rotuloMes($m) . '</text>';
             }
         }
 
