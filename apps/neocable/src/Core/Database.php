@@ -40,6 +40,19 @@ final class Database
     }
 
     /**
+     * So para os testes automatizados (tests/rodar.php, linha de comando):
+     * troca a conexao por uma do banco de testes.
+     */
+    public static function usar(PDO $pdo): void
+    {
+        if (PHP_SAPI !== 'cli') {
+            throw new \LogicException('Database::usar e so para os testes em linha de comando.');
+        }
+
+        self::$connection = $pdo;
+    }
+
+    /**
      * Executa $fn dentro de uma transacao (commit no fim, rollback em erro).
      *
      * @template T

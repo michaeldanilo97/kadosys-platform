@@ -17,6 +17,24 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 230 - 2026-12-17
+
+NeoCable - Fase 7 (Testes e validacao).
+
+- Nova suite de testes automatizados em `apps/neocable/tests/` (40 testes,
+  dados ficticios; como rodar em `tests/LEIAME.md`). Roda so em linha de
+  comando e so num banco cujo nome termina em `_teste`; nao e usada pelo
+  site.
+- Cobre: importacoes repetidas, documentos com varios itens, alteracao de
+  pedidos com historico, aliquotas, clientes sem cadastro/grupo, produtos
+  ausentes, tabelas de precos, frete, BI, Inteligencia Comercial,
+  permissoes das rotas e isolamento dos dados.
+- Correcao: `install.sql` define a collation junto com o charset, como o
+  sistema faz em cada conexao (evita erro de collation na mesma requisicao
+  da instalacao). Nao muda banco ja instalado.
+
+---
+
 ## Ajuste 229 - 2026-12-17
 
 NeoCable - Fase 6 (Inteligencia Comercial).
