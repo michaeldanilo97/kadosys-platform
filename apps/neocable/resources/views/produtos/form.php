@@ -26,12 +26,14 @@ $v = static fn (string $c): string => View::e($valores[$c] ?? '');
     <div class="campos-2">
         <div class="campo"><label for="tabela_preco_grupo">Agrupamento da tabela de preços</label><input id="tabela_preco_grupo" name="tabela_preco_grupo" value="<?= $v('tabela_preco_grupo') ?>" maxlength="160">
             <small>Coluna "TABELA PRECO" da planilha.</small></div>
-        <div class="campo"><label for="familia_id">Família (Seção / Subgrupo / Subgrupo 02)</label>
+        <div class="campo"><label for="familia_id">Família</label>
             <select id="familia_id" name="familia_id"><option value="">Sem família</option>
                 <?php foreach ($familias as $f): ?><option value="<?= (int) $f['id'] ?>"<?= (string) ($valores['familia_id'] ?? '') === (string) $f['id'] ? ' selected' : '' ?>><?= View::e(Familia::nome($f)) ?></option><?php endforeach; ?>
             </select>
             <small>Novas famílias surgem pela importação do cadastro.</small></div>
     </div>
+    <div class="campo"><label for="secao">Seção (bitola)</label><input id="secao" name="secao" value="<?= $v('secao') ?>" maxlength="60">
+        <small>Coluna "SECAO" da planilha.</small></div>
     <?php if ($editando): ?>
         <div class="campo" style="max-width:260px"><label for="ativo">Situação</label>
             <select id="ativo" name="ativo"><option value="1"<?= !empty($valores['ativo']) ? ' selected' : '' ?>>Ativo</option><option value="0"<?= empty($valores['ativo']) ? ' selected' : '' ?>>Inativo</option></select></div>

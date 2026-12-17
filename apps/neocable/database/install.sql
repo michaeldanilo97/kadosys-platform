@@ -14,10 +14,12 @@
 -- Mudancas em banco ja instalado: database/migracoes/*.sql, aplicadas
 -- sozinhas (Neo\Core\Migrador). Este arquivo tem sempre o esquema final.
 --
--- FASES 3 e 4 (estrutura preparada, regras ainda NAO implementadas):
--- as tabelas ja existem para validar o modelo, mas nenhuma regra
--- comercial pendente de confirmacao foi assumida. Colunas que dependem
--- dessas regras sao opcionais (NULL) e estao comentadas.
+-- FASE 3 (implementada): importacao de pedidos, notas e tabelas de
+-- precos, duplicidade, historico de importacoes e pendencias.
+--
+-- FASE 4 (estrutura preparada): regras comerciais ainda nao
+-- confirmadas nao foram assumidas; colunas que dependem delas sao
+-- opcionais (NULL) e estao comentadas.
 -- =====================================================================
 
 SET NAMES utf8mb4;
@@ -175,8 +177,10 @@ CREATE TABLE IF NOT EXISTS familia_fotos (
     UNIQUE KEY familia_fotos_unique (nivel, chave)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Familia = combinacao SECAO / SUBGRUPO / SUBGRUPO 02 da tabela de
--- produtos. A foto e enviada depois pela Neocable (imagem propria).
+-- Familia (regra da Neocable): SUBGRUPO 02; quando o SUBGRUPO e NU,
+-- SUBGRUPO 02 + SECAO (NU CA, NU CAA...). secao = '' nas demais.
+-- A SECAO (bitola) de cada produto fica em produtos.secao.
+-- A foto e enviada pela Neocable (imagem propria).
 CREATE TABLE IF NOT EXISTS familias (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     secao VARCHAR(60) NOT NULL,
@@ -197,6 +201,7 @@ CREATE TABLE IF NOT EXISTS produtos (
     descricao_comercial VARCHAR(500) NULL,
     unidade ENUM('MT', 'KG') NULL,
     tabela_preco_grupo VARCHAR(160) NULL,
+    secao VARCHAR(60) NULL,
     familia_id INT UNSIGNED NULL,
     cadastro_status ENUM('provisorio', 'completo') NOT NULL DEFAULT 'provisorio',
     ativo TINYINT(1) NOT NULL DEFAULT 1,
@@ -208,7 +213,7 @@ CREATE TABLE IF NOT EXISTS produtos (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- FASE 3 - Importacoes (estrutura preparada)
+-- FASE 3 - Importacoes
 -- ---------------------------------------------------------------------
 
 -- Cada envio de arquivo. arquivo_hash (SHA-256 do arquivo) identifica
@@ -251,8 +256,8 @@ CREATE TABLE IF NOT EXISTS regras_indicadores (
 -- Pedido (Relatorio de Venda), identificado pelo Cod Pedido do UNO.
 -- Cabecalho repetido em todas as linhas do relatorio: cliente, datas,
 -- situacao, vendedor, frete e condicao de pagamento.
--- Nao guardamos nome/e-mail do contato do comprador (dado pessoal que
--- os indicadores nao usam).
+-- Nao guardamos nome/e-mail do contato do comprador nem a coluna
+-- Revenda (dados pessoais que os indicadores nao usam).
 CREATE TABLE IF NOT EXISTS pedidos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     codigo_uno VARCHAR(30) NOT NULL,
@@ -267,7 +272,7 @@ CREATE TABLE IF NOT EXISTS pedidos (
     condicao_pagamento VARCHAR(60) NULL,
     transportadora VARCHAR(190) NULL,
     data_abertura DATETIME NULL,
-    data_comprometida DATE NULL,
+    data_comprometida DATETIME NULL,
     importacao_id INT UNSIGNED NULL,
     atualizado_por_importacao_id INT UNSIGNED NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -289,10 +294,15 @@ CREATE TABLE IF NOT EXISTS pedidos (
 -- Na reimportacao, o conjunto de assinaturas do pedido no arquivo e
 -- comparado com o do banco: igual = ignorado; diferente = divergencia
 -- apresentada para revisao (nada e sobrescrito sem confirmacao).
+-- aliquota_icms: identificada na importacao pela regra exata
+--   arredondar(total_sem_ipi x aliquota / 100, 2) = valor_icms,
+--   com aliquota em 0, 4, 7, 12 ou 18 e UMA unica aliquota batendo;
+--   senao 'nao_identificada' + pendencia (sem aproximacao).
 CREATE TABLE IF NOT EXISTS pedido_itens (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     pedido_id INT UNSIGNED NOT NULL,
-    produto_id INT UNSIGNED NOT NULL,
+    produto_id INT UNSIGNED NULL,
+    produto_codigo VARCHAR(40) NOT NULL,
     assinatura CHAR(64) NOT NULL,
     ocorrencia SMALLINT UNSIGNED NOT NULL DEFAULT 1,
     quantidade DECIMAL(15,3) NOT NULL,
@@ -310,14 +320,13 @@ CREATE TABLE IF NOT EXISTS pedido_itens (
     peso_liquido DECIMAL(15,3) NULL,
     data_entrega_solicitada DATE NULL,
     observacao VARCHAR(500) NULL,
-    -- Fase 4: aliquota identificada pela regra exata
-    -- arredondar(total_sem_ipi x aliquota, 2) = valor_icms.
     aliquota_icms DECIMAL(5,2) NULL,
     aliquota_status ENUM('nao_calculada', 'identificada', 'nao_identificada') NOT NULL DEFAULT 'nao_calculada',
     importacao_id INT UNSIGNED NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY pedido_itens_unique (pedido_id, assinatura, ocorrencia),
     KEY pedido_itens_produto_index (produto_id),
+    KEY pedido_itens_produto_codigo_index (produto_codigo),
     CONSTRAINT pedido_itens_pedido_fk FOREIGN KEY (pedido_id) REFERENCES pedidos (id) ON DELETE CASCADE,
     CONSTRAINT pedido_itens_produto_fk FOREIGN KEY (produto_id) REFERENCES produtos (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -344,6 +353,7 @@ CREATE TABLE IF NOT EXISTS notas (
     data_faturamento DATE NULL,
     transportadora VARCHAR(190) NULL,
     importacao_id INT UNSIGNED NULL,
+    atualizado_por_importacao_id INT UNSIGNED NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY notas_chave_documental_unique (emitente_cnpj, serie, numero),
@@ -357,19 +367,24 @@ CREATE TABLE IF NOT EXISTS notas (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Linha da nota: mesma estrategia de assinatura + ocorrencia.
--- No relatorio analisado: "Preco Venda" e o preco unitario e
--- "Preco Sem(IPI)" e igual ao "VL Total da NF" da linha (valor total) -
--- os nomes das colunas do UNO nao correspondem ao conteudo e isso sera
--- confirmado antes da Fase 3.
+-- No relatorio analisado: "Preco Venda" = preco unitario (preco_unitario);
+-- "Preco Sem(IPI)" = qtd x preco unitario, total da linha sem IPI
+-- (total_sem_ipi); "VL Total da NF" e gravado a parte (valor_total_nf):
+-- em 59 de 112 linhas ele e maior que o total sem IPI (aparentemente com
+-- IPI) - a interpretacao sera confirmada antes da Fase 4.
+-- produto_id fica NULL se o codigo nao estiver cadastrado (pendencia);
+-- e ligado sozinho quando o produto for cadastrado.
 CREATE TABLE IF NOT EXISTS nota_itens (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     nota_id INT UNSIGNED NOT NULL,
-    produto_id INT UNSIGNED NOT NULL,
+    produto_id INT UNSIGNED NULL,
+    produto_codigo VARCHAR(40) NOT NULL,
     assinatura CHAR(64) NOT NULL,
     ocorrencia SMALLINT UNSIGNED NOT NULL DEFAULT 1,
     quantidade DECIMAL(15,3) NOT NULL,
     preco_unitario DECIMAL(15,4) NULL,
-    valor_total DECIMAL(15,2) NULL,
+    total_sem_ipi DECIMAL(15,2) NULL,
+    valor_total_nf DECIMAL(15,2) NULL,
     valor_tabela_informado DECIMAL(15,4) NULL,
     frete DECIMAL(15,2) NULL,
     frete_incluso VARCHAR(20) NULL,
@@ -377,8 +392,6 @@ CREATE TABLE IF NOT EXISTS nota_itens (
     volumes INT UNSIGNED NULL,
     peso_bruto DECIMAL(15,3) NULL,
     comissao DECIMAL(15,2) NULL,
-    -- Fase 4: origem da aliquota da nota ainda a definir (o relatorio de
-    -- notas nao tem Valor ICMS).
     aliquota_icms DECIMAL(5,2) NULL,
     aliquota_origem VARCHAR(30) NULL,
     aliquota_status ENUM('nao_calculada', 'identificada', 'nao_identificada') NOT NULL DEFAULT 'nao_calculada',
@@ -386,6 +399,7 @@ CREATE TABLE IF NOT EXISTS nota_itens (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY nota_itens_unique (nota_id, assinatura, ocorrencia),
     KEY nota_itens_produto_index (produto_id),
+    KEY nota_itens_produto_codigo_index (produto_codigo),
     CONSTRAINT nota_itens_nota_fk FOREIGN KEY (nota_id) REFERENCES notas (id) ON DELETE CASCADE,
     CONSTRAINT nota_itens_produto_fk FOREIGN KEY (produto_id) REFERENCES produtos (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -405,16 +419,21 @@ CREATE TABLE IF NOT EXISTS tabelas_preco (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Um preco por produto e coluna. coluna: '18', '12', '7', '4' ou 'EXP'
--- (o significado de EXP ainda sera validado). Preco 0 na planilha =
--- sem preco: nao e gravado.
+-- (o significado de EXP ainda sera validado). Preco 0 ou vazio na
+-- planilha = sem preco: nao e gravado. preco_original guarda o valor
+-- exatamente como veio no arquivo (preco tem 20 casas: sem arredondar).
 CREATE TABLE IF NOT EXISTS tabela_preco_itens (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     tabela_preco_id INT UNSIGNED NOT NULL,
-    produto_id INT UNSIGNED NOT NULL,
+    produto_id INT UNSIGNED NULL,
+    produto_codigo VARCHAR(40) NOT NULL,
+    unidade VARCHAR(10) NULL,
     coluna ENUM('18', '12', '7', '4', 'EXP') NOT NULL,
-    preco DECIMAL(18,8) NOT NULL,
-    UNIQUE KEY tabela_preco_itens_unique (tabela_preco_id, produto_id, coluna),
+    preco DECIMAL(30,20) NOT NULL,
+    preco_original VARCHAR(60) NOT NULL,
+    UNIQUE KEY tabela_preco_itens_unique (tabela_preco_id, produto_codigo, coluna),
     KEY tabela_preco_itens_produto_index (produto_id),
+    KEY tabela_preco_itens_codigo_index (produto_codigo),
     CONSTRAINT tabela_preco_itens_tabela_fk FOREIGN KEY (tabela_preco_id) REFERENCES tabelas_preco (id) ON DELETE CASCADE,
     CONSTRAINT tabela_preco_itens_produto_fk FOREIGN KEY (produto_id) REFERENCES produtos (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -443,10 +462,14 @@ CREATE TABLE IF NOT EXISTS pendencias (
         'grupo_nao_associado', 'dados_inconsistentes', 'documento_sem_identificacao',
         'preco_referencia_ausente', 'erro_leitura', 'unidade_incompativel', 'divergencia_reimportacao'
     ) NOT NULL,
+    -- identifica a ocorrencia (ex.: 'cliente:4761'): a mesma pendencia
+    -- nao e criada de novo a cada reimportacao.
+    chave VARCHAR(190) NULL,
     status ENUM('pendente', 'em_analise', 'resolvido', 'descartado') NOT NULL DEFAULT 'pendente',
     documento VARCHAR(60) NULL,
     cliente_id INT UNSIGNED NULL,
     produto_id INT UNSIGNED NULL,
+    produto_codigo VARCHAR(40) NULL,
     valor DECIMAL(15,2) NULL,
     descricao TEXT NOT NULL,
     dados JSON NULL,
@@ -456,6 +479,7 @@ CREATE TABLE IF NOT EXISTS pendencias (
     resolvido_em DATETIME NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY pendencias_chave_unique (tipo, chave),
     KEY pendencias_status_index (status, tipo),
     KEY pendencias_importacao_index (importacao_id),
     CONSTRAINT pendencias_cliente_fk FOREIGN KEY (cliente_id) REFERENCES clientes (id) ON DELETE SET NULL,

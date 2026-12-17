@@ -13,7 +13,7 @@ $fotoEl = static fn (?string $foto): string => $foto
 
 <section class="cartao" style="margin-bottom:1.25rem">
     <h2>Famílias de cabos</h2>
-    <p class="sub" style="margin:0">Organizadas como na planilha: <strong>Subgrupo</strong> › <strong>Subgrupo 02</strong> › <strong>Seção</strong>.
+    <p class="sub" style="margin:0">Família = <strong>Subgrupo 02</strong>; no subgrupo <strong>NU</strong>, Subgrupo 02 + <strong>Seção</strong> (NU CA, NU CAA...).
         As fotos são próprias da Neocable, enviadas na página de cada família (nenhuma imagem é colocada automaticamente).
         Quantidade vendida, faturamento e clientes por família entram na Fase 5.</p>
 </section>
@@ -35,10 +35,10 @@ $fotoEl = static fn (?string $foto): string => $foto
                     <?= $fotoEl($item['foto'] ?? $sg['foto']) ?>
                     <div class="corpo">
                         <strong><?= View::e($subgrupo02) ?></strong>
-                        <small><?= (int) $item['produtos'] ?> produtos · <?= count($item['familias']) ?> seç<?= count($item['familias']) === 1 ? 'ão' : 'ões' ?></small>
+                        <small><?= (int) $item['produtos'] ?> produtos<?= count($item['familias']) > 1 ? ' · ' . count($item['familias']) . ' famílias' : '' ?></small>
                         <div class="secoes" style="margin-top:0.6rem">
                             <?php foreach ($item['familias'] as $f): ?>
-                                <a href="<?= $base ?>/comercial/familias/<?= (int) $f['id'] ?>" title="<?= View::e(Familia::nome($f)) ?>"><?= View::e($f['nome_exibicao'] ?: $f['secao']) ?> <small>(<?= (int) $f['produtos'] ?>)</small></a>
+                                <a href="<?= $base ?>/comercial/familias/<?= (int) $f['id'] ?>" title="<?= View::e(Familia::nome($f)) ?>"><?= View::e(Familia::nome($f)) ?> <small>(<?= (int) $f['produtos'] ?>)</small></a>
                             <?php endforeach; ?>
                         </div>
                     </div>

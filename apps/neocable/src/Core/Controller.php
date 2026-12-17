@@ -107,6 +107,34 @@ abstract class Controller
         return ($https ? 'https://' : 'http://') . $host . $this->url($path);
     }
 
+    /**
+     * Arquivo enviado no campo, ou volta com o motivo exato da falha
+     * (inclusive o limite de upload do servidor).
+     * @return array{name:string, tmp_name:string, size:int, error:int}
+     */
+    protected function arquivoEnviado(string $campo, string $voltar, int $maximo, string $descricao): array
+    {
+        $arquivo = $this->request->file($campo);
+
+        if ($arquivo === null) {
+            $this->voltarComErro('Escolha ' . $descricao . '.', $voltar);
+        }
+
+        if (in_array($arquivo['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            $this->voltarComErro('O arquivo passou do limite de upload do servidor (' . ini_get('upload_max_filesize') . '). Peça para aumentar upload_max_filesize e post_max_size no PHP do cPanel.', $voltar);
+        }
+
+        if ($arquivo['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($arquivo['tmp_name'])) {
+            $this->voltarComErro('O envio do arquivo falhou (código ' . (int) $arquivo['error'] . '). Tente de novo.', $voltar);
+        }
+
+        if ($arquivo['size'] > $maximo) {
+            $this->voltarComErro('Arquivo maior que ' . intdiv($maximo, 1024 * 1024) . ' MB.', $voltar);
+        }
+
+        return $arquivo;
+    }
+
     protected function ip(): string
     {
         return substr((string) ($this->request->server['REMOTE_ADDR'] ?? ''), 0, 45);

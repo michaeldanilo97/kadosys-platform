@@ -16,7 +16,7 @@ final class Produto
     public const UNIDADES = ['MT' => 'Metro (MT)', 'KG' => 'Quilo (KG)'];
 
     /** Campos comparados/registrados no historico. */
-    public const CAMPOS = ['codigo_uno', 'descricao_tecnica', 'descricao_comercial', 'unidade', 'tabela_preco_grupo', 'familia_id', 'ativo'];
+    public const CAMPOS = ['codigo_uno', 'descricao_tecnica', 'descricao_comercial', 'unidade', 'tabela_preco_grupo', 'secao', 'familia_id', 'ativo'];
 
     /**
      * @param array{q?:string, unidade?:string, familia?:string, subgrupo?:string, subgrupo_02?:string, situacao?:string} $f
@@ -64,7 +64,7 @@ final class Produto
         $total = (int) $stmt->fetchColumn();
 
         $stmt = $pdo->prepare(
-            "SELECT p.*, f.secao, f.subgrupo, f.subgrupo_02, f.nome_exibicao FROM produtos p LEFT JOIN familias f ON f.id = p.familia_id
+            "SELECT p.*, f.secao AS familia_secao, f.subgrupo, f.subgrupo_02, f.nome_exibicao FROM produtos p LEFT JOIN familias f ON f.id = p.familia_id
              {$where} ORDER BY p.ativo DESC, p.codigo_uno LIMIT " . $porPagina . ' OFFSET ' . (max(1, $pagina) - 1) * $porPagina
         );
         $stmt->execute($params);
@@ -75,7 +75,7 @@ final class Produto
     public static function find(int $id): ?array
     {
         $stmt = Database::connection()->prepare(
-            'SELECT p.*, f.secao, f.subgrupo, f.subgrupo_02, f.nome_exibicao FROM produtos p LEFT JOIN familias f ON f.id = p.familia_id WHERE p.id = ?'
+            'SELECT p.*, f.secao AS familia_secao, f.subgrupo, f.subgrupo_02, f.nome_exibicao FROM produtos p LEFT JOIN familias f ON f.id = p.familia_id WHERE p.id = ?'
         );
         $stmt->execute([$id]);
 
@@ -97,7 +97,7 @@ final class Produto
         $saida = [];
 
         foreach (Database::connection()->query(
-            'SELECT p.*, f.secao, f.subgrupo, f.subgrupo_02 FROM produtos p LEFT JOIN familias f ON f.id = p.familia_id'
+            'SELECT p.*, f.secao AS familia_secao, f.subgrupo, f.subgrupo_02 FROM produtos p LEFT JOIN familias f ON f.id = p.familia_id'
         )->fetchAll() as $p) {
             $saida[$p['codigo_uno']] = $p;
         }
@@ -125,11 +125,12 @@ final class Produto
     public static function criar(array $d, string $origem, ?int $usuarioId, ?int $importacaoId = null): int
     {
         Database::connection()->prepare(
-            'INSERT INTO produtos (codigo_uno, descricao_tecnica, descricao_comercial, unidade, tabela_preco_grupo, familia_id, ativo, cadastro_status)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO produtos (codigo_uno, descricao_tecnica, descricao_comercial, unidade, tabela_preco_grupo, secao, familia_id, ativo, cadastro_status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )->execute([...self::valores($d), self::statusCadastro($d)]);
         $id = (int) Database::connection()->lastInsertId();
         Alteracao::registrar('produto', $id, [], self::comparavel($d), $origem, $usuarioId, $importacaoId);
+        self::ligarDocumentos($id, (string) $d['codigo_uno'], $usuarioId);
 
         return $id;
     }
@@ -138,11 +139,28 @@ final class Produto
     public static function atualizar(array $atual, array $d, string $origem, ?int $usuarioId, ?int $importacaoId = null): int
     {
         Database::connection()->prepare(
-            'UPDATE produtos SET codigo_uno = ?, descricao_tecnica = ?, descricao_comercial = ?, unidade = ?, tabela_preco_grupo = ?, familia_id = ?, ativo = ?, cadastro_status = ?
+            'UPDATE produtos SET codigo_uno = ?, descricao_tecnica = ?, descricao_comercial = ?, unidade = ?, tabela_preco_grupo = ?, secao = ?, familia_id = ?, ativo = ?, cadastro_status = ?
              WHERE id = ?'
         )->execute([...self::valores($d), self::statusCadastro($d), $atual['id']]);
 
+        if ($atual['codigo_uno'] !== $d['codigo_uno']) {
+            self::ligarDocumentos((int) $atual['id'], (string) $d['codigo_uno'], $usuarioId);
+        }
+
         return Alteracao::registrar('produto', (int) $atual['id'], self::comparavel($atual), self::comparavel($d), $origem, $usuarioId, $importacaoId);
+    }
+
+    /**
+     * Itens de pedidos, notas e tabelas importados antes do cadastro (so
+     * com o codigo) passam a apontar para o produto; a pendencia fecha.
+     */
+    private static function ligarDocumentos(int $id, string $codigo, ?int $usuarioId): void
+    {
+        foreach (['pedido_itens', 'nota_itens', 'tabela_preco_itens'] as $tabela) {
+            Database::connection()->prepare("UPDATE {$tabela} SET produto_id = ? WHERE produto_codigo = ? AND produto_id IS NULL")->execute([$id, $codigo]);
+        }
+
+        Pendencia::resolverAutomatico('produto_nao_localizado', 'produto:' . $codigo, 'Produto cadastrado: os itens foram ligados a ele automaticamente.', $usuarioId);
     }
 
     public static function podeExcluir(int $id): bool
@@ -170,7 +188,7 @@ final class Produto
     /** @return array<int, mixed> */
     private static function valores(array $d): array
     {
-        return [$d['codigo_uno'], $d['descricao_tecnica'], $d['descricao_comercial'], $d['unidade'], $d['tabela_preco_grupo'], $d['familia_id'], (int) $d['ativo']];
+        return [$d['codigo_uno'], $d['descricao_tecnica'], $d['descricao_comercial'], $d['unidade'], $d['tabela_preco_grupo'], $d['secao'] ?? null, $d['familia_id'], (int) $d['ativo']];
     }
 
     /** @return array<string, mixed> */

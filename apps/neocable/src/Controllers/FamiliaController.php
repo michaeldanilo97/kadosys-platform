@@ -46,7 +46,7 @@ final class FamiliaController extends Controller
         }
 
         Familia::renomear($familia, $nome !== '' ? $nome : null, $this->usuario()->id);
-        $this->sucesso($nome !== '' ? 'Nome de exibição salvo.' : 'Nome de exibição removido (volta a usar Seção / Subgrupo).');
+        $this->sucesso($nome !== '' ? 'Nome de exibição salvo.' : 'Nome de exibição removido (volta a usar o nome da regra: Subgrupo 02, ou NU + Seção).');
         $this->redirect('/comercial/familias/' . $familia['id']);
     }
 

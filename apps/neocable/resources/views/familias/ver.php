@@ -7,7 +7,7 @@ $base = $config['base_path'] ?? '';
 $editar = $usuario->pode('comercial.produtos.editar');
 $f = $familia;
 $niveis = [
-    'familia' => ['Esta seção', Familia::nome(['nome_exibicao' => null] + $f)],
+    'familia' => ['Esta família', Familia::nome(['nome_exibicao' => null] + $f)],
     'subgrupo_02' => ['Todo o Subgrupo 02', $f['subgrupo'] . ' › ' . $f['subgrupo_02']],
     'subgrupo' => ['Todo o Subgrupo', $f['subgrupo']],
 ];
@@ -19,7 +19,7 @@ $niveis = [
         <div>
             <h2><?= View::e(Familia::nome($f)) ?></h2>
             <dl class="dados" style="margin-top:1rem">
-                <div><dt>Seção</dt><dd><?= View::e($f['secao']) ?></dd></div>
+                <?php if ($f['secao'] !== ''): ?><div><dt>Seção</dt><dd><?= View::e($f['secao']) ?></dd></div><?php endif; ?>
                 <div><dt>Subgrupo</dt><dd><a href="<?= $base ?>/comercial/produtos?<?= http_build_query(['subgrupo' => $f['subgrupo']]) ?>"><?= View::e($f['subgrupo']) ?></a></dd></div>
                 <div><dt>Subgrupo 02</dt><dd><a href="<?= $base ?>/comercial/produtos?<?= http_build_query(['subgrupo' => $f['subgrupo'], 'subgrupo_02' => $f['subgrupo_02']]) ?>"><?= View::e($f['subgrupo_02']) ?></a></dd></div>
                 <div><dt>Produtos</dt><dd><?= count($produtos) ?></dd></div>
@@ -42,7 +42,7 @@ $niveis = [
 <?php if ($editar): ?>
     <section class="cartao">
         <h2>Fotos</h2>
-        <p class="sub">Envie fotos próprias da Neocable (JPG, PNG ou WEBP, até 5 MB). Uma foto do Subgrupo vale para todas as seções dele, a não ser que a seção tenha a sua.</p>
+        <p class="sub">Envie fotos próprias da Neocable (JPG, PNG ou WEBP, até 5 MB). Uma foto do Subgrupo vale para todas as famílias dele, a não ser que a família tenha a sua.</p>
         <div class="tabela-wrap"><table class="tabela">
             <thead><tr><th>Nível</th><th>Foto atual</th><th></th></tr></thead>
             <tbody>

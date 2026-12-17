@@ -13,7 +13,11 @@ use PDO;
 /**
  * Cadastro de produtos a partir da planilha "TABELA E PRODUTOS" (aba
  * "TABELA DE PREÇOS"). So o cadastro: codigo, descricao, unidade,
- * agrupamento e familia. Os PRECOS sao importados na Fase 3.
+ * agrupamento, secao e familia. Os PRECOS tem importacao propria
+ * (ImportadorTabelaPrecos, por competencia).
+ *
+ * Familia (regra da Neocable): SUBGRUPO 02; quando o SUBGRUPO e NU,
+ * SUBGRUPO 02 + SECAO (Familia::chaveDe).
  *
  * Fluxo: analisar() le e valida, sem gravar nada, e guarda a analise
  * para a previa; aplicar() grava so depois da confirmacao, numa
@@ -50,7 +54,8 @@ final class ImportadorCadastroProdutos
         'descricao_tecnica' => 'Descrição técnica',
         'unidade' => 'Unidade',
         'tabela_preco_grupo' => 'Tabela preço (agrupamento)',
-        'familia' => 'Família (Seção / Subgrupo / Subgrupo 02)',
+        'secao' => 'Seção (bitola)',
+        'familia' => 'Família',
     ];
 
     public static function pasta(): string
@@ -115,15 +120,16 @@ final class ImportadorCadastroProdutos
                 continue;
             }
 
-            $familia = [$v('secao'), $v('subgrupo'), $v('subgrupo_02')];
+            $familia = Familia::chaveDe($v('secao'), $v('subgrupo'), $v('subgrupo_02'));
             $porCodigo[$codigo][] = [
                 'linha' => $numero,
                 'dados' => [
                     'descricao_tecnica' => mb_substr($v('descricao_tecnica'), 0, 500) ?: null,
                     'unidade' => $unidade,
                     'tabela_preco_grupo' => mb_substr($v('tabela_preco_grupo'), 0, 160) ?: null,
-                    // familia so quando os tres niveis vierem preenchidos
-                    'familia' => in_array('', $familia, true) ? null : $familia,
+                    'secao' => mb_substr($v('secao'), 0, 60) ?: null,
+                    // familia so quando os campos da regra vierem preenchidos
+                    'familia' => $familia,
                 ],
             ];
         }
@@ -189,7 +195,8 @@ final class ImportadorCadastroProdutos
                 'descricao_tecnica' => $atual['descricao_tecnica'],
                 'unidade' => $atual['unidade'],
                 'tabela_preco_grupo' => $atual['tabela_preco_grupo'],
-                'familia' => $atual['familia_id'] !== null ? [$atual['secao'], $atual['subgrupo'], $atual['subgrupo_02']] : null,
+                'secao' => $atual['secao'],
+                'familia' => $atual['familia_id'] !== null ? [$atual['familia_secao'], $atual['subgrupo'], $atual['subgrupo_02']] : null,
             ];
             $mudou = [];
 
@@ -334,6 +341,7 @@ final class ImportadorCadastroProdutos
             'descricao_comercial' => $atual['descricao_comercial'] ?? null,
             'unidade' => $p['unidade'],
             'tabela_preco_grupo' => $p['tabela_preco_grupo'],
+            'secao' => $p['secao'],
             'familia_id' => $p['familia'] !== null ? Familia::garantir(...$p['familia']) : null,
             'ativo' => $atual !== null ? (bool) $atual['ativo'] : true,
         ];
