@@ -89,8 +89,10 @@ final class ProdutoController extends Controller
 
         Produto::excluir($produto, $this->usuario()->id);
         LogOperacao::registrar($this->usuario()->id, 'produto_excluido', 'produto:' . $produto['id'], ['codigo_uno' => $produto['codigo_uno']], $this->ip());
-        $this->sucesso('Produto excluído.');
-        $this->redirect('/comercial/produtos');
+        $this->sucesso('Produto ' . $produto['codigo_uno'] . ' excluído.');
+        // Excluido a partir da pagina da familia: volta para ela.
+        $voltar = (string) $this->request->input('voltar', '');
+        $this->redirect(preg_match('#^/comercial/familias/\d+$#', $voltar) ? $voltar : '/comercial/produtos');
     }
 
     // --- importacao do cadastro -------------------------------------------

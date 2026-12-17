@@ -7,11 +7,12 @@ namespace Neo\Controllers;
 use Neo\Core\Controller;
 use Neo\Core\Router;
 use Neo\Models\Familia;
+use Neo\Models\LogOperacao;
 use Neo\Models\Produto;
 
 /**
- * Familias de cabos (SECAO / SUBGRUPO / SUBGRUPO 02) e fotos proprias da
- * Neocable. Indicadores de venda por familia entram na Fase 5.
+ * Familias de cabos (Subgrupo 02; no NU, + Secao): edicao, exclusao e
+ * fotos proprias da Neocable. Indicadores por familia entram na Fase 5.
  */
 final class FamiliaController extends Controller
 {
@@ -32,22 +33,53 @@ final class FamiliaController extends Controller
             'familia' => $familia,
             'fotos' => $fotos,
             'foto' => Familia::fotoDe($familia, $fotos),
-            'produtos' => Produto::buscar(['familia' => (string) $familia['id']], 1, 1000)['itens'],
+            'produtos' => $produtos = Produto::buscar(['familia' => (string) $familia['id']], 1, 5000)['itens'],
+            'emUso' => Produto::emUso(array_column($produtos, 'id')),
+            'outras' => array_values(array_filter(Familia::todas(), static fn ($f) => (int) $f['id'] !== (int) $familia['id'])),
         ]);
     }
 
-    public function renomear(string $id): void
+    public function editar(string $id): void
     {
         $familia = $this->buscar($id);
-        $nome = trim(preg_replace('/\s+/u', ' ', (string) $this->request->input('nome_exibicao', '')) ?? '');
+        $voltar = '/comercial/familias/' . $familia['id'];
+        $txt = fn (string $c): string => trim(preg_replace('/\s+/u', ' ', (string) $this->request->input($c, '')) ?? '');
+        [$nome, $subgrupo, $subgrupo02, $secao] = [$txt('nome_exibicao'), mb_strtoupper($txt('subgrupo')), mb_strtoupper($txt('subgrupo_02')), mb_strtoupper($txt('secao'))];
 
-        if (mb_strlen($nome) > 160) {
-            $this->voltarComErro('Nome de exibição até 160 caracteres.', '/comercial/familias/' . $familia['id']);
+        if (mb_strlen($nome) > 160 || mb_strlen($subgrupo) > 120 || mb_strlen($subgrupo02) > 120 || mb_strlen($secao) > 60) {
+            $this->voltarComErro('Nome até 160 caracteres, Subgrupo e Subgrupo 02 até 120, Seção até 60.', $voltar);
         }
 
-        Familia::renomear($familia, $nome !== '' ? $nome : null, $this->usuario()->id);
-        $this->sucesso($nome !== '' ? 'Nome de exibição salvo.' : 'Nome de exibição removido (volta a usar o nome da regra: Subgrupo 02, ou NU + Seção).');
-        $this->redirect('/comercial/familias/' . $familia['id']);
+        $erro = Familia::editar($familia, $subgrupo, $subgrupo02, $secao, $nome !== '' ? $nome : null, $this->usuario()->id);
+
+        if ($erro !== null) {
+            $this->voltarComErro($erro, $voltar);
+        }
+
+        LogOperacao::registrar($this->usuario()->id, 'familia_editada', 'familia:' . $familia['id'], ['subgrupo' => $subgrupo, 'subgrupo_02' => $subgrupo02, 'secao' => $secao, 'nome' => $nome], $this->ip());
+        $this->sucesso('Família salva.');
+        $this->redirect($voltar);
+    }
+
+    public function excluir(string $id): void
+    {
+        $familia = $this->buscar($id);
+        $destino = (string) $this->request->input('destino_id', '');
+        $destinoId = null;
+
+        if ($destino !== '') {
+            $alvo = ctype_digit($destino) ? Familia::find((int) $destino) : null;
+
+            if ($alvo === null || (int) $alvo['id'] === (int) $familia['id']) {
+                $this->voltarComErro('Escolha uma família de destino válida.', '/comercial/familias/' . $familia['id']);
+            }
+
+            $destinoId = (int) $alvo['id'];
+        }
+
+        $this->apagar(Familia::excluir($familia, $destinoId, $this->usuario()->id));
+        $this->sucesso('Família ' . Familia::nome($familia) . ' excluída' . ($destinoId !== null ? '; produtos movidos para ' . Familia::nome(Familia::find($destinoId)) . '.' : '; os produtos ficaram sem família.'));
+        $this->redirect($destinoId !== null ? '/comercial/familias/' . $destinoId : '/comercial/familias');
     }
 
     public function enviarFoto(string $id): void

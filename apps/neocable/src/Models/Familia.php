@@ -7,15 +7,14 @@ namespace Neo\Models;
 use Neo\Core\Database;
 
 /**
- * Familia = combinacao SECAO / SUBGRUPO / SUBGRUPO 02 da tabela de
- * produtos. Na planilha, SECAO e a bitola (10, 16, 35...) na maioria dos
- * produtos e o tipo do cabo nu (CA, CAA, CAL, ACAR) quando SUBGRUPO =
- * NU. Por isso a navegacao e hierarquica (SUBGRUPO > SUBGRUPO 02 >
- * SECAO) e nenhum nivel e tratado como "a" familia sem confirmacao.
+ * Familia (regra da Neocable): SUBGRUPO 02; quando o SUBGRUPO e NU,
+ * SUBGRUPO 02 + SECAO (NU CA, NU CAA...). Na tabela, secao = '' para as
+ * familias que nao sao NU. A SECAO (bitola) de cada produto fica no
+ * proprio produto.
  */
 final class Familia
 {
-    public const NIVEIS = ['subgrupo' => 'Subgrupo', 'subgrupo_02' => 'Subgrupo 02', 'familia' => 'Seção'];
+    public const NIVEIS = ['subgrupo' => 'Subgrupo', 'subgrupo_02' => 'Subgrupo 02', 'familia' => 'Família'];
 
     /** Id da familia, criando se nao existir. */
     public static function garantir(string $secao, string $subgrupo, string $subgrupo02): int
@@ -154,10 +153,60 @@ final class Familia
         return $anterior !== false ? (string) $anterior : null;
     }
 
-    public static function renomear(array $familia, ?string $nome, int $usuarioId): void
+    /**
+     * Edita nome de exibicao e os campos da chave (Subgrupo, Subgrupo 02 e,
+     * no NU, Secao), com historico. Devolve a mensagem de erro ou null.
+     */
+    public static function editar(array $familia, string $subgrupo, string $subgrupo02, string $secao, ?string $nome, int $usuarioId): ?string
     {
-        Database::connection()->prepare('UPDATE familias SET nome_exibicao = ? WHERE id = ?')->execute([$nome, $familia['id']]);
-        Alteracao::registrar('familia', (int) $familia['id'], ['nome_exibicao' => $familia['nome_exibicao']], ['nome_exibicao' => $nome], 'manual', $usuarioId);
+        $chave = self::chaveDe($secao, $subgrupo, $subgrupo02);
+
+        if ($chave === null) {
+            return mb_strtoupper($subgrupo) === 'NU' ? 'No subgrupo NU a Seção é obrigatória (ex.: CA, CAA).' : 'Informe Subgrupo e Subgrupo 02.';
+        }
+
+        $existente = self::idExistente(...$chave);
+
+        if ($existente !== null && $existente !== (int) $familia['id']) {
+            return 'Já existe a família ' . self::nome(['nome_exibicao' => null, 'secao' => $chave[0], 'subgrupo' => $chave[1], 'subgrupo_02' => $chave[2]])
+                . '. Para juntar as duas, exclua esta escolhendo a outra como destino dos produtos.';
+        }
+
+        $novo = ['secao' => $chave[0], 'subgrupo' => $chave[1], 'subgrupo_02' => $chave[2], 'nome_exibicao' => $nome];
+        Database::connection()->prepare('UPDATE familias SET secao = ?, subgrupo = ?, subgrupo_02 = ?, nome_exibicao = ? WHERE id = ?')
+            ->execute([...array_values($novo), $familia['id']]);
+        Alteracao::registrar('familia', (int) $familia['id'], array_intersect_key($familia, $novo), $novo, 'manual', $usuarioId);
+
+        return null;
+    }
+
+    /**
+     * Exclui a familia. Os produtos vao para $destinoId (ou ficam sem
+     * familia, se null), com historico em cada produto. Devolve o arquivo
+     * da foto propria da familia (para apagar), se havia.
+     */
+    public static function excluir(array $familia, ?int $destinoId, int $usuarioId): ?string
+    {
+        return Database::transacao(static function (\PDO $pdo) use ($familia, $destinoId, $usuarioId): ?string {
+            $id = (int) $familia['id'];
+            $stmt = $pdo->prepare('SELECT id FROM produtos WHERE familia_id = ?');
+            $stmt->execute([$id]);
+
+            foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $produtoId) {
+                Alteracao::registrar('produto', (int) $produtoId, ['familia_id' => $id], ['familia_id' => $destinoId], 'manual', $usuarioId);
+            }
+
+            $pdo->prepare('UPDATE produtos SET familia_id = ? WHERE familia_id = ?')->execute([$destinoId, $id]);
+            $foto = $pdo->prepare("SELECT arquivo FROM familia_fotos WHERE nivel = 'familia' AND chave = ?");
+            $foto->execute([(string) $id]);
+            $arquivo = $foto->fetchColumn();
+            $pdo->prepare("DELETE FROM familia_fotos WHERE nivel = 'familia' AND chave = ?")->execute([(string) $id]);
+            $pdo->prepare('DELETE FROM familias WHERE id = ?')->execute([$id]);
+            Alteracao::registrar('familia', $id, ['nome' => self::nome($familia)], ['nome' => '(excluída)', 'produtos_para' => $destinoId], 'manual', $usuarioId);
+            LogOperacao::registrar($usuarioId, 'familia_excluida', 'familia:' . $id, ['nome' => self::nome($familia), 'destino' => $destinoId]);
+
+            return $arquivo !== false ? (string) $arquivo : null;
+        });
     }
 
     /** Nome para exibir: o definido pelo gestor ou a composicao dos campos. */
