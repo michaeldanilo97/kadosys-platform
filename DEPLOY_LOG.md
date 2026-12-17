@@ -17,6 +17,31 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 224 - 2026-12-17
+
+**NeoCable Intelligence - Fase 2 (clientes, grupos, produtos e famílias)**
+
+- **Banco atualizado sozinho:** na primeira página aberta depois do
+  deploy, o sistema aplica `database/migracoes/001_fase2_cadastros.sql`.
+  Não precisa rodar nada no cPanel.
+- **Grupos econômicos:** cadastro, associação e transferência de
+  clientes. Grupo que já teve cliente não pode ser excluído, só inativado.
+- **Clientes** (chave: Código UNO): CNPJ validado, razão social, nome
+  fantasia, grupo, cidade, UF (com EX), % de frete e alíquota de
+  contingência (só guardada; o uso será definido na Fase 4). O cadastro
+  fica "completo" com CNPJ + grupo + frete. Histórico com período de
+  cada grupo e de cada % de frete, mais todas as alterações campo a campo.
+- **Produtos** (chave: Código UNO): cadastro manual e **importação do
+  cadastro** pela planilha da tabela de produtos, com prévia antes de
+  gravar. Código repetido com dados diferentes não é gravado.
+  Reimportar não duplica, e alterações só são aplicadas se marcadas. Os
+  preços da planilha ficam para a Fase 3.
+- **Famílias:** Subgrupo › Subgrupo 02 › Seção, com fotos próprias da
+  Neocable em qualquer nível (JPG/PNG/WEBP, conteúdo conferido).
+- As permissões de consulta e de alteração são conferidas no servidor.
+
+---
+
 ## Ajuste 223 - 2026-12-17
 
 **NeoCable Intelligence: erro de banco explicado na tela**

@@ -8,7 +8,13 @@
 -- FASE 1 (implementada): usuarios, permissoes, recuperacao de senha,
 -- tentativas de login e log de operacoes.
 --
--- FASES 2 a 4 (estrutura preparada, regras ainda NAO implementadas):
+-- FASE 2 (implementada): clientes, grupos economicos, produtos e
+-- familias, com historico de grupo e de frete do cliente.
+--
+-- Mudancas em banco ja instalado: database/migracoes/*.sql, aplicadas
+-- sozinhas (Neo\Core\Migrador). Este arquivo tem sempre o esquema final.
+--
+-- FASES 3 e 4 (estrutura preparada, regras ainda NAO implementadas):
 -- as tabelas ja existem para validar o modelo, mas nenhuma regra
 -- comercial pendente de confirmacao foi assumida. Colunas que dependem
 -- dessas regras sao opcionais (NULL) e estao comentadas.
@@ -89,7 +95,7 @@ CREATE TABLE IF NOT EXISTS log_operacoes (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- FASE 2 - Cadastros (estrutura preparada)
+-- FASE 2 - Cadastros
 -- ---------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS grupos_economicos (
@@ -141,6 +147,34 @@ CREATE TABLE IF NOT EXISTS cliente_grupo_historico (
     CONSTRAINT cliente_grupo_historico_grupo_fk FOREIGN KEY (grupo_economico_id) REFERENCES grupos_economicos (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Historico do % de frete do cliente (a regra de qual percentual vale
+-- para cada documento sera definida na Fase 4).
+CREATE TABLE IF NOT EXISTS cliente_frete_historico (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    cliente_id INT UNSIGNED NOT NULL,
+    percentual_frete DECIMAL(7,4) NULL,
+    vigente_desde DATETIME NOT NULL,
+    vigente_ate DATETIME NULL,
+    alterado_por INT UNSIGNED NULL,
+    KEY cliente_frete_historico_cliente_index (cliente_id, vigente_desde),
+    CONSTRAINT cliente_frete_historico_cliente_fk FOREIGN KEY (cliente_id) REFERENCES clientes (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Fotos proprias da Neocable, em qualquer nivel da hierarquia:
+--   subgrupo     chave = SUBGRUPO
+--   subgrupo_02  chave = SUBGRUPO|SUBGRUPO 02
+--   familia      chave = id da familia (SECAO/SUBGRUPO/SUBGRUPO 02)
+-- A tela usa a foto mais especifica que existir.
+CREATE TABLE IF NOT EXISTS familia_fotos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nivel ENUM('subgrupo', 'subgrupo_02', 'familia') NOT NULL,
+    chave VARCHAR(255) NOT NULL,
+    arquivo VARCHAR(255) NOT NULL,
+    enviado_por INT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY familia_fotos_unique (nivel, chave)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Familia = combinacao SECAO / SUBGRUPO / SUBGRUPO 02 da tabela de
 -- produtos. A foto e enviada depois pela Neocable (imagem propria).
 CREATE TABLE IF NOT EXISTS familias (
@@ -159,8 +193,8 @@ CREATE TABLE IF NOT EXISTS familias (
 CREATE TABLE IF NOT EXISTS produtos (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     codigo_uno VARCHAR(40) NOT NULL,
-    descricao_tecnica VARCHAR(255) NULL,
-    descricao_comercial VARCHAR(255) NULL,
+    descricao_tecnica VARCHAR(500) NULL,
+    descricao_comercial VARCHAR(500) NULL,
     unidade ENUM('MT', 'KG') NULL,
     tabela_preco_grupo VARCHAR(160) NULL,
     familia_id INT UNSIGNED NULL,
@@ -182,7 +216,7 @@ CREATE TABLE IF NOT EXISTS produtos (
 -- permitido e mostra o que foi ignorado como duplicado.
 CREATE TABLE IF NOT EXISTS importacoes (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    tipo ENUM('vendas', 'notas', 'tabela_precos') NOT NULL,
+    tipo ENUM('vendas', 'notas', 'tabela_precos', 'cadastro_produtos') NOT NULL,
     arquivo_nome VARCHAR(255) NOT NULL,
     arquivo_hash CHAR(64) NOT NULL,
     status ENUM('analisando', 'aguardando_confirmacao', 'gravando', 'concluida', 'cancelada', 'erro') NOT NULL DEFAULT 'analisando',

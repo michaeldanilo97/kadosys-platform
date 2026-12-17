@@ -26,6 +26,34 @@ abstract class Controller
         return $usuario;
     }
 
+    /** Pagina atual (?pagina=N), minimo 1. */
+    protected function paginaAtual(): int
+    {
+        $p = (string) $this->request->input('pagina', '1');
+
+        return ctype_digit($p) && (int) $p > 0 ? (int) $p : 1;
+    }
+
+    /** Volta para a pagina anterior (mesmo modulo) com mensagem de erro. */
+    protected function voltarComErro(string $mensagem, string $para, array $dados = []): never
+    {
+        $this->falha($mensagem);
+
+        if ($dados !== []) {
+            Session::flash('neo_form', $dados);
+        }
+
+        $this->redirect($para);
+    }
+
+    /** Dados do formulario devolvidos apos erro (ou null). */
+    protected function dadosDevolvidos(): ?array
+    {
+        $dados = Session::flash('neo_form');
+
+        return is_array($dados) ? $dados : null;
+    }
+
     /** Renderiza uma pagina do painel (layout com menu). */
     protected function pagina(string $view, string $titulo, string $menu, array $data = []): void
     {

@@ -41,6 +41,14 @@ final class Menu
         ],
     ];
 
+    /** Fase entregue: itens com fase ate esta ja funcionam (sem selo "Fase N"). */
+    public const FASE_ATUAL = 2;
+
+    public static function entregue(array $item): bool
+    {
+        return $item['fase'] <= self::FASE_ATUAL;
+    }
+
     /** Item do menu pela chave. @return array{rotulo:string, url:string, perm:?string, icone:string, fase:int, descricao:string}|null */
     public static function item(string $chave): ?array
     {
