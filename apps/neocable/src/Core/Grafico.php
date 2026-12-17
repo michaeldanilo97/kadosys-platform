@@ -12,6 +12,8 @@ namespace Neo\Core;
  */
 final class Grafico
 {
+    private static int $seq = 0;
+
     private const MESES = ['', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
     /** "R$ 1,2 mi" para eixos e rotulos curtos. */
@@ -74,7 +76,8 @@ final class Grafico
         $n = count($meses);
         $x = static fn (int $i): float => $ml + ($n === 1 ? ($w - $ml - $mr) / 2 : $i * ($w - $ml - $mr) / ($n - 1));
         $y = static fn (float $v): float => $mt + ($h - $mt - $mb) * (1 - $v / $max);
-        $svg = '<svg class="grafico" viewBox="0 0 ' . $w . ' ' . $h . '" role="img" aria-label="' . View::e($titulo) . '">';
+        $abertura = '<svg class="grafico" viewBox="0 0 ' . $w . ' ' . $h . '" role="img" aria-label="' . View::e($titulo) . '">';
+        $svg = '';
 
         for ($g = 0; $g <= 4; $g++) {
             $v = $max * $g / 4;
@@ -91,26 +94,49 @@ final class Grafico
             }
         }
 
-        foreach ($series as $s) {
+        $base = round($y(0.0), 1);
+        $defs = '';
+        $areas = '';
+        $linhas = '';
+        $marcas = '';
+        $dicas = [];
+
+        foreach ($series as $k => $s) {
             $pontos = [];
-            $marcas = '';
+            $tracejada = !empty($s['tracejada']);
 
             foreach ($meses as $i => $m) {
                 $v = $s['valores'][$m] ?? null;
-
-                if ($v === null) {
-                    // mes sem movimento: zero (nao interpola)
-                    $v = '0';
-                }
-
+                // mes sem movimento: zero (nao interpola)
+                $v ??= '0';
                 $px = round($x($i), 1);
                 $py = round($y((float) $v), 1);
                 $pontos[] = $px . ',' . $py;
-                $marcas .= '<circle class="ponto ' . $s['classe'] . '" cx="' . $px . '" cy="' . $py . '" r="4"><title>' . View::e($s['rotulo'] . ' · ' . self::rotuloMes($m) . ': R$ ' . Formato::valor($v)) . '</title></circle>';
+                $marcas .= '<circle class="ponto ' . $s['classe'] . '" cx="' . $px . '" cy="' . $py . '" r="4" data-i="' . $i . '"><title>' . View::e($s['rotulo'] . ' · ' . self::rotuloMes($m) . ': R$ ' . Formato::valor($v)) . '</title></circle>';
+                $dicas[$i]['s'][] = [$s['rotulo'], $s['classe'] . ($tracejada ? ' tracejada' : ''), isset($s['valores'][$m]) ? 'R$ ' . Formato::valor($s['valores'][$m]) : '—'];
             }
 
-            $svg .= '<polyline class="linha ' . $s['classe'] . (!empty($s['tracejada']) ? ' tracejada' : '') . '" points="' . implode(' ', $pontos) . '"/>' . $marcas;
+            if (!$tracejada) {
+                // area suave sob a linha (mesma cor, quase transparente)
+                $id = 'grad' . (++self::$seq);
+                $defs .= '<linearGradient id="' . $id . '" class="grad ' . $s['classe'] . '" x1="0" y1="0" x2="0" y2="1"><stop offset="0"/><stop offset="1"/></linearGradient>';
+                $areas .= '<path class="area" fill="url(#' . $id . ')" d="M' . round($x(0), 1) . ',' . $base . ' L' . implode(' L', $pontos) . ' L' . round($x($n - 1), 1) . ',' . $base . ' Z"/>';
+            }
+
+            $linhas .= '<polyline class="linha ' . $s['classe'] . ($tracejada ? ' tracejada' : ' desenhar') . '" style="--ordem:' . $k . '"' . ($tracejada ? '' : ' pathLength="1"') . ' points="' . implode(' ', $pontos) . '"/>';
         }
+
+        // faixas invisiveis por mes: cursor e dica ao passar o mouse
+        $largura = $n === 1 ? ($w - $ml - $mr) : ($w - $ml - $mr) / ($n - 1);
+        $alvos = '';
+
+        foreach ($meses as $i => $m) {
+            $dicas[$i]['m'] = self::rotuloMes($m);
+            $alvos .= '<rect class="alvo" data-i="' . $i . '" x="' . round(max(0, $x($i) - $largura / 2), 1) . '" y="' . $mt . '" width="' . round($largura, 1) . '" height="' . ($h - $mt - $mb) . '"/>';
+        }
+
+        $svg = $abertura . ($defs !== '' ? '<defs>' . $defs . '</defs>' : '') . $svg . $areas
+            . '<line class="cursor" x1="0" x2="0" y1="' . $mt . '" y2="' . ($h - $mb) . '"/>' . $linhas . $marcas . $alvos;
 
         $legenda = '';
 
@@ -137,7 +163,39 @@ final class Grafico
             $tabela .= '</tr>';
         }
 
-        return '<div class="legenda">' . $legenda . '</div>' . $svg . '</svg>' . $tabela . '</tbody></table></div></details>';
+        $dicasJson = json_encode(array_values($dicas), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+
+        return '<div class="legenda">' . $legenda . '</div><div class="grafico-caixa" data-grafico data-dicas="' . View::e((string) $dicasJson) . '">' . $svg . '</svg><div class="dica" role="status" aria-live="polite" hidden></div></div>' . $tabela . '</tbody></table></div></details>';
+    }
+
+    /**
+     * Minigrafico (tendencia) para os cartoes de indicador: so desenho, sem
+     * numeros (os valores exatos estao no grafico mensal e na tabela).
+     * @param array<int, float|string|null> $valores em ordem cronologica
+     */
+    public static function faisca(array $valores, string $classe): string
+    {
+        $valores = array_map(static fn ($v): float => (float) ($v ?? 0), array_values($valores));
+        $n = count($valores);
+
+        if ($n < 2 || max($valores) <= 0) {
+            return '';
+        }
+
+        [$w, $h] = [120, 36];
+        $max = max($valores);
+        $pts = [];
+
+        foreach ($valores as $i => $v) {
+            $pts[] = round($i * $w / ($n - 1), 1) . ',' . round(2 + ($h - 4) * (1 - $v / $max), 1);
+        }
+
+        $id = 'fa' . (++self::$seq);
+
+        return '<svg class="faisca" viewBox="0 0 ' . $w . ' ' . $h . '" preserveAspectRatio="none" aria-hidden="true">'
+            . '<defs><linearGradient id="' . $id . '" class="grad ' . $classe . '" x1="0" y1="0" x2="0" y2="1"><stop offset="0"/><stop offset="1"/></linearGradient></defs>'
+            . '<path class="area" fill="url(#' . $id . ')" d="M0,' . $h . ' L' . implode(' L', $pts) . ' L' . $w . ',' . $h . ' Z"/>'
+            . '<polyline class="linha desenhar ' . $classe . '" pathLength="1" points="' . implode(' ', $pts) . '"/></svg>';
     }
 
     /**

@@ -33,6 +33,15 @@ final class Icone
         'obra' => '<path d="M2 20h20M5 20V10l7-6 7 6v10"/><path d="M9 20v-6h6v6"/>',
         'mais' => '<path d="M12 5v14M5 12h14"/>',
         'editar' => '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
+        'filtro' => '<path d="M3 5h18l-7 8.5V20l-4-2v-4.5z"/>',
+        'fechar' => '<path d="M6 6l12 12M18 6L6 18"/>',
+        'calendario' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+        'etiqueta' => '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/>',
+        'caixa' => '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+        'pin' => '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+        'trofeu' => '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 21h8M9 17h6"/>',
+        'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+        'check' => '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>',
     ];
 
     public static function svg(string $nome, string $classe = 'icone'): string
