@@ -91,7 +91,8 @@ $router->post('/comercial/produtos/{id}/excluir', [ProdutoController::class, 'ex
 
 $router->get('/comercial/familias', [FamiliaController::class, 'index'], $ver('produtos.ver'));
 $router->get('/comercial/familias/{id}', [FamiliaController::class, 'ver'], $ver('produtos.ver'));
-$router->post('/comercial/familias/{id}', [FamiliaController::class, 'renomear'], $ver('produtos.editar'));
+$router->post('/comercial/familias/{id}', [FamiliaController::class, 'editar'], $ver('produtos.editar'));
+$router->post('/comercial/familias/{id}/excluir', [FamiliaController::class, 'excluir'], $ver('produtos.editar'));
 $router->post('/comercial/familias/{id}/foto', [FamiliaController::class, 'enviarFoto'], $ver('produtos.editar'));
 $router->post('/comercial/familias/{id}/foto/remover', [FamiliaController::class, 'removerFoto'], $ver('produtos.editar'));
 

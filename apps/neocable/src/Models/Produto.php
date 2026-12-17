@@ -163,6 +163,24 @@ final class Produto
         Pendencia::resolverAutomatico('produto_nao_localizado', 'produto:' . $codigo, 'Produto cadastrado: os itens foram ligados a ele automaticamente.', $usuarioId);
     }
 
+    /** @return array<int, true> ids (dentre os informados) que aparecem em pedidos, notas ou tabelas */
+    public static function emUso(array $ids): array
+    {
+        $saida = [];
+
+        foreach (array_chunk(array_map('intval', $ids), 500) as $lote) {
+            $in = implode(',', $lote);
+
+            foreach (['pedido_itens', 'nota_itens', 'tabela_preco_itens'] as $tabela) {
+                foreach (Database::connection()->query("SELECT DISTINCT produto_id FROM {$tabela} WHERE produto_id IN ({$in})")->fetchAll(PDO::FETCH_COLUMN) as $id) {
+                    $saida[(int) $id] = true;
+                }
+            }
+        }
+
+        return $saida;
+    }
+
     public static function podeExcluir(int $id): bool
     {
         foreach (['pedido_itens', 'nota_itens', 'tabela_preco_itens'] as $tabela) {

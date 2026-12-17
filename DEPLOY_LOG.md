@@ -17,6 +17,17 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 226 - 2026-12-17
+
+NeoCable: editar e excluir família e produto pela página da família.
+
+- Editar família: nome de exibição, Subgrupo, Subgrupo 02 e Seção (obrigatória só no NU). Uma combinação que já existe é recusada, com a orientação de juntar as famílias pela exclusão.
+- Excluir família: os produtos não são apagados. Eles vão para a família escolhida (serve para juntar duas) ou ficam sem família. A foto própria da família é apagada. Fica histórico em cada produto.
+- Na lista de produtos da família: botões Editar e Excluir. Um produto que está em pedidos, notas ou tabelas de preços não pode ser excluído (é preciso desativá-lo na edição).
+- Sem migração de banco.
+
+---
+
 ## Ajuste 225 - 2026-12-17
 
 **NeoCable Intelligence - Fase 3 (importações) + nova regra de família**
