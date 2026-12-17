@@ -420,3 +420,12 @@ details.bloco[open] summary { margin-bottom: 0.8rem; }
 .barra { height: 3px; border-radius: 2px; margin-top: 0.3rem; background: linear-gradient(90deg, var(--serie-1) var(--p), var(--borda) var(--p)); }
 .resumo-quedas { margin: 0.4rem 0 0; padding-left: 1.2rem; color: var(--texto-2); }
 .resumo-quedas li { margin: 0.3rem 0; }
+
+/* Fase 6: Inteligencia Comercial */
+.resumo-gerencial { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+.resumo-gerencial li { line-height: 1.55; padding: 0.7rem 0.9rem; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie-2); }
+.resumo-gerencial .etiqueta { margin-right: 0.4rem; vertical-align: 1px; }
+.tipo-queda { color: var(--perigo); border-color: rgba(248, 113, 113, 0.4); }
+.tipo-crescimento { color: var(--sucesso); border-color: rgba(52, 211, 153, 0.4); }
+.tipo-preco { color: var(--cobre); border-color: rgba(245, 158, 11, 0.4); }
+.tipo-pedido { color: var(--primaria); border-color: rgba(14, 165, 233, 0.4); }

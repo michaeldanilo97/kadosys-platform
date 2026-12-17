@@ -42,7 +42,7 @@ final class Menu
     ];
 
     /** Fase entregue: itens com fase ate esta ja funcionam (sem selo "Fase N"). */
-    public const FASE_ATUAL = 5;
+    public const FASE_ATUAL = 6;
 
     public static function entregue(array $item): bool
     {

@@ -16,6 +16,7 @@ use Neo\Controllers\ClienteController;
 use Neo\Controllers\FamiliaController;
 use Neo\Controllers\GrupoController;
 use Neo\Controllers\ImportacaoController;
+use Neo\Controllers\InteligenciaController;
 use Neo\Controllers\PendenciaController;
 use Neo\Controllers\PrecoController;
 use Neo\Controllers\TabelaPrecoController;
@@ -120,6 +121,11 @@ $router->post('/comercial/tabelas/importar/{token}', [TabelaPrecoController::cla
 $router->post('/comercial/tabelas/importar/{token}/cancelar', [TabelaPrecoController::class, 'cancelar'], $ver('tabelas.importar'));
 $router->get('/comercial/tabelas/comparar', [TabelaPrecoController::class, 'comparar'], $ver('tabelas.ver'));
 $router->get('/comercial/tabelas/{id}', [TabelaPrecoController::class, 'ver'], $ver('tabelas.ver'));
+
+// --- Fase 6: Inteligencia Comercial ------------------------------------
+$router->get('/comercial/inteligencia', [InteligenciaController::class, 'index'], $ver('inteligencia'));
+$router->get('/comercial/inteligencia/criterios', [InteligenciaController::class, 'configuracao'], [AuthMiddleware::class, 'gestor']);
+$router->post('/comercial/inteligencia/criterios', [InteligenciaController::class, 'salvarConfiguracao'], [AuthMiddleware::class, 'gestor']);
 
 // --- Fase 5: BI comercial ---------------------------------------------
 $router->get('/comercial/dashboard', [BiController::class, 'dashboard'], $ver('dashboard'));

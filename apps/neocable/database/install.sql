@@ -490,3 +490,13 @@ CREATE TABLE IF NOT EXISTS pendencias (
     CONSTRAINT pendencias_importacao_fk FOREIGN KEY (importacao_id) REFERENCES importacoes (id) ON DELETE SET NULL,
     CONSTRAINT pendencias_responsavel_fk FOREIGN KEY (responsavel_id) REFERENCES usuarios (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Configuracoes do gestor (Fase 6: criterios da Inteligencia Comercial).
+-- Sem linha = vale o padrao definido no codigo (Inteligencia::CONFIG).
+CREATE TABLE IF NOT EXISTS configuracoes (
+    chave VARCHAR(60) NOT NULL PRIMARY KEY,
+    valor VARCHAR(190) NOT NULL,
+    atualizado_por INT UNSIGNED NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT configuracoes_usuario_fk FOREIGN KEY (atualizado_por) REFERENCES usuarios (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

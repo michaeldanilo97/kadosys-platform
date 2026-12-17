@@ -100,8 +100,9 @@ final class Formato
     }
 
     /**
-     * Decimal do banco ("-2232574.04", ja arredondado na consulta) para
-     * "-2.232.574,04", sem passar por float. null = "—".
+     * Decimal do banco ("-2232574.04") para
+     * "-2.232.574,04", sem passar por float; casas a mais sao arredondadas
+     * (meio para longe do zero). null = "—".
      */
     public static function valor(?string $valor, int $casas = 2): string
     {
@@ -112,6 +113,27 @@ final class Formato
         $negativo = str_starts_with($valor, '-');
         [$inteiro, $fracao] = array_pad(explode('.', ltrim($valor, '-')), 2, '');
         $inteiro = ltrim($inteiro, '0') === '' ? '0' : ltrim($inteiro, '0');
+
+        // mais casas do que o mostrado: arredonda (meio para longe do zero), em texto
+        if (strlen($fracao) > $casas) {
+            $sobe = $fracao[$casas] >= '5';
+            $digitos = $inteiro . substr($fracao, 0, $casas);
+
+            if ($sobe) {
+                $i = strlen($digitos) - 1;
+
+                while ($i >= 0 && $digitos[$i] === '9') {
+                    $digitos[$i] = '0';
+                    $i--;
+                }
+
+                $digitos = $i < 0 ? '1' . $digitos : substr_replace($digitos, (string) ((int) $digitos[$i] + 1), $i, 1);
+            }
+
+            $inteiro = substr($digitos, 0, strlen($digitos) - $casas);
+            $inteiro = ltrim($inteiro, '0') === '' ? '0' : ltrim($inteiro, '0');
+            $fracao = $casas > 0 ? substr($digitos, -$casas) : '';
+        }
         $grupos = strrev(implode('.', str_split(strrev($inteiro), 3)));
         $fracao = substr(str_pad($fracao, $casas, '0'), 0, $casas);
         $zero = trim($inteiro . $fracao, '0') === '';
