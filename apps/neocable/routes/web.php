@@ -16,6 +16,7 @@ use Neo\Controllers\FamiliaController;
 use Neo\Controllers\GrupoController;
 use Neo\Controllers\ImportacaoController;
 use Neo\Controllers\PendenciaController;
+use Neo\Controllers\PrecoController;
 use Neo\Controllers\TabelaPrecoController;
 use Neo\Controllers\ProdutoController;
 use Neo\Controllers\InstalacaoController;
@@ -118,6 +119,10 @@ $router->post('/comercial/tabelas/importar/{token}', [TabelaPrecoController::cla
 $router->post('/comercial/tabelas/importar/{token}/cancelar', [TabelaPrecoController::class, 'cancelar'], $ver('tabelas.importar'));
 $router->get('/comercial/tabelas/comparar', [TabelaPrecoController::class, 'comparar'], $ver('tabelas.ver'));
 $router->get('/comercial/tabelas/{id}', [TabelaPrecoController::class, 'ver'], $ver('tabelas.ver'));
+
+// --- Fase 4: analise de precos -----------------------------------------
+$router->get('/comercial/precos', [PrecoController::class, 'index'], $ver('precos'));
+$router->post('/comercial/precos/recalcular', [PrecoController::class, 'sincronizar'], $ver('importar'));
 
 // Logistica (em desenvolvimento)
 $router->get('/logistica', [PainelController::class, 'logistica'], [AuthMiddleware::class]);

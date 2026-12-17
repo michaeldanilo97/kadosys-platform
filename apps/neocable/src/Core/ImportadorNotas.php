@@ -15,9 +15,9 @@ use PDO;
  *   Preco Venda     -> preco_unitario
  *   Preco Sem(IPI)  -> total_sem_ipi  (no arquivo analisado = qtd x preco)
  *   VL Total da NF  -> valor_total_nf (em parte das linhas e maior que o
- *                      total sem IPI; interpretacao a confirmar)
- * O relatorio de notas nao tem Valor ICMS: a aliquota fica
- * 'nao_calculada' (origem a definir na Fase 4).
+ *                      total sem IPI; nao usado nas comparacoes)
+ * O relatorio de notas nao tem Valor ICMS: a aliquota e herdada do
+ * pedido depois da importacao (AnalisePrecos::sincronizar).
  */
 final class ImportadorNotas extends ImportadorDocumentos
 {

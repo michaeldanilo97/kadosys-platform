@@ -8,6 +8,7 @@ use Neo\Core\Controller;
 use Neo\Core\ImportadorTabelaPrecos;
 use Neo\Core\PreviaImportacao;
 use Neo\Core\Router;
+use Neo\Models\AnalisePrecos;
 use Neo\Models\LogOperacao;
 use Neo\Models\TabelaPreco;
 
@@ -77,7 +78,8 @@ final class TabelaPrecoController extends Controller
         }
 
         PreviaImportacao::descartar($token);
-        $this->sucesso(sprintf('Tabela %s importada: %d produtos, %d preços, %d pendência(s) nova(s).', TabelaPreco::competenciaTexto($analise['competencia']), $t['produtos'], $t['precos'], $t['pendencias']));
+        $p = AnalisePrecos::sincronizar($t['importacao_id'] ?? null, $this->usuario()->id);
+        $this->sucesso(sprintf('Tabela %s importada: %d produtos, %d preços, %d pendência(s) nova(s). Análise de preços: %d pendência(s) nova(s), %d resolvida(s).', TabelaPreco::competenciaTexto($analise['competencia']), $t['produtos'], $t['precos'], $t['pendencias'], $p['abertas'], $p['resolvidas']));
         $this->redirect('/comercial/tabelas/' . $t['tabela_preco_id']);
     }
 

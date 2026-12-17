@@ -357,4 +357,20 @@ details.bloco[open] summary { margin-bottom: 0.8rem; }
 .json-dados { white-space: pre-wrap; word-break: break-word; font-size: 0.78rem; background: var(--superficie-2); border: 1px solid var(--borda); border-radius: 10px; padding: 0.8rem; max-height: 360px; overflow: auto; }
 .variacao-sobe { color: var(--cobre); }
 .variacao-desce { color: var(--sucesso); }
+
+/* Fase 4: analise de precos */
+.pct-abaixo { color: var(--cobre); font-weight: 600; }
+.pct-acima { color: var(--sucesso); font-weight: 600; }
+.kpi strong span { display: inline; font-size: inherit; letter-spacing: inherit; text-transform: none; }
+.kpi strong.kpi-valor { font-size: 1.25rem; white-space: nowrap; }
+.kpi strong span.pct-abaixo { color: var(--cobre); }
+.kpi strong span.pct-acima { color: var(--sucesso); }
+.motivos { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; }
+.motivos a.etiqueta:hover { text-decoration: none; border-color: var(--primaria); }
+.calculo { color: var(--texto-3); font-size: 0.78rem; display: block; white-space: nowrap; }
+.tabela-precos td { vertical-align: top; }
+.tabela-precos td small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 230px; }
+.tabela-precos td.num, .tabela-precos td:first-child, .tabela-precos .etiqueta { white-space: nowrap; }
+.regras-precos { margin: 0 0 1rem; padding-left: 1.2rem; color: var(--texto-2); font-size: 0.9rem; }
+.regras-precos li { margin: 0.25rem 0; }
 .campo textarea { resize: vertical; font: inherit; }
