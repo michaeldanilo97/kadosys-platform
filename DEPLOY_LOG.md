@@ -17,6 +17,48 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 222 - 2026-12-17
+
+**NeoCable Intelligence - Fase 1 (acesso, perfis, permissões e log)**
+
+Aplicação nova e isolada em `apps/neocable` (banco próprio
+`kadosys1_neo`; nenhuma outra aplicação foi alterada).
+
+- Login por **usuário ou e-mail**, com bloqueio de 15 min após 5 erros
+  (usuário e e-mail contam juntos) e mensagem genérica.
+- Recuperação de senha por e-mail (link de 1 hora, uso único).
+- Perfis Gestor (acesso total) e Usuário (acesso por permissão). As
+  permissões são conferidas no servidor: URL digitada direto e POST sem
+  permissão recebem 403, e todo POST exige token CSRF.
+- Cadastro de usuários com usuário de acesso, e-mail, setor, cargo e
+  telefone. Não deixa remover o último gestor nem desativar a si mesmo.
+- Log de operações: logins, acessos negados e alterações de usuários
+  (antes/depois).
+- Menu Comercial completo, com cada tela marcada pela fase em que será
+  entregue (sem dados fictícios). Logística aparece como "Em
+  desenvolvimento".
+- Tema escuro e claro, layout responsivo.
+- Estrutura do banco das Fases 2 a 4 já preparada em
+  `database/install.sql`, sem as regras comerciais ainda não confirmadas.
+
+**Configuração no cPanel (uma vez):**
+
+1. Domínios → criar o subdomínio `neo.kadosys.com.br` com raiz
+   `.../apps/neocable/public`.
+2. Bancos de dados MySQL → criar o banco `kadosys1_neo` e um usuário
+   próprio (ex.: `kadosys1_neo`) com todas as permissões **só nesse
+   banco**.
+3. Gerenciador de Arquivos → em `apps/neocable/config/` criar:
+   - `database.local.php`:
+     `<?php return ['username' => 'kadosys1_neo', 'password' => 'SENHA_DO_BANCO'];`
+   - `app.local.php`:
+     `<?php return ['setup_token' => 'UMA_FRASE_SECRETA_QUALQUER'];`
+4. Abrir `https://neo.kadosys.com.br/instalacao`, informar o token e os
+   dados do primeiro gestor. A tela cria as tabelas e some depois de
+   usada.
+
+---
+
 ## Ajuste 221 - 2026-12-16
 
 **KADOSYS Hub: concorrentes sempre encontrados (catálogo, EAN ou mais parecido) e acompanhados sozinhos**
