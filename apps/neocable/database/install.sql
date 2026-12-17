@@ -22,7 +22,7 @@
 -- opcionais (NULL) e estao comentadas.
 -- =====================================================================
 
-SET NAMES utf8mb4;
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
 -- FASE 1 - Acesso

@@ -1,0 +1,48 @@
+# Testes automatizados - NeoCable Intelligence
+
+Fase 7: testes das regras de importação, cálculo e acesso, com dados
+fictícios montados pelos próprios testes. Nenhum relatório real fica no
+repositório.
+
+## Como rodar
+
+Precisa de PHP 8.3 em linha de comando e de um banco MySQL/MariaDB **só de
+testes**. O nome do banco tem de terminar em `_teste`, porque ele é apagado e
+recriado a cada execução. Nunca use o banco de produção: o executor
+recusa qualquer outro nome.
+
+```bash
+NEO_TESTE_DB=kadosys1_neo_teste NEO_TESTE_USUARIO=usuario NEO_TESTE_SENHA=senha php tests/rodar.php
+```
+
+- `NEO_TESTE_HOST` (padrão `127.0.0.1`) e `NEO_TESTE_PORTA` (padrão `3306`)
+  são opcionais.
+- Para rodar só uma parte, passe um trecho do nome: `php tests/rodar.php ICMS`.
+- A saída lista `OK` ou `FALHA` por teste e termina com o total. O código de
+  saída é 0 só quando tudo passa.
+
+## O que é verificado (critérios de aceitação do projeto)
+
+| Critério | Testes |
+|---|---|
+| Importar os relatórios do UNO; estrutura errada recusada | `01_importacao`: coluna ausente, relatório trocado, número inválido |
+| Segunda importação sem duplicidade | `01_importacao`: mesmo arquivo, linhas em outra ordem, unicidade no banco, importações simultâneas |
+| Pedidos e notas com vários itens | `01_importacao`: pedido com 3 linhas (inclusive linha repetida), nota com 2 itens ligada ao pedido |
+| Atualização de pedidos | `02_atualizacao_icms`: divergência sem confirmação vira pendência; com confirmação atualiza o mesmo pedido e guarda o histórico |
+| ICMS identificado e coluna correta | `02_atualizacao_icms` e `04_precos`: 18/12/7/4/0%, arredondamento, casos ambíguos, EX = coluna EXP |
+| Dados não identificados geram alertas | ICMS, cliente, produto, competência sem tabela, tabela da nota divergente → Central de Pendências |
+| Clientes e grupos econômicos | `03_cadastros`: cliente sem cadastro, sem grupo, grupo vigente na data |
+| Frete na referência | `04_precos`: CIF com o % do cliente, FOB sem frete |
+| Histórico das tabelas preservado | `04_precos`: competências separadas, última versão da competência, reimportação recusada |
+| Dashboards consistentes | `05_bi_inteligencia`: regras dos indicadores, totais, MT e KG separados, região, períodos |
+| Cliente e grupo; comparação entre períodos | `05_bi_inteligencia`: comparativo de consumo, quedas e crescimentos |
+| Resumos baseados só nos dados | `05_bi_inteligencia`: números exatos e textos sem causas |
+| Permissões | `06_permissoes_isolamento`: toda rota interna exige login e permissão; edição não fica liberada só com "ver"; telas exclusivas do gestor |
+| Isolamento | `06_permissoes_isolamento`: banco, sessão e código separados das outras aplicações |
+
+## Conferência com os arquivos reais
+
+Os relatórios reais não entram no Git. Para conferir os cálculos com eles,
+importe-os num banco de testes e compare o resultado com um recálculo feito
+fora do sistema: quantidade de pedidos e itens, totais, alíquota de cada
+item, totais do BI e cada comparação de preço.
