@@ -178,7 +178,7 @@ a:hover { text-decoration: underline; }
 .botao-icone:hover { color: var(--texto); border-color: var(--borda-forte); }
 .menu-abrir { display: none; }
 
-.conteudo { padding: 2rem; max-width: 1320px; width: 100%; animation: surgir 0.35s ease both; }
+.conteudo { padding: 2rem; width: 100%; animation: surgir 0.35s ease both; }
 @keyframes surgir { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 .cartao { background: var(--superficie); border: 1px solid var(--borda); border-radius: 16px; padding: 1.5rem; box-shadow: var(--sombra); }
@@ -387,7 +387,7 @@ details.bloco[open] summary { margin-bottom: 0.8rem; }
 .filtros-bi .campo { min-width: 120px; }
 .kpis-bi { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-top: 1rem; }
 .kpi-volume { font-size: 1.05rem !important; white-space: normal !important; }
-.grafico { width: 100%; height: auto; display: block; }
+.grafico { width: 100%; max-width: 1400px; margin-inline: auto; height: auto; display: block; }
 .grafico .grade { stroke: var(--borda); stroke-width: 1; }
 .grafico .eixo { fill: var(--texto-3); font-size: 11px; }
 .grafico .linha { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
@@ -788,7 +788,6 @@ input.invalido, select.invalido { border-color: var(--perigo) !important; box-sh
 .proposta .tabela-wrap { overflow-x: auto; }
 .busca-preco { min-width: 0; }
 .busca-campo input { width: 100%; }
-.conteudo:has(> .proposta) { max-width: none; }
 .tabela-proposta { min-width: 1060px; }
 .tabela-proposta .col-desc { min-width: 160px; max-width: 260px; }
 .tabela-proposta .col-codigo input { min-width: 118px; }

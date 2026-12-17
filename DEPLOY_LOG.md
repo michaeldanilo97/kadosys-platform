@@ -17,6 +17,17 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 236 - 2026-12-17
+
+NeoCable - Conteudo ocupa a tela toda em monitores grandes.
+
+- Removido o limite de largura (1320px) da area de conteudo: em telas grandes
+  as paginas e a grade de modulos se espalham pela largura toda.
+- Grafico de evolucao mensal limitado a 1400px (centralizado) para nao ficar
+  gigante; o ultimo mes do eixo nao e mais cortado na borda.
+
+---
+
 ## Ajuste 235 - 2026-12-17
 
 NeoCable - Dashboard: atalho de periodo selecionado aparece marcado.
