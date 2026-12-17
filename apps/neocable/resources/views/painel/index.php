@@ -4,21 +4,10 @@ use Neo\Core\View;
 
 $base = $config['base_path'] ?? '';
 $primeiro = explode(' ', trim($usuario->nome))[0];
-$fases = [1 => 'Acesso e usuários', 2 => 'Clientes, grupos e produtos', 3 => 'Importação e pendências', 4 => 'Análise de preços', 5 => 'Dashboards', 6 => 'Inteligência Comercial', 7 => 'Refinamentos'];
 ?>
 <section class="saudacao">
     <h2>Olá, <?= View::e($primeiro) ?>.</h2>
-    <p>Este é o NeoCable Intelligence. Os módulos são liberados fase a fase, sempre com dados reais importados do UNO.</p>
-</section>
-
-<section class="cartao">
-    <h2>Andamento do projeto</h2>
-    <p class="sub">Fases 1 e 2 entregues: acesso e permissões; clientes, grupos econômicos, produtos e famílias. As próximas fases dependem da sua validação.</p>
-    <div class="fases">
-        <?php foreach ($fases as $n => $nome): ?>
-            <div class="fase-item<?= $n <= \Neo\Core\Menu::FASE_ATUAL ? ' atual' : '' ?>"><b>Fase <?= $n ?></b><?= View::e($nome) ?></div>
-        <?php endforeach; ?>
-    </div>
+    <p>Este é o NeoCable Intelligence: vendas, faturamento, preços e clientes com dados reais importados do UNO.</p>
 </section>
 
 <?php foreach ($modulos as $modulo): ?>

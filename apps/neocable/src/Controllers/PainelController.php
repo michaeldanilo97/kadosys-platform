@@ -10,7 +10,7 @@ use Neo\Core\Router;
 
 final class PainelController extends Controller
 {
-    /** Pagina inicial: o que o usuario pode acessar e o andamento das fases. */
+    /** Pagina inicial: o que o usuario pode acessar. */
     public function index(): void
     {
         $this->pagina('painel.index', 'Início', 'inicio', ['modulos' => Menu::doUsuario($this->usuario())]);
