@@ -60,6 +60,7 @@ final class ProdutoController extends Controller
             'alteracoes' => Alteracao::de('produto', (int) $produto['id'], 50),
             'familias' => array_column(array_map(static fn ($f) => ['id' => $f['id'], 'nome' => Familia::nome($f)], Familia::todas()), 'nome', 'id'),
             'podeExcluir' => Produto::podeExcluir((int) $produto['id']),
+            'precos' => $this->usuario()->pode('comercial.tabelas.ver') ? \Neo\Models\TabelaPreco::historicoProduto($produto['codigo_uno']) : null,
         ]);
     }
 
@@ -192,7 +193,7 @@ final class ProdutoController extends Controller
         $txt = fn (string $c): string => trim(preg_replace('/\s+/u', ' ', (string) $this->request->input($c, '')) ?? '');
         $bruto = [
             'codigo_uno' => $txt('codigo_uno'), 'descricao_tecnica' => $txt('descricao_tecnica'), 'descricao_comercial' => $txt('descricao_comercial'),
-            'unidade' => mb_strtoupper($txt('unidade')), 'tabela_preco_grupo' => $txt('tabela_preco_grupo'), 'familia_id' => $txt('familia_id'),
+            'unidade' => mb_strtoupper($txt('unidade')), 'tabela_preco_grupo' => $txt('tabela_preco_grupo'), 'secao' => $txt('secao'), 'familia_id' => $txt('familia_id'),
             'ativo' => (string) $this->request->input('ativo', '1') === '1' ? 1 : 0,
         ];
         $voltar = $atual === null ? '/comercial/produtos/novo' : '/comercial/produtos/' . $atual['id'] . '/editar';
@@ -212,7 +213,7 @@ final class ProdutoController extends Controller
             $erro('Escolha a unidade: MT ou KG.');
         }
 
-        if (mb_strlen($bruto['descricao_tecnica']) > 500 || mb_strlen($bruto['descricao_comercial']) > 500 || mb_strlen($bruto['tabela_preco_grupo']) > 160) {
+        if (mb_strlen($bruto['descricao_tecnica']) > 500 || mb_strlen($bruto['descricao_comercial']) > 500 || mb_strlen($bruto['tabela_preco_grupo']) > 160 || mb_strlen($bruto['secao']) > 60) {
             $erro('Descrições até 500 caracteres e agrupamento até 160.');
         }
 
@@ -233,6 +234,7 @@ final class ProdutoController extends Controller
             'descricao_comercial' => $bruto['descricao_comercial'] !== '' ? $bruto['descricao_comercial'] : null,
             'unidade' => $bruto['unidade'],
             'tabela_preco_grupo' => $bruto['tabela_preco_grupo'] !== '' ? $bruto['tabela_preco_grupo'] : null,
+            'secao' => $bruto['secao'] !== '' ? $bruto['secao'] : null,
             'familia_id' => $familiaId,
             'ativo' => (bool) $bruto['ativo'],
         ];

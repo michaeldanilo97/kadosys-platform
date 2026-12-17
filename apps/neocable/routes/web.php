@@ -14,6 +14,9 @@ use Neo\Controllers\AuthController;
 use Neo\Controllers\ClienteController;
 use Neo\Controllers\FamiliaController;
 use Neo\Controllers\GrupoController;
+use Neo\Controllers\ImportacaoController;
+use Neo\Controllers\PendenciaController;
+use Neo\Controllers\TabelaPrecoController;
 use Neo\Controllers\ProdutoController;
 use Neo\Controllers\InstalacaoController;
 use Neo\Controllers\PainelController;
@@ -91,6 +94,29 @@ $router->get('/comercial/familias/{id}', [FamiliaController::class, 'ver'], $ver
 $router->post('/comercial/familias/{id}', [FamiliaController::class, 'renomear'], $ver('produtos.editar'));
 $router->post('/comercial/familias/{id}/foto', [FamiliaController::class, 'enviarFoto'], $ver('produtos.editar'));
 $router->post('/comercial/familias/{id}/foto/remover', [FamiliaController::class, 'removerFoto'], $ver('produtos.editar'));
+
+// --- Fase 3: importacoes ------------------------------------------------
+$router->get('/comercial/importacao', [ImportacaoController::class, 'index'], $ver('importar'));
+$router->post('/comercial/importacao', [ImportacaoController::class, 'analisar'], $ver('importar'));
+$router->get('/comercial/importacao/{token}', [ImportacaoController::class, 'previa'], $ver('importar'));
+$router->post('/comercial/importacao/{token}', [ImportacaoController::class, 'confirmar'], $ver('importar'));
+$router->post('/comercial/importacao/{token}/cancelar', [ImportacaoController::class, 'cancelar'], $ver('importar'));
+$router->get('/comercial/importacoes', [ImportacaoController::class, 'historico'], $ver('importacoes.ver'));
+$router->get('/comercial/importacoes/{id}', [ImportacaoController::class, 'ver'], $ver('importacoes.ver'));
+$router->get('/comercial/regras', [ImportacaoController::class, 'regras'], [AuthMiddleware::class, 'gestor']);
+$router->post('/comercial/regras', [ImportacaoController::class, 'salvarRegras'], [AuthMiddleware::class, 'gestor']);
+
+$router->get('/comercial/pendencias', [PendenciaController::class, 'index'], $ver('pendencias.ver'));
+$router->get('/comercial/pendencias/{id}', [PendenciaController::class, 'ver'], $ver('pendencias.ver'));
+$router->post('/comercial/pendencias/{id}', [PendenciaController::class, 'tratar'], $ver('pendencias.tratar'));
+
+$router->get('/comercial/tabelas', [TabelaPrecoController::class, 'index'], $ver('tabelas.ver'));
+$router->post('/comercial/tabelas/importar', [TabelaPrecoController::class, 'analisar'], $ver('tabelas.importar'));
+$router->get('/comercial/tabelas/importar/{token}', [TabelaPrecoController::class, 'previa'], $ver('tabelas.importar'));
+$router->post('/comercial/tabelas/importar/{token}', [TabelaPrecoController::class, 'confirmar'], $ver('tabelas.importar'));
+$router->post('/comercial/tabelas/importar/{token}/cancelar', [TabelaPrecoController::class, 'cancelar'], $ver('tabelas.importar'));
+$router->get('/comercial/tabelas/comparar', [TabelaPrecoController::class, 'comparar'], $ver('tabelas.ver'));
+$router->get('/comercial/tabelas/{id}', [TabelaPrecoController::class, 'ver'], $ver('tabelas.ver'));
 
 // Logistica (em desenvolvimento)
 $router->get('/logistica', [PainelController::class, 'logistica'], [AuthMiddleware::class]);

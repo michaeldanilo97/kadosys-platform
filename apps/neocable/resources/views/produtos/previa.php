@@ -2,10 +2,12 @@
 use Neo\Core\Formato;
 use Neo\Core\ImportadorCadastroProdutos as Imp;
 use Neo\Core\View;
+use Neo\Models\Familia;
 
 $base = $config['base_path'] ?? '';
 $a = $analise;
-$fmt = static fn (mixed $v): string => $v === null ? '—' : (is_array($v) ? implode(' / ', $v) : (string) $v);
+$nomeFamilia = static fn (array $f): string => Familia::nome(['nome_exibicao' => null, 'secao' => $f[0], 'subgrupo' => $f[1], 'subgrupo_02' => $f[2]]);
+$fmt = static fn (mixed $v): string => $v === null ? '—' : (is_array($v) ? $nomeFamilia($v) : (string) $v);
 $n = static fn (array $lista): int => count($lista);
 ?>
 <p><a href="<?= $base ?>/comercial/produtos/importar">‹ Importar cadastro</a></p>
@@ -79,8 +81,8 @@ $n = static fn (array $lista): int => count($lista);
     <?php if ($a['familias_novas'] !== []): ?>
         <details class="bloco">
             <summary>Famílias que serão criadas (<?= $n($a['familias_novas']) ?>)</summary>
-            <p class="sub">Seção / Subgrupo / Subgrupo 02, como estão na planilha.</p>
-            <div class="secoes"><?php foreach ($a['familias_novas'] as $f): ?><span class="etiqueta"><?= View::e(implode(' / ', $f)) ?></span><?php endforeach; ?></div>
+            <p class="sub">Família = Subgrupo 02; no subgrupo NU, Subgrupo 02 + Seção.</p>
+            <div class="secoes"><?php foreach ($a['familias_novas'] as $f): ?><span class="etiqueta"><?= View::e($nomeFamilia($f)) ?></span><?php endforeach; ?></div>
         </details>
     <?php endif; ?>
 

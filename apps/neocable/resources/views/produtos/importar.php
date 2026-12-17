@@ -13,7 +13,8 @@ $abaAtiva = 'importar';
     <p class="sub">Envie a planilha da tabela de produtos (aba "TABELA DE PREÇOS"). Nada é gravado antes da prévia e da sua confirmação.</p>
     <ul class="lista-check" style="margin-bottom:1.2rem">
         <li>Lê Código UNO, descrição técnica, unidade (MT/KG), agrupamento (TABELA PRECO), SECAO, SUBGRUPO e SUBGRUPO 02.</li>
-        <li>Os <strong>preços</strong> da planilha não são gravados agora: a importação de preços por competência é da Fase 3.</li>
+        <li>Família = Subgrupo 02; no subgrupo NU, Subgrupo 02 + Seção (NU CA, NU CAA...).</li>
+        <li>Os <strong>preços</strong> não são gravados aqui: use <a href="<?= $base ?>/comercial/tabelas">Tabelas de preços</a> (por competência).</li>
         <li>Código repetido com dados diferentes não é gravado e aparece na prévia para conferência.</li>
         <li>Produto já cadastrado com dados diferentes só é atualizado se você marcar na prévia.</li>
         <li>Nenhum produto é excluído ou desativado pela importação.</li>

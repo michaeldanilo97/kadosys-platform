@@ -166,7 +166,14 @@ final class Cliente
                 self::novoPeriodo($pdo, 'cliente_frete_historico', 'percentual_frete', $id, $d['percentual_frete'], $usuarioId);
             }
 
-            return Alteracao::registrar('cliente', $id, self::comparavel($atual), self::comparavel($d), 'manual', $usuarioId);
+            $alterados = Alteracao::registrar('cliente', $id, self::comparavel($atual), self::comparavel($d), 'manual', $usuarioId);
+
+            // Cliente criado por importacao: a pendencia fecha quando o cadastro fica completo.
+            if (self::statusCadastro($d) === 'completo') {
+                Pendencia::resolverAutomatico('cliente_nao_cadastrado', 'cliente:' . $d['codigo_uno'], 'Cadastro do cliente completado (CNPJ, grupo econômico e % de frete).', $usuarioId);
+            }
+
+            return $alterados;
         });
     }
 

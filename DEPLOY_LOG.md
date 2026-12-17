@@ -17,6 +17,39 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 225 - 2026-12-17
+
+**NeoCable Intelligence - Fase 3 (importações) + nova regra de família**
+
+- **Banco atualizado sozinho:** na primeira página aberta depois do
+  deploy, o sistema aplica `002_familias_subgrupo02.sql` e
+  `003_fase3_importacoes.sql`. Não precisa rodar nada no cPanel.
+- **Família (regra da Neocable):** família = Subgrupo 02; no subgrupo NU,
+  Subgrupo 02 + Seção (NU CA, NU CAA, NU CAL, NU ACAR). As 71 famílias
+  antigas viram 13; os produtos são remanejados e a Seção (bitola) passa
+  a ficar no próprio produto. Fotos de família antigas vão para a nova.
+- **Importação de dados:** Relatório de Venda (pedidos) e Relatório de
+  Notas, em CSV ou XLSX, com validação de estrutura, prévia e
+  confirmação. Duplicidade por impressão digital do arquivo + documento
+  + assinatura de cada linha (sem depender da ordem). Reimportar ignora o
+  que já existe; documento que voltou diferente aparece campo a campo e
+  só é atualizado se marcado (com histórico), senão vira pendência.
+- **ICMS** identificado na importação pela regra exata (0/4/7/12/18%),
+  sem aproximação; sem correspondência = pendência.
+- **Clientes novos** entram provisórios (sem grupo/CNPJ/frete) + pendência,
+  que fecha sozinha quando o cadastro é completado. Produto inexistente
+  gera pendência e é ligado quando cadastrado.
+- **Tabelas de preços** por competência, com versões preservadas,
+  preço exato da planilha, consulta, "sem preço por alíquota",
+  comparação entre versões e histórico de preço no produto.
+- **Central de pendências**, **Histórico de importações** e tela do
+  gestor para escolher quais situações/NOPs contam nos indicadores
+  (nada conta por padrão).
+- Se o upload falhar por tamanho, a mensagem mostra o limite do PHP do
+  servidor (o Relatório de Venda tem cerca de 2,6 MB).
+
+---
+
 ## Ajuste 224 - 2026-12-17
 
 **NeoCable Intelligence - Fase 2 (clientes, grupos, produtos e famílias)**

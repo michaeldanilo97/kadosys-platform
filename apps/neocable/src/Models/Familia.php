@@ -37,6 +37,24 @@ final class Familia
         return $id !== false ? (int) $id : null;
     }
 
+    /**
+     * Chave da familia pela regra da Neocable: SUBGRUPO 02; quando o
+     * SUBGRUPO e NU, SUBGRUPO 02 + SECAO. null = dados insuficientes.
+     * @return array{0:string, 1:string, 2:string}|null [secao, subgrupo, subgrupo_02]
+     */
+    public static function chaveDe(string $secao, string $subgrupo, string $subgrupo02): ?array
+    {
+        if ($subgrupo === '' || $subgrupo02 === '') {
+            return null;
+        }
+
+        if (mb_strtoupper($subgrupo) === 'NU') {
+            return $secao === '' ? null : [$secao, $subgrupo, $subgrupo02];
+        }
+
+        return ['', $subgrupo, $subgrupo02];
+    }
+
     public static function find(int $id): ?array
     {
         $stmt = Database::connection()->prepare('SELECT * FROM familias WHERE id = ?');
@@ -50,7 +68,7 @@ final class Familia
     {
         return Database::connection()->query(
             'SELECT f.*, COUNT(p.id) AS produtos FROM familias f LEFT JOIN produtos p ON p.familia_id = f.id AND p.ativo = 1
-             GROUP BY f.id ORDER BY f.subgrupo, f.subgrupo_02, f.secao + 0, f.secao'
+             GROUP BY f.id ORDER BY f.subgrupo, f.subgrupo_02, f.secao'
         )->fetchAll();
     }
 
@@ -149,14 +167,10 @@ final class Familia
             return (string) $f['nome_exibicao'];
         }
 
-        $partes = [$f['subgrupo']];
+        // Regra da Neocable: familia = SUBGRUPO 02; no NU, + SECAO.
+        // Linhas de produto trazem a secao da familia como familia_secao.
+        $secao = array_key_exists('familia_secao', $f) ? $f['familia_secao'] : $f['secao'];
 
-        if ($f['subgrupo_02'] !== $f['subgrupo']) {
-            $partes[] = $f['subgrupo_02'];
-        }
-
-        $partes[] = 'Seção ' . $f['secao'];
-
-        return implode(' · ', $partes);
+        return trim($f['subgrupo_02'] . ' ' . $secao);
     }
 }
