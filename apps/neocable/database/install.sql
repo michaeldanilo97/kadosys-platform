@@ -1,0 +1,431 @@
+-- =====================================================================
+-- NeoCable Intelligence - estrutura do banco (kadosys1_neo)
+-- =====================================================================
+-- Banco PROPRIO da Neocable, separado das demais aplicacoes Kadosys.
+-- Pode ser executado mais de uma vez (CREATE TABLE IF NOT EXISTS).
+-- A tela /instalacao executa este arquivo e cria o primeiro gestor.
+--
+-- FASE 1 (implementada): usuarios, permissoes, recuperacao de senha,
+-- tentativas de login e log de operacoes.
+--
+-- FASES 2 a 4 (estrutura preparada, regras ainda NAO implementadas):
+-- as tabelas ja existem para validar o modelo, mas nenhuma regra
+-- comercial pendente de confirmacao foi assumida. Colunas que dependem
+-- dessas regras sao opcionais (NULL) e estao comentadas.
+-- =====================================================================
+
+SET NAMES utf8mb4;
+
+-- ---------------------------------------------------------------------
+-- FASE 1 - Acesso
+-- ---------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS usuarios (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(120) NOT NULL,
+    login VARCHAR(60) NOT NULL,
+    email VARCHAR(190) NOT NULL,
+    setor VARCHAR(80) NULL,
+    cargo VARCHAR(80) NULL,
+    telefone VARCHAR(30) NULL,
+    senha_hash VARCHAR(255) NOT NULL,
+    perfil ENUM('gestor', 'usuario') NOT NULL DEFAULT 'usuario',
+    ativo TINYINT(1) NOT NULL DEFAULT 1,
+    ultimo_acesso_em DATETIME NULL,
+    criado_por INT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY usuarios_login_unique (login),
+    UNIQUE KEY usuarios_email_unique (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Permissoes liberadas para cada USUARIO (o gestor tem todas). As chaves
+-- validas estao em Neo\Core\Permissoes::CATALOGO.
+CREATE TABLE IF NOT EXISTS usuario_permissoes (
+    usuario_id INT UNSIGNED NOT NULL,
+    permissao VARCHAR(60) NOT NULL,
+    concedida_por INT UNSIGNED NULL,
+    concedida_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (usuario_id, permissao),
+    CONSTRAINT usuario_permissoes_usuario_fk FOREIGN KEY (usuario_id) REFERENCES usuarios (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS recuperacoes_senha (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    usuario_id INT UNSIGNED NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    expira_em DATETIME NOT NULL,
+    usado_em DATETIME NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY recuperacoes_senha_token_unique (token_hash),
+    CONSTRAINT recuperacoes_senha_usuario_fk FOREIGN KEY (usuario_id) REFERENCES usuarios (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Protecao contra tentativa de senha (bloqueio temporario). A chave e
+-- 'u:<id>' quando o usuario existe (usuario e e-mail contam juntos) ou
+-- o texto digitado quando nao existe.
+CREATE TABLE IF NOT EXISTS tentativas_login (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    chave VARCHAR(190) NOT NULL,
+    ip VARCHAR(45) NOT NULL,
+    sucesso TINYINT(1) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY tentativas_login_chave_index (chave, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Rastreabilidade: quem fez o que e quando (login, usuarios,
+-- permissoes, acessos negados; nas proximas fases: importacoes,
+-- cadastros e tratamento de pendencias).
+CREATE TABLE IF NOT EXISTS log_operacoes (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    usuario_id INT UNSIGNED NULL,
+    acao VARCHAR(60) NOT NULL,
+    alvo VARCHAR(120) NULL,
+    detalhes JSON NULL,
+    ip VARCHAR(45) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY log_operacoes_usuario_index (usuario_id, created_at),
+    KEY log_operacoes_acao_index (acao, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- FASE 2 - Cadastros (estrutura preparada)
+-- ---------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS grupos_economicos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(120) NOT NULL,
+    ativo TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY grupos_economicos_nome_unique (nome)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Cliente identificado pelo Codigo UNO. Clientes vindos de uma
+-- importacao entram como cadastro_status = 'provisorio' (sem grupo,
+-- CNPJ ou frete atribuidos automaticamente) e geram pendencia para o
+-- gestor completar.
+CREATE TABLE IF NOT EXISTS clientes (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    codigo_uno VARCHAR(30) NOT NULL,
+    cnpj CHAR(14) NULL,
+    razao_social VARCHAR(190) NOT NULL,
+    nome_fantasia VARCHAR(190) NULL,
+    grupo_economico_id INT UNSIGNED NULL,
+    cidade VARCHAR(120) NULL,
+    uf CHAR(2) NULL,
+    -- % de frete do cliente (ex.: 5.0000 = 5%). NULL = nao informado.
+    -- O uso por modalidade (CIF/FOB) ainda sera definido (Fase 4).
+    percentual_frete DECIMAL(7,4) NULL,
+    aliquota_contingencia DECIMAL(5,2) NULL,
+    cadastro_status ENUM('provisorio', 'completo') NOT NULL DEFAULT 'provisorio',
+    ativo TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY clientes_codigo_uno_unique (codigo_uno),
+    KEY clientes_grupo_index (grupo_economico_id),
+    CONSTRAINT clientes_grupo_fk FOREIGN KEY (grupo_economico_id) REFERENCES grupos_economicos (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Historico de associacao cliente x grupo: trocar o grupo nao muda
+-- o grupo da epoca dos documentos antigos.
+CREATE TABLE IF NOT EXISTS cliente_grupo_historico (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    cliente_id INT UNSIGNED NOT NULL,
+    grupo_economico_id INT UNSIGNED NULL,
+    vigente_desde DATETIME NOT NULL,
+    vigente_ate DATETIME NULL,
+    alterado_por INT UNSIGNED NULL,
+    KEY cliente_grupo_historico_cliente_index (cliente_id, vigente_desde),
+    CONSTRAINT cliente_grupo_historico_cliente_fk FOREIGN KEY (cliente_id) REFERENCES clientes (id) ON DELETE CASCADE,
+    CONSTRAINT cliente_grupo_historico_grupo_fk FOREIGN KEY (grupo_economico_id) REFERENCES grupos_economicos (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Familia = combinacao SECAO / SUBGRUPO / SUBGRUPO 02 da tabela de
+-- produtos. A foto e enviada depois pela Neocable (imagem propria).
+CREATE TABLE IF NOT EXISTS familias (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    secao VARCHAR(60) NOT NULL,
+    subgrupo VARCHAR(120) NOT NULL,
+    subgrupo_02 VARCHAR(120) NOT NULL,
+    nome_exibicao VARCHAR(160) NULL,
+    foto_arquivo VARCHAR(255) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY familias_unique (secao, subgrupo, subgrupo_02)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Produto identificado pelo Codigo UNO. A unidade (MT ou KG) vem da
+-- tabela de produtos e e usada para validar a quantidade dos relatorios.
+CREATE TABLE IF NOT EXISTS produtos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    codigo_uno VARCHAR(40) NOT NULL,
+    descricao_tecnica VARCHAR(255) NULL,
+    descricao_comercial VARCHAR(255) NULL,
+    unidade ENUM('MT', 'KG') NULL,
+    tabela_preco_grupo VARCHAR(160) NULL,
+    familia_id INT UNSIGNED NULL,
+    cadastro_status ENUM('provisorio', 'completo') NOT NULL DEFAULT 'provisorio',
+    ativo TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY produtos_codigo_uno_unique (codigo_uno),
+    KEY produtos_familia_index (familia_id),
+    CONSTRAINT produtos_familia_fk FOREIGN KEY (familia_id) REFERENCES familias (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- FASE 3 - Importacoes (estrutura preparada)
+-- ---------------------------------------------------------------------
+
+-- Cada envio de arquivo. arquivo_hash (SHA-256 do arquivo) identifica
+-- reenvio do mesmo arquivo; nao e UNIQUE de proposito: reimportar e
+-- permitido e mostra o que foi ignorado como duplicado.
+CREATE TABLE IF NOT EXISTS importacoes (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tipo ENUM('vendas', 'notas', 'tabela_precos') NOT NULL,
+    arquivo_nome VARCHAR(255) NOT NULL,
+    arquivo_hash CHAR(64) NOT NULL,
+    status ENUM('analisando', 'aguardando_confirmacao', 'gravando', 'concluida', 'cancelada', 'erro') NOT NULL DEFAULT 'analisando',
+    linhas_analisadas INT UNSIGNED NOT NULL DEFAULT 0,
+    novos INT UNSIGNED NOT NULL DEFAULT 0,
+    duplicados_ignorados INT UNSIGNED NOT NULL DEFAULT 0,
+    atualizados INT UNSIGNED NOT NULL DEFAULT 0,
+    com_pendencia INT UNSIGNED NOT NULL DEFAULT 0,
+    erros INT UNSIGNED NOT NULL DEFAULT 0,
+    resumo JSON NULL,
+    usuario_id INT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    concluida_em DATETIME NULL,
+    KEY importacoes_hash_index (arquivo_hash),
+    KEY importacoes_tipo_index (tipo, created_at),
+    CONSTRAINT importacoes_usuario_fk FOREIGN KEY (usuario_id) REFERENCES usuarios (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Situacoes de pedido e NOPs que contam nos indicadores: configuraveis
+-- pelo gestor. Nada entra por padrao (conta = 0 ate o gestor marcar).
+CREATE TABLE IF NOT EXISTS regras_indicadores (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tipo ENUM('situacao_pedido', 'nop') NOT NULL,
+    valor VARCHAR(60) NOT NULL,
+    conta_nos_indicadores TINYINT(1) NOT NULL DEFAULT 0,
+    descricao VARCHAR(190) NULL,
+    atualizado_por INT UNSIGNED NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY regras_indicadores_unique (tipo, valor)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Pedido (Relatorio de Venda), identificado pelo Cod Pedido do UNO.
+-- Cabecalho repetido em todas as linhas do relatorio: cliente, datas,
+-- situacao, vendedor, frete e condicao de pagamento.
+-- Nao guardamos nome/e-mail do contato do comprador (dado pessoal que
+-- os indicadores nao usam).
+CREATE TABLE IF NOT EXISTS pedidos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    codigo_uno VARCHAR(30) NOT NULL,
+    cliente_id INT UNSIGNED NOT NULL,
+    -- grupo do cliente no momento da importacao (historico preservado)
+    grupo_economico_id INT UNSIGNED NULL,
+    uf_cliente CHAR(2) NULL,
+    pedido_comprador VARCHAR(60) NULL,
+    vendedor VARCHAR(120) NULL,
+    situacao VARCHAR(60) NULL,
+    tipo_frete VARCHAR(30) NULL,
+    condicao_pagamento VARCHAR(60) NULL,
+    transportadora VARCHAR(190) NULL,
+    data_abertura DATETIME NULL,
+    data_comprometida DATE NULL,
+    importacao_id INT UNSIGNED NULL,
+    atualizado_por_importacao_id INT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY pedidos_codigo_uno_unique (codigo_uno),
+    KEY pedidos_cliente_index (cliente_id, data_abertura),
+    KEY pedidos_abertura_index (data_abertura),
+    CONSTRAINT pedidos_cliente_fk FOREIGN KEY (cliente_id) REFERENCES clientes (id),
+    CONSTRAINT pedidos_grupo_fk FOREIGN KEY (grupo_economico_id) REFERENCES grupos_economicos (id) ON DELETE SET NULL,
+    CONSTRAINT pedidos_importacao_fk FOREIGN KEY (importacao_id) REFERENCES importacoes (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Linha do pedido. O relatorio nao traz numero do item e o mesmo
+-- produto aparece varias vezes no mesmo pedido (1.007 casos no arquivo
+-- analisado). Identificacao SEM depender da ordem do arquivo:
+--   assinatura = SHA-256 dos campos normalizados da linha;
+--   ocorrencia = 1, 2, ... para linhas com a mesma assinatura no
+--                mesmo pedido (linhas 100% iguais).
+-- Na reimportacao, o conjunto de assinaturas do pedido no arquivo e
+-- comparado com o do banco: igual = ignorado; diferente = divergencia
+-- apresentada para revisao (nada e sobrescrito sem confirmacao).
+CREATE TABLE IF NOT EXISTS pedido_itens (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    pedido_id INT UNSIGNED NOT NULL,
+    produto_id INT UNSIGNED NOT NULL,
+    assinatura CHAR(64) NOT NULL,
+    ocorrencia SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+    quantidade DECIMAL(15,3) NOT NULL,
+    preco_sem_ipi DECIMAL(15,4) NOT NULL,
+    preco_com_ipi DECIMAL(15,4) NULL,
+    total_sem_ipi DECIMAL(15,2) NOT NULL,
+    total_com_ipi DECIMAL(15,2) NULL,
+    desconto DECIMAL(15,2) NULL,
+    percentual_desconto DECIMAL(7,4) NULL,
+    valor_icms DECIMAL(15,2) NULL,
+    valor_ipi DECIMAL(15,2) NULL,
+    valor_pis DECIMAL(15,2) NULL,
+    valor_cofins DECIMAL(15,2) NULL,
+    comissao DECIMAL(15,2) NULL,
+    peso_liquido DECIMAL(15,3) NULL,
+    data_entrega_solicitada DATE NULL,
+    observacao VARCHAR(500) NULL,
+    -- Fase 4: aliquota identificada pela regra exata
+    -- arredondar(total_sem_ipi x aliquota, 2) = valor_icms.
+    aliquota_icms DECIMAL(5,2) NULL,
+    aliquota_status ENUM('nao_calculada', 'identificada', 'nao_identificada') NOT NULL DEFAULT 'nao_calculada',
+    importacao_id INT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY pedido_itens_unique (pedido_id, assinatura, ocorrencia),
+    KEY pedido_itens_produto_index (produto_id),
+    CONSTRAINT pedido_itens_pedido_fk FOREIGN KEY (pedido_id) REFERENCES pedidos (id) ON DELETE CASCADE,
+    CONSTRAINT pedido_itens_produto_fk FOREIGN KEY (produto_id) REFERENCES produtos (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Nota fiscal. Chave documental: estabelecimento emissor + serie +
+-- numero. O relatorio atual nao traz CNPJ emissor nem serie: ficam
+-- vazios ('' = nao informado), sem inventar valor, e a chave ja esta
+-- pronta para quando vierem.
+CREATE TABLE IF NOT EXISTS notas (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    emitente_cnpj VARCHAR(14) NOT NULL DEFAULT '',
+    serie VARCHAR(5) NOT NULL DEFAULT '',
+    numero VARCHAR(20) NOT NULL,
+    pedido_codigo_uno VARCHAR(30) NULL,
+    pedido_id INT UNSIGNED NULL,
+    cliente_id INT UNSIGNED NOT NULL,
+    grupo_economico_id INT UNSIGNED NULL,
+    nop VARCHAR(10) NULL,
+    tabela_precos_informada VARCHAR(60) NULL,
+    vendedor VARCHAR(190) NULL,
+    cidade VARCHAR(120) NULL,
+    uf CHAR(2) NULL,
+    data_abertura DATE NULL,
+    data_faturamento DATE NULL,
+    transportadora VARCHAR(190) NULL,
+    importacao_id INT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY notas_chave_documental_unique (emitente_cnpj, serie, numero),
+    KEY notas_pedido_index (pedido_id),
+    KEY notas_cliente_index (cliente_id, data_faturamento),
+    KEY notas_faturamento_index (data_faturamento),
+    CONSTRAINT notas_pedido_fk FOREIGN KEY (pedido_id) REFERENCES pedidos (id) ON DELETE SET NULL,
+    CONSTRAINT notas_cliente_fk FOREIGN KEY (cliente_id) REFERENCES clientes (id),
+    CONSTRAINT notas_grupo_fk FOREIGN KEY (grupo_economico_id) REFERENCES grupos_economicos (id) ON DELETE SET NULL,
+    CONSTRAINT notas_importacao_fk FOREIGN KEY (importacao_id) REFERENCES importacoes (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Linha da nota: mesma estrategia de assinatura + ocorrencia.
+-- No relatorio analisado: "Preco Venda" e o preco unitario e
+-- "Preco Sem(IPI)" e igual ao "VL Total da NF" da linha (valor total) -
+-- os nomes das colunas do UNO nao correspondem ao conteudo e isso sera
+-- confirmado antes da Fase 3.
+CREATE TABLE IF NOT EXISTS nota_itens (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nota_id INT UNSIGNED NOT NULL,
+    produto_id INT UNSIGNED NOT NULL,
+    assinatura CHAR(64) NOT NULL,
+    ocorrencia SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+    quantidade DECIMAL(15,3) NOT NULL,
+    preco_unitario DECIMAL(15,4) NULL,
+    valor_total DECIMAL(15,2) NULL,
+    valor_tabela_informado DECIMAL(15,4) NULL,
+    frete DECIMAL(15,2) NULL,
+    frete_incluso VARCHAR(20) NULL,
+    especie VARCHAR(30) NULL,
+    volumes INT UNSIGNED NULL,
+    peso_bruto DECIMAL(15,3) NULL,
+    comissao DECIMAL(15,2) NULL,
+    -- Fase 4: origem da aliquota da nota ainda a definir (o relatorio de
+    -- notas nao tem Valor ICMS).
+    aliquota_icms DECIMAL(5,2) NULL,
+    aliquota_origem VARCHAR(30) NULL,
+    aliquota_status ENUM('nao_calculada', 'identificada', 'nao_identificada') NOT NULL DEFAULT 'nao_calculada',
+    importacao_id INT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY nota_itens_unique (nota_id, assinatura, ocorrencia),
+    KEY nota_itens_produto_index (produto_id),
+    CONSTRAINT nota_itens_nota_fk FOREIGN KEY (nota_id) REFERENCES notas (id) ON DELETE CASCADE,
+    CONSTRAINT nota_itens_produto_fk FOREIGN KEY (produto_id) REFERENCES produtos (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tabela de precos mensal: cada importacao vira uma versao preservada
+-- (competencia + data de importacao). Regra de vigencia: a definir
+-- antes da Fase 4 (vigencia_inicio fica opcional ate la).
+CREATE TABLE IF NOT EXISTS tabelas_preco (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    competencia CHAR(7) NOT NULL,
+    vigencia_inicio DATE NULL,
+    importacao_id INT UNSIGNED NULL,
+    observacao VARCHAR(255) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY tabelas_preco_competencia_index (competencia),
+    CONSTRAINT tabelas_preco_importacao_fk FOREIGN KEY (importacao_id) REFERENCES importacoes (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Um preco por produto e coluna. coluna: '18', '12', '7', '4' ou 'EXP'
+-- (o significado de EXP ainda sera validado). Preco 0 na planilha =
+-- sem preco: nao e gravado.
+CREATE TABLE IF NOT EXISTS tabela_preco_itens (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tabela_preco_id INT UNSIGNED NOT NULL,
+    produto_id INT UNSIGNED NOT NULL,
+    coluna ENUM('18', '12', '7', '4', 'EXP') NOT NULL,
+    preco DECIMAL(18,8) NOT NULL,
+    UNIQUE KEY tabela_preco_itens_unique (tabela_preco_id, produto_id, coluna),
+    KEY tabela_preco_itens_produto_index (produto_id),
+    CONSTRAINT tabela_preco_itens_tabela_fk FOREIGN KEY (tabela_preco_id) REFERENCES tabelas_preco (id) ON DELETE CASCADE,
+    CONSTRAINT tabela_preco_itens_produto_fk FOREIGN KEY (produto_id) REFERENCES produtos (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Historico de alteracoes de registros (antes x depois de cada campo),
+-- inclusive atualizacoes controladas vindas de reimportacao.
+CREATE TABLE IF NOT EXISTS alteracoes (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    entidade VARCHAR(40) NOT NULL,
+    entidade_id INT UNSIGNED NOT NULL,
+    campo VARCHAR(60) NOT NULL,
+    valor_anterior TEXT NULL,
+    valor_novo TEXT NULL,
+    origem ENUM('manual', 'importacao') NOT NULL,
+    importacao_id INT UNSIGNED NULL,
+    usuario_id INT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY alteracoes_entidade_index (entidade, entidade_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Central de Pendencias.
+CREATE TABLE IF NOT EXISTS pendencias (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tipo ENUM(
+        'icms_nao_identificado', 'produto_nao_localizado', 'cliente_nao_cadastrado',
+        'grupo_nao_associado', 'dados_inconsistentes', 'documento_sem_identificacao',
+        'preco_referencia_ausente', 'erro_leitura', 'unidade_incompativel', 'divergencia_reimportacao'
+    ) NOT NULL,
+    status ENUM('pendente', 'em_analise', 'resolvido', 'descartado') NOT NULL DEFAULT 'pendente',
+    documento VARCHAR(60) NULL,
+    cliente_id INT UNSIGNED NULL,
+    produto_id INT UNSIGNED NULL,
+    valor DECIMAL(15,2) NULL,
+    descricao TEXT NOT NULL,
+    dados JSON NULL,
+    importacao_id INT UNSIGNED NULL,
+    responsavel_id INT UNSIGNED NULL,
+    justificativa TEXT NULL,
+    resolvido_em DATETIME NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY pendencias_status_index (status, tipo),
+    KEY pendencias_importacao_index (importacao_id),
+    CONSTRAINT pendencias_cliente_fk FOREIGN KEY (cliente_id) REFERENCES clientes (id) ON DELETE SET NULL,
+    CONSTRAINT pendencias_produto_fk FOREIGN KEY (produto_id) REFERENCES produtos (id) ON DELETE SET NULL,
+    CONSTRAINT pendencias_importacao_fk FOREIGN KEY (importacao_id) REFERENCES importacoes (id) ON DELETE SET NULL,
+    CONSTRAINT pendencias_responsavel_fk FOREIGN KEY (responsavel_id) REFERENCES usuarios (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

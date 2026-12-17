@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Neo\Core;
+
+use Neo\Models\Usuario;
+
+/**
+ * Menu lateral. Cada item declara a permissao exigida (a mesma checada
+ * na rota) e a fase do projeto em que sera entregue. Itens ainda nao
+ * entregues abrem uma pagina "em construcao" (sem dados ficticios).
+ */
+final class Menu
+{
+    /** @var array<string, array{titulo:string, itens:array<string, array{rotulo:string, url:string, perm:?string, icone:string, fase:int, descricao:string}>, em_desenvolvimento?:bool}> */
+    public const MODULOS = [
+        'comercial' => [
+            'titulo' => 'Comercial',
+            'itens' => [
+                'dashboard' => ['rotulo' => 'Dashboard gerencial', 'url' => '/comercial/dashboard', 'perm' => 'comercial.dashboard', 'icone' => 'grafico', 'fase' => 5, 'descricao' => 'Indicadores de vendas e faturamento, evolução mensal, comparação anual e mapa por estado.'],
+                'vendas' => ['rotulo' => 'Análise de vendas', 'url' => '/comercial/vendas', 'perm' => 'comercial.vendas', 'icone' => 'carrinho', 'fase' => 5, 'descricao' => 'Pedidos emitidos por período, cliente, grupo, estado, produto e vendedor.'],
+                'faturamento' => ['rotulo' => 'Análise de faturamento', 'url' => '/comercial/faturamento', 'perm' => 'comercial.faturamento', 'icone' => 'nota', 'fase' => 5, 'descricao' => 'Notas fiscais faturadas e diferença entre pedidos emitidos e faturados.'],
+                'precos' => ['rotulo' => 'Análise de preços', 'url' => '/comercial/precos', 'perm' => 'comercial.precos', 'icone' => 'balanca', 'fase' => 4, 'descricao' => 'Tabela x Venda, Tabela x Faturamento e Venda x Faturamento, com ICMS identificado e frete do cliente.'],
+                'inteligencia' => ['rotulo' => 'Inteligência Comercial', 'url' => '/comercial/inteligencia', 'perm' => 'comercial.inteligencia', 'icone' => 'lampada', 'fase' => 6, 'descricao' => 'Resumos gerenciais calculados dos dados reais: quedas, crescimentos e alertas.'],
+                'clientes' => ['rotulo' => 'Clientes', 'url' => '/comercial/clientes', 'perm' => 'comercial.clientes.ver', 'icone' => 'predio', 'fase' => 2, 'descricao' => 'Cadastro de clientes pelo código UNO: CNPJ, grupo econômico, cidade, UF e percentual de frete.'],
+                'grupos' => ['rotulo' => 'Grupos econômicos', 'url' => '/comercial/grupos', 'perm' => 'comercial.grupos.ver', 'icone' => 'rede', 'fase' => 2, 'descricao' => 'Grupos como Equatorial, Energisa, Neoenergia e CPFL, com as distribuidoras de cada um.'],
+                'produtos' => ['rotulo' => 'Produtos e famílias', 'url' => '/comercial/produtos', 'perm' => 'comercial.produtos.ver', 'icone' => 'cabo', 'fase' => 2, 'descricao' => 'Produtos pelo código UNO, unidade (MT/KG) e famílias por Seção, Subgrupo e Subgrupo 02.'],
+                'tabelas' => ['rotulo' => 'Tabelas de preços', 'url' => '/comercial/tabelas', 'perm' => 'comercial.tabelas.ver', 'icone' => 'tabela', 'fase' => 3, 'descricao' => 'Tabelas mensais por alíquota (18, 12, 7, 4 e EXP), com histórico preservado por competência.'],
+                'importacao' => ['rotulo' => 'Importação de dados', 'url' => '/comercial/importacao', 'perm' => 'comercial.importar', 'icone' => 'upload', 'fase' => 3, 'descricao' => 'Relatórios de Venda e de Notas do UNO, com validação, prévia e controle de duplicidade.'],
+                'pendencias' => ['rotulo' => 'Central de pendências', 'url' => '/comercial/pendencias', 'perm' => 'comercial.pendencias.ver', 'icone' => 'alerta', 'fase' => 3, 'descricao' => 'ICMS não identificado, cliente ou produto não cadastrado, divergências de reimportação e outros.'],
+                'historico' => ['rotulo' => 'Histórico de importações', 'url' => '/comercial/importacoes', 'perm' => 'comercial.importacoes.ver', 'icone' => 'relogio', 'fase' => 3, 'descricao' => 'Todas as importações com novos, duplicados ignorados, atualizados e pendências.'],
+            ],
+        ],
+        'logistica' => [
+            'titulo' => 'Logística',
+            'em_desenvolvimento' => true,
+            'itens' => [
+                'logistica' => ['rotulo' => 'Logística', 'url' => '/logistica', 'perm' => null, 'icone' => 'caminhao', 'fase' => 0, 'descricao' => 'Módulo previsto para depois do Comercial.'],
+            ],
+        ],
+    ];
+
+    /** Item do menu pela chave. @return array{rotulo:string, url:string, perm:?string, icone:string, fase:int, descricao:string}|null */
+    public static function item(string $chave): ?array
+    {
+        foreach (self::MODULOS as $modulo) {
+            if (isset($modulo['itens'][$chave])) {
+                return $modulo['itens'][$chave];
+            }
+        }
+
+        return null;
+    }
+
+    /** Modulos com apenas os itens que o usuario pode abrir. */
+    public static function doUsuario(Usuario $usuario): array
+    {
+        $saida = [];
+
+        foreach (self::MODULOS as $chave => $modulo) {
+            $itens = array_filter($modulo['itens'], static fn (array $i) => $i['perm'] === null || $usuario->pode($i['perm']));
+
+            // Logistica aparece desde o inicio (marcada "em desenvolvimento").
+            if ($itens !== [] || !empty($modulo['em_desenvolvimento'])) {
+                $saida[$chave] = ['itens' => $itens] + $modulo;
+            }
+        }
+
+        return $saida;
+    }
+}
