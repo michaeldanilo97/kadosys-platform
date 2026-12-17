@@ -4,8 +4,9 @@
 <meta name="robots" content="noindex, nofollow">
 <title><?= View::e($pageTitle ?? 'NeoCable Intelligence') ?></title>
 <script>
-    // Tema antes de pintar a tela (evita piscar). Padrao: escuro.
-    document.documentElement.dataset.tema = localStorage.getItem('neo_tema') || 'escuro';
+    // Tema antes de pintar a tela (evita piscar). Padrao: claro.
+    document.documentElement.dataset.tema = localStorage.getItem('neo_tema') || 'claro';
+    document.documentElement.classList.add('js');
 </script>
 <link rel="icon" href="<?= $base ?>/assets/img/neocable.svg" type="image/svg+xml">
 <link rel="stylesheet" href="<?= $base ?>/assets/css/neo.css?v=<?= View::assetVersion('assets/css/neo.css') ?>">

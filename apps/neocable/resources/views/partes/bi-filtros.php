@@ -31,11 +31,8 @@ $anoAtual = (int) date('Y');
     <button type="submit" class="btn btn-primario">Aplicar</button>
     <a class="btn" href="<?= $acao ?><?= ($ocultos ?? []) !== [] ? '?' . http_build_query($ocultos) : '' ?>">Limpar</a>
 </form>
+<?php if (empty($filtrosSoFormulario)): ?>
 <p class="sub">Período: <strong><?= View::e($periodo['rotulo']) ?></strong><?= $anterior ? ' · comparado com ' . date('d/m/Y', strtotime($anterior['de'])) . ' a ' . date('d/m/Y', strtotime($anterior['ate'])) : '' ?>.
     Valores sem IPI. Vendas pela data de abertura do pedido; faturamento pela data da nota.</p>
-<?php foreach (['vendas' => 'situação de pedido', 'faturamento' => 'NOP de nota'] as $b => $oque): ?>
-    <?php if (empty($regras[$b]) && in_array($b, $basesUsadas ?? ['vendas', 'faturamento'], true)): ?>
-        <div class="alerta alerta-info">Nenhuma <?= $oque ?> está marcada para contar nos indicadores, então <?= $b === 'vendas' ? 'as vendas' : 'o faturamento' ?> aparece<?= $b === 'vendas' ? 'm' : '' ?> zerado<?= $b === 'vendas' ? 's' : '' ?>.
-            <?= $usuario->ehGestor() ? '<a href="' . ($config['base_path'] ?? '') . '/comercial/regras">Marque em Regras dos indicadores</a>.' : 'Peça ao gestor para marcar em Regras dos indicadores.' ?></div>
-    <?php endif; ?>
-<?php endforeach; ?>
+<?php require __DIR__ . '/bi-alertas.php'; ?>
+<?php endif; ?>

@@ -17,6 +17,27 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 231 - 2026-12-17
+
+NeoCable - Dashboard gerencial redesenhado e tema claro como padrao.
+
+- Tema claro passa a ser o padrao do sistema (o botao de tema continua
+  alternando para o escuro, e a escolha fica salva no navegador).
+- Dashboard reorganizado: topo com o periodo e atalhos (Este ano, ano
+  anterior, Todo o periodo), filtros recolhiveis com contador e chips
+  removiveis dos filtros ativos.
+- Cartoes de indicador com icone, seta de variacao contra o ano anterior
+  e minigrafico do mes a mes; numeros com contagem animada (o valor final
+  e sempre o exato do banco).
+- Grafico mensal com area suave, linha desenhada na entrada e cursor com
+  dica mostrando os valores de cada serie no mes.
+- Mapa, regioes e estados com barras de participacao; principais clientes,
+  grupos, produtos e familias em abas.
+- Efeitos de entrada ao rolar a pagina; sem animacao quando o sistema pede
+  menos movimento. Nenhum calculo foi alterado.
+
+---
+
 ## Ajuste 230 - 2026-12-17
 
 NeoCable - Fase 7 (Testes e validacao).

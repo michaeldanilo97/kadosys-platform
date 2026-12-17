@@ -1,7 +1,9 @@
 <?php
 use Neo\Core\Formato;
 use Neo\Core\Grafico;
+use Neo\Core\Icone;
 use Neo\Core\View;
+use Neo\Models\Familia;
 use Neo\Models\Indicadores;
 
 $acao = ($config['base_path'] ?? '') . '/comercial/dashboard';
@@ -23,28 +25,176 @@ $alinhar = static function (array $serie, string $deslocar): array {
     return $saida;
 };
 $pf = $pedidosFaturados;
+// metros e quilos em linhas separadas (nunca somados)
+$volumeLinhas = static fn (?string $mt, ?string $kg): string => str_replace(' · ', '<br>', $volume($mt, $kg));
+$urlDash = '/comercial/dashboard';
+$rotuloBase = $base === 'vendas' ? 'vendas' : 'faturamento';
+
+// serie mensal de um campo (para os minigraficos dos cartoes)
+$serieMes = static function (array $porMes, string $campo) use ($mesesGrafico): array {
+    return array_map(static fn (string $m) => $porMes[$m][$campo] ?? null, $mesesGrafico);
+};
+
+// variacao contra o mesmo periodo do ano anterior (seta + texto: nao depende so da cor)
+$tendencia = static function (?string $atual, ?string $ant) use ($anterior): string {
+    if (!$anterior) {
+        return '';
+    }
+
+    $v = Indicadores::variacao($atual ?? '0', $ant);
+
+    if ($v === null) {
+        return '<span class="tendencia neutra" title="Sem movimento no mesmo período do ano anterior">sem base anterior</span>';
+    }
+
+    $sobe = (float) $v > 0;
+    $desce = str_starts_with($v, '-');
+
+    return '<span class="tendencia ' . ($sobe ? 'sobe' : ($desce ? 'desce' : 'neutra')) . '" title="Comparado com o mesmo período do ano anterior">'
+        . '<b aria-hidden="true">' . ($sobe ? '▲' : ($desce ? '▼' : '■')) . '</b>' . ($sobe ? '+' : '') . Formato::valor($v) . '%<em>vs ano anterior</em></span>';
+};
+
+// numero com contagem animada: o texto final e sempre o exato do servidor
+$contar = static fn (?string $valor, string $texto, int $casas = 2): string => $valor === null
+    ? View::e($texto)
+    : '<span data-contar="' . View::e($valor) . '" data-casas="' . $casas . '">' . View::e($texto) . '</span>';
+
+// filtros ativos (chips removiveis)
+$nomeGrupo = static function (string $id) use ($grupos): string {
+    if ($id === 'sem') {
+        return 'Sem grupo';
+    }
+
+    foreach ($grupos as $gr) {
+        if ((string) $gr['id'] === $id) {
+            return (string) $gr['nome'];
+        }
+    }
+
+    return $id;
+};
+$nomeFamilia = static function (string $id) use ($familias): string {
+    foreach ($familias as $fa) {
+        if ((string) $fa['id'] === $id) {
+            return Familia::nome($fa);
+        }
+    }
+
+    return $id;
+};
+$ativos = array_filter([
+    'cliente' => $f['cliente'] !== '' ? ['Cliente', $f['cliente']] : null,
+    'grupo' => $f['grupo'] !== '' ? ['Grupo', $nomeGrupo($f['grupo'])] : null,
+    'regiao' => $f['regiao'] !== '' ? ['Região', $f['regiao']] : null,
+    'uf' => $f['uf'] !== '' ? ['UF', $f['uf']] : null,
+    'produto' => $f['produto'] !== '' ? ['Produto', $f['produto']] : null,
+    'familia' => $f['familia'] !== '' ? ['Família', $nomeFamilia($f['familia'])] : null,
+    'vendedor' => $f['vendedor'] !== '' ? ['Vendedor', $f['vendedor']] : null,
+]);
+$anoHoje = (int) date('Y');
+$atalhos = [
+    (string) $anoHoje => 'Este ano',
+    (string) ($anoHoje - 1) => (string) ($anoHoje - 1),
+    'todos' => 'Todo o período',
+];
 ?>
-<section class="cartao">
-    <?php require __DIR__ . '/../partes/bi-filtros.php'; ?>
-    <div class="kpis kpis-bi">
-        <div class="kpi"><span>Total de vendas</span><strong class="kpi-valor"><?= $reais($tv['atual']['valor']) ?></strong><?= $anterior ? $varHtml($tv['atual']['valor'], $tv['anterior']['valor']) : '' ?></div>
-        <div class="kpi"><span>Total faturado</span><strong class="kpi-valor"><?= $reais($tf['atual']['valor']) ?></strong><?= $anterior ? $varHtml($tf['atual']['valor'], $tf['anterior']['valor']) : '' ?></div>
-        <div class="kpi"><span>Pedidos</span><strong><?= $n($tv['atual']['docs']) ?></strong><?= $anterior ? $varHtml((string) $tv['atual']['docs'], (string) $tv['anterior']['docs']) : '' ?></div>
-        <div class="kpi"><span>Notas fiscais</span><strong><?= $n($tf['atual']['docs']) ?></strong><?= $anterior ? $varHtml((string) $tf['atual']['docs'], (string) $tf['anterior']['docs']) : '' ?></div>
-        <div class="kpi"><span>Ticket médio</span><strong class="kpi-valor"><?= $reais($tv['atual']['ticket']) ?></strong><small>por pedido · por nota: <?= $reais($tf['atual']['ticket']) ?></small></div>
-        <div class="kpi"><span>Volume vendido</span><strong class="kpi-valor kpi-volume"><?= $volume($tv['atual']['mt'], $tv['atual']['kg']) ?></strong>
-            <small>metros e quilos, sem somar<?= $tv['atual']['sem_unidade'] > 0 ? ' · ' . $n($tv['atual']['sem_unidade']) . ' item(ns) sem unidade' : '' ?></small></div>
-        <div class="kpi"><span>Volume faturado</span><strong class="kpi-valor kpi-volume"><?= $volume($tf['atual']['mt'], $tf['atual']['kg']) ?></strong><small>metros e quilos</small></div>
-        <a class="kpi" href="<?= View::e($linkBi('/comercial/faturamento')) ?>"><span>Pedidos x faturados</span><strong class="kpi-valor"><?= $pf['percentual'] !== null ? Formato::valor($pf['percentual']) . '%' : '—' ?></strong>
-            <small>dos pedidos do período já faturado · saldo <?= $reais($pf['saldo']) ?></small></a>
+<div class="dash">
+
+<header class="dash-topo revelar">
+    <div class="dash-titulo">
+        <span class="sobretitulo"><?= Icone::svg('calendario') ?> Período analisado</span>
+        <h2><?= View::e($periodo['rotulo']) ?></h2>
+        <p><?= $anterior ? 'Comparado com ' . date('d/m/Y', strtotime($anterior['de'])) . ' a ' . date('d/m/Y', strtotime($anterior['ate'])) . ' · ' : '' ?>valores sem IPI · vendas pela abertura do pedido, faturamento pela data da nota</p>
     </div>
-    <?php if (!empty($coberturaNotas['de'])): ?>
-        <p class="sub">Notas importadas: faturamento de <?= date('d/m/Y', strtotime($coberturaNotas['de'])) ?> a <?= date('d/m/Y', strtotime($coberturaNotas['ate'])) ?>. Fora dessas datas o faturamento aparece zerado porque não há notas importadas.</p>
+    <div class="dash-controles">
+        <nav class="segmentado" aria-label="Período rápido">
+            <?php foreach ($atalhos as $valorAno => $rotuloAno): ?>
+                <?php $atalhoAtivo = $periodo['ano'] === $valorAno && $periodo['mes'] === ''; ?>
+                <a href="<?= View::e($linkBi($urlDash, ['ano' => $valorAno, 'mes' => '', 'de' => '', 'ate' => '', 'base' => $base])) ?>"<?= $atalhoAtivo ? ' class="ativo" aria-current="true"' : '' ?>><?= View::e($rotuloAno) ?></a>
+            <?php endforeach; ?>
+        </nav>
+        <button type="button" class="btn btn-filtros" data-filtros-alternar aria-controls="painel-filtros" aria-expanded="true">
+            <?= Icone::svg('filtro') ?> Filtros<?php if ($ativos !== []): ?><span class="contador"><?= count($ativos) ?></span><?php endif; ?>
+        </button>
+    </div>
+    <?php if ($ativos !== []): ?>
+        <div class="chips" aria-label="Filtros ativos">
+            <?php foreach ($ativos as $campoFiltro => [$rotFiltro, $valFiltro]): ?>
+                <a class="chip" href="<?= View::e($linkBi($urlDash, [$campoFiltro => '', 'base' => $base])) ?>" title="Remover este filtro">
+                    <span><?= View::e($rotFiltro) ?>:</span> <?= View::e(mb_strimwidth((string) $valFiltro, 0, 40, '…')) ?> <?= Icone::svg('fechar') ?></a>
+            <?php endforeach; ?>
+            <a class="chip chip-limpar" href="<?= View::e($acao . '?' . http_build_query(['base' => $base])) ?>">Limpar tudo</a>
+        </div>
     <?php endif; ?>
+</header>
+
+<section class="cartao painel-filtros" id="painel-filtros" data-recolher="<?= $ativos === [] && $periodo['mes'] === '' && $periodo['ano'] !== '' ? '1' : '0' ?>">
+    <div class="painel-filtros-corpo"><div>
+        <?php $filtrosSoFormulario = true; require __DIR__ . '/../partes/bi-filtros.php'; ?>
+    </div></div>
 </section>
 
-<section class="cartao">
-    <h2>Evolução mensal</h2>
+<?php require __DIR__ . '/../partes/bi-alertas.php'; ?>
+
+<div class="kpis-destaque">
+    <article class="kpi-card revelar tom-1">
+        <header><span class="kpi-ic"><?= Icone::svg('carrinho') ?></span><span class="kpi-rotulo">Total de vendas</span></header>
+        <strong class="kpi-numero"><?= $contar($tv['atual']['valor'], $reais($tv['atual']['valor'])) ?></strong>
+        <footer><?= $tendencia($tv['atual']['valor'], $tv['anterior']['valor'] ?? null) ?></footer>
+        <?= Grafico::faisca($serieMes($mensal['vendas']['atual'], 'valor'), 'serie-1') ?>
+    </article>
+    <article class="kpi-card revelar tom-2">
+        <header><span class="kpi-ic"><?= Icone::svg('nota') ?></span><span class="kpi-rotulo">Total faturado</span></header>
+        <strong class="kpi-numero"><?= $contar($tf['atual']['valor'], $reais($tf['atual']['valor'])) ?></strong>
+        <footer><?= $tendencia($tf['atual']['valor'], $tf['anterior']['valor'] ?? null) ?></footer>
+        <?= Grafico::faisca($serieMes($mensal['faturamento']['atual'], 'valor'), 'serie-2') ?>
+    </article>
+    <article class="kpi-card revelar tom-1">
+        <header><span class="kpi-ic"><?= Icone::svg('tabela') ?></span><span class="kpi-rotulo">Pedidos</span></header>
+        <strong class="kpi-numero"><?= $contar((string) $tv['atual']['docs'], $n($tv['atual']['docs']), 0) ?></strong>
+        <footer><?= $tendencia((string) $tv['atual']['docs'], isset($tv['anterior']) ? (string) $tv['anterior']['docs'] : null) ?></footer>
+        <?= Grafico::faisca($serieMes($mensal['vendas']['atual'], 'docs'), 'serie-1') ?>
+    </article>
+    <article class="kpi-card revelar tom-3">
+        <header><span class="kpi-ic"><?= Icone::svg('etiqueta') ?></span><span class="kpi-rotulo">Ticket médio</span></header>
+        <strong class="kpi-numero"><?= $contar($tv['atual']['ticket'], $reais($tv['atual']['ticket'])) ?></strong>
+        <footer><span class="kpi-nota">por pedido · por nota: <b><?= $reais($tf['atual']['ticket']) ?></b></span></footer>
+    </article>
+</div>
+
+<div class="kpis-apoio">
+    <article class="kpi-mini revelar">
+        <span class="kpi-ic"><?= Icone::svg('nota') ?></span>
+        <div><span class="kpi-rotulo">Notas fiscais</span><strong><?= $contar((string) $tf['atual']['docs'], $n($tf['atual']['docs']), 0) ?></strong>
+            <?= $tendencia((string) $tf['atual']['docs'], isset($tf['anterior']) ? (string) $tf['anterior']['docs'] : null) ?></div>
+    </article>
+    <article class="kpi-mini revelar">
+        <span class="kpi-ic"><?= Icone::svg('cabo') ?></span>
+        <div><span class="kpi-rotulo">Volume vendido</span><strong class="kpi-volume"><?= $volumeLinhas($tv['atual']['mt'], $tv['atual']['kg']) ?></strong>
+            <small>metros e quilos, sem somar<?= $tv['atual']['sem_unidade'] > 0 ? ' · ' . $n($tv['atual']['sem_unidade']) . ' item(ns) sem unidade' : '' ?></small></div>
+    </article>
+    <article class="kpi-mini revelar">
+        <span class="kpi-ic"><?= Icone::svg('caixa') ?></span>
+        <div><span class="kpi-rotulo">Volume faturado</span><strong class="kpi-volume"><?= $volumeLinhas($tf['atual']['mt'], $tf['atual']['kg']) ?></strong>
+            <small>metros e quilos</small></div>
+    </article>
+    <a class="kpi-mini revelar" href="<?= View::e($linkBi('/comercial/faturamento')) ?>">
+        <span class="kpi-ic"><?= Icone::svg('check') ?></span>
+        <div><span class="kpi-rotulo">Pedidos x faturados</span>
+            <strong><?= $pf['percentual'] !== null ? $contar($pf['percentual'], Formato::valor($pf['percentual']) . '%') : '—' ?></strong>
+            <?php if ($pf['percentual'] !== null): ?><span class="progresso" style="--p:<?= min(100, max(0, (float) $pf['percentual'])) ?>%" aria-hidden="true"><i></i></span><?php endif; ?>
+            <small>dos pedidos do período já faturado · saldo <?= $reais($pf['saldo']) ?></small></div>
+    </a>
+</div>
+
+<?php if (!empty($coberturaNotas['de'])): ?>
+    <p class="faixa-info revelar"><?= Icone::svg('info') ?> <span>Notas importadas: faturamento de <b><?= date('d/m/Y', strtotime($coberturaNotas['de'])) ?></b> a <b><?= date('d/m/Y', strtotime($coberturaNotas['ate'])) ?></b>. Fora dessas datas o faturamento aparece zerado porque não há notas importadas.</span></p>
+<?php endif; ?>
+
+<section class="cartao revelar">
+    <div class="cartao-cabecalho">
+        <div><h2>Evolução mensal</h2><p class="sub">Valores por mês em R$, sem IPI. Passe o mouse para ver os números do mês.</p></div>
+    </div>
     <?php
     $series = [
         ['rotulo' => 'Vendas', 'classe' => 'serie-1', 'valores' => array_map(static fn ($r) => $r['valor'], $mensal['vendas']['atual'])],
@@ -59,45 +209,83 @@ $pf = $pedidosFaturados;
     ?>
 </section>
 
-<section class="cartao">
-    <div class="linha-acoes" style="justify-content:space-between">
-        <h2><?= $base === 'vendas' ? 'Vendas' : 'Faturamento' ?> por estado e região</h2>
-        <div class="linha-acoes"><?php foreach (Indicadores::BASES as $b => $rot): ?><a class="btn btn-pequeno<?= $b === $base ? ' btn-primario' : '' ?>" href="<?= View::e($linkBi('/comercial/dashboard', ['base' => $b])) ?>"><?= $rot ?></a><?php endforeach; ?></div>
-    </div>
-    <div class="duas-colunas mapa-colunas">
-        <div><?= Grafico::mapa($estados, static fn (string $uf): string => $linkBi('/comercial/dashboard', ['uf' => $uf, 'base' => $base]), $base === 'vendas' ? 'vendas' : 'faturamento') ?>
-            <?php if ($f['uf'] !== ''): ?><p class="sub">Filtrando <?= View::e($f['uf']) ?>: os rankings abaixo mostram os clientes e produtos do estado. <a href="<?= View::e($linkBi('/comercial/dashboard', ['uf' => '', 'base' => $base])) ?>">Ver todos os estados</a></p><?php endif; ?></div>
-        <div>
-            <div class="tabela-wrap"><table class="tabela">
-                <thead><tr><th>Região</th><th class="num">Valor</th><th class="num">Part.</th></tr></thead>
-                <tbody><?php foreach ($regioes as $r): ?><tr><td><a href="<?= View::e($linkBi('/comercial/dashboard', ['regiao' => $r['chave'], 'base' => $base])) ?>"><?= View::e($r['nome']) ?></a></td><td class="num"><?= $reais($r['valor']) ?></td><td class="num"><?= $r['participacao'] !== null ? Formato::valor($r['participacao']) . '%' : '—' ?></td></tr><?php endforeach; ?>
-                <?php if ($regioes === []): ?><tr><td colspan="3" class="vazio-texto">Sem movimento.</td></tr><?php endif; ?></tbody>
-            </table></div>
-            <div class="tabela-wrap" style="margin-top:1rem;max-height:360px;overflow:auto"><table class="tabela">
-                <thead><tr><th>Estado</th><th class="num">Valor</th><th class="num">Volume</th><th class="num">Part.</th></tr></thead>
-                <tbody><?php foreach ($estados as $r): ?><tr><td><a href="<?= View::e($linkBi('/comercial/dashboard', ['uf' => $r['chave'], 'base' => $base])) ?>"><?= View::e($r['nome']) ?></a></td><td class="num"><?= $reais($r['valor']) ?></td><td class="num"><?= $volume($r['mt'], $r['kg']) ?></td><td class="num"><?= $r['participacao'] !== null ? Formato::valor($r['participacao']) . '%' : '—' ?></td></tr><?php endforeach; ?></tbody>
-            </table></div>
+<div class="secao-titulo revelar">
+    <div><h2>Onde e para quem</h2><p>Mapa, regiões e principais por <?= $rotuloBase ?>. Clique em um item para filtrar o painel.</p></div>
+    <nav class="segmentado" aria-label="Base dos indicadores">
+        <?php foreach (Indicadores::BASES as $chaveBase => $rotBase): ?>
+            <a href="<?= View::e($linkBi($urlDash, ['base' => $chaveBase])) ?>"<?= $chaveBase === $base ? ' class="ativo" aria-current="true"' : '' ?>><?= $rotBase ?></a>
+        <?php endforeach; ?>
+    </nav>
+</div>
+
+<div class="grade-geo">
+    <section class="cartao revelar cartao-mapa">
+        <div class="cartao-cabecalho"><div><h2><?= Icone::svg('pin') ?> Mapa por estado</h2>
+            <p class="sub">Quanto mais escuro, maior o valor de <?= $rotuloBase ?>.</p></div></div>
+        <div class="mapa-centro"><?= Grafico::mapa($estados, static fn (string $uf): string => $linkBi($urlDash, ['uf' => $uf, 'base' => $base]), $rotuloBase) ?></div>
+        <?php if ($f['uf'] !== ''): ?><p class="sub">Filtrando <?= View::e($f['uf']) ?>: os rankings mostram os clientes e produtos do estado. <a href="<?= View::e($linkBi($urlDash, ['uf' => '', 'base' => $base])) ?>">Ver todos os estados</a></p><?php endif; ?>
+    </section>
+
+    <section class="cartao revelar">
+        <h2>Regiões</h2>
+        <ul class="lista-barras">
+            <?php foreach ($regioes as $reg): ?>
+                <li><a href="<?= View::e($linkBi($urlDash, ['regiao' => $reg['chave'], 'base' => $base])) ?>">
+                    <span class="lb-nome"><?= View::e($reg['nome']) ?></span>
+                    <span class="lb-valor"><?= $reais($reg['valor']) ?></span>
+                    <span class="lb-pct"><?= $reg['participacao'] !== null ? Formato::valor($reg['participacao']) . '%' : '—' ?></span>
+                    <i class="lb-barra" style="--p:<?= min(100, (float) ($reg['participacao'] ?? 0)) ?>%"></i></a></li>
+            <?php endforeach; ?>
+            <?php if ($regioes === []): ?><li class="vazio-texto">Sem movimento.</li><?php endif; ?>
+        </ul>
+        <h2 class="mt">Estados</h2>
+        <ul class="lista-barras lista-rolavel">
+            <?php foreach ($estados as $est): ?>
+                <li><a href="<?= View::e($linkBi($urlDash, ['uf' => $est['chave'], 'base' => $base])) ?>">
+                    <span class="lb-nome"><b class="sigla"><?= View::e($est['nome']) ?></b><small><?= $volume($est['mt'], $est['kg']) ?></small></span>
+                    <span class="lb-valor"><?= $reais($est['valor']) ?></span>
+                    <span class="lb-pct"><?= $est['participacao'] !== null ? Formato::valor($est['participacao']) . '%' : '—' ?></span>
+                    <i class="lb-barra" style="--p:<?= min(100, (float) ($est['participacao'] ?? 0)) ?>%"></i></a></li>
+            <?php endforeach; ?>
+            <?php if ($estados === []): ?><li class="vazio-texto">Sem movimento.</li><?php endif; ?>
+        </ul>
+    </section>
+</div>
+
+<section class="cartao revelar" data-abas>
+    <div class="cartao-cabecalho">
+        <div><h2><?= Icone::svg('trofeu') ?> Principais por <?= $rotuloBase ?></h2><p class="sub">Os 10 maiores do período, com a participação no total.</p></div>
+        <div class="abas-pilula" role="tablist" aria-label="Ranking">
+            <?php $dims = ['cliente' => ['Clientes', 'cliente'], 'grupo' => ['Grupos econômicos', 'grupo'], 'produto' => ['Produtos', 'produto'], 'familia' => ['Famílias', 'familia']]; ?>
+            <?php foreach ($dims as $dim => [$tituloDim]): ?>
+                <button type="button" role="tab" id="aba-<?= $dim ?>" aria-controls="painel-<?= $dim ?>" aria-selected="<?= $dim === 'cliente' ? 'true' : 'false' ?>"><?= $tituloDim ?></button>
+            <?php endforeach; ?>
         </div>
     </div>
+    <?php foreach ($dims as $dim => [$tituloDim, $filtro]): ?>
+        <div class="painel-aba" role="tabpanel" id="painel-<?= $dim ?>" aria-labelledby="aba-<?= $dim ?>">
+            <h3 class="so-sem-js"><?= $tituloDim ?></h3>
+            <ol class="ranking">
+                <?php foreach ($rankings[$dim] as $i => $rk): ?>
+                    <?php
+                    $alvo = match ($dim) { 'cliente' => explode(' · ', (string) $rk['nome'])[0], 'grupo' => (string) $rk['chave'] === '0' ? 'sem' : (string) $rk['chave'], 'familia' => (string) $rk['chave'] === '0' ? '' : (string) $rk['chave'], default => (string) $rk['chave'] };
+                    $partesNome = in_array($dim, ['cliente', 'produto'], true) ? explode(' · ', (string) $rk['nome'], 2) : [null, (string) $rk['nome']];
+                    [$codigo, $nomeRk] = count($partesNome) === 2 ? $partesNome : [null, $partesNome[0]];
+                    $conteudoNome = ($codigo !== null ? '<span class="codigo">' . View::e($codigo) . '</span>' : '') . '<span class="rk-texto">' . View::e(mb_strimwidth((string) $nomeRk, 0, 60, '…')) . '</span>';
+                    ?>
+                    <li class="<?= $i < 3 ? 'podio p' . ($i + 1) : '' ?>">
+                        <span class="rk-pos"><?= $i + 1 ?></span>
+                        <div class="rk-corpo">
+                            <?= $alvo !== '' ? '<a class="rk-nome" href="' . View::e($linkBi($urlDash, [$filtro => $alvo, 'base' => $base])) . '" title="' . View::e((string) $rk['nome']) . '">' . $conteudoNome . '</a>' : '<span class="rk-nome">' . $conteudoNome . '</span>' ?>
+                            <i class="lb-barra" style="--p:<?= min(100, (float) ($rk['participacao'] ?? 0)) ?>%"></i>
+                        </div>
+                        <div class="rk-valor"><?= $reais($rk['valor']) ?><small><?= $rk['participacao'] !== null ? Formato::valor($rk['participacao']) . '%' : '' ?></small></div>
+                    </li>
+                <?php endforeach; ?>
+                <?php if ($rankings[$dim] === []): ?><li class="vazio-texto">Sem movimento.</li><?php endif; ?>
+            </ol>
+        </div>
+    <?php endforeach; ?>
 </section>
 
-<section class="cartao">
-    <h2>Principais (<?= $base === 'vendas' ? 'vendas' : 'faturamento' ?>)</h2>
-    <div class="grade-rankings">
-        <?php foreach (['cliente' => ['Clientes', 'cliente'], 'grupo' => ['Grupos econômicos', 'grupo'], 'produto' => ['Produtos', 'produto'], 'familia' => ['Famílias de cabos', 'familia']] as $dim => [$titulo, $filtro]): ?>
-            <div>
-                <h3><?= $titulo ?></h3>
-                <table class="tabela tabela-ranking"><tbody>
-                    <?php foreach ($rankings[$dim] as $i => $r): ?>
-                        <?php $alvo = match ($dim) { 'cliente' => explode(' · ', (string) $r['nome'])[0], 'grupo' => (string) $r['chave'] === '0' ? 'sem' : (string) $r['chave'], 'familia' => (string) $r['chave'] === '0' ? '' : (string) $r['chave'], default => (string) $r['chave'] }; ?>
-                        <tr><td class="pos"><?= $i + 1 ?></td>
-                            <td><?= $alvo !== '' ? '<a href="' . View::e($linkBi('/comercial/dashboard', [$filtro => $alvo, 'base' => $base])) . '">' . View::e(mb_strimwidth((string) $r['nome'], 0, 46, '…')) . '</a>' : View::e((string) $r['nome']) ?>
-                                <div class="barra" style="--p:<?= min(100, (float) ($r['participacao'] ?? 0)) ?>%"></div></td>
-                            <td class="num"><?= $reais($r['valor']) ?><small><?= $r['participacao'] !== null ? Formato::valor($r['participacao']) . '%' : '' ?></small></td></tr>
-                    <?php endforeach; ?>
-                    <?php if ($rankings[$dim] === []): ?><tr><td class="vazio-texto">Sem movimento.</td></tr><?php endif; ?>
-                </tbody></table>
-            </div>
-        <?php endforeach; ?>
-    </div>
-</section>
+</div>
