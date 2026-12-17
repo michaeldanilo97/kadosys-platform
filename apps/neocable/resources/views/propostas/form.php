@@ -64,6 +64,14 @@ $linhaHtml = static function (array $l) use ($base): string {
     </section>
 
     <section class="cartao">
+        <div class="icms-linhas" data-icms-barra>
+            <span class="icms-rotulo">ICMS dos preços</span>
+            <div class="segmentado" role="group" aria-label="Coluna de ICMS da tabela">
+                <?php foreach (TabelaPreco::COLUNAS as $c => $rot): ?><button type="button" data-icms="<?= $c ?>" aria-pressed="false"><?= $rot ?></button><?php endforeach; ?>
+            </div>
+            <small class="icms-aviso" data-icms-aviso>Escolha o ICMS para puxar os preços da tabela.</small>
+        </div>
+        <div class="alerta alerta-icms" role="alert" data-icms-alerta hidden><?= Icone::svg('alerta') ?> <span><b>Escolha o ICMS antes de lançar os itens.</b> Sem a coluna de ICMS (18%, 12%, 7%, 4% ou EXP) o preço da tabela não é puxado.</span></div>
         <div class="tabela-wrap">
             <table class="tabela tabela-proposta">
                 <thead><tr>

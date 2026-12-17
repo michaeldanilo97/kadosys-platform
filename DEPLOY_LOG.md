@@ -17,6 +17,18 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 234 - 2026-12-17
+
+NeoCable - Proposta avisa quando o ICMS nao foi escolhido.
+
+- Botoes de ICMS (18%, 12%, 7%, 4%, EXP) logo acima das linhas da proposta,
+  ligados ao campo "Coluna de ICMS".
+- Ao lancar um item sem ICMS aparece um alerta (com destaque e rolagem ate os
+  botoes); vale tambem para itens vindos da pesquisa do cabecalho.
+- A celula de preco mostra "escolha o ICMS" e a proposta nao salva sem ICMS.
+
+---
+
 ## Ajuste 233 - 2026-12-17
 
 NeoCable - Menu recolhivel, tela cheia, tabela vigente no cabecalho e Propostas.
