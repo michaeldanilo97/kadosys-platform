@@ -13,6 +13,7 @@ return array(
     'Neo\\Controllers\\PerfilController' => $baseDir . '/src/Controllers/PerfilController.php',
     'Neo\\Controllers\\UsuarioController' => $baseDir . '/src/Controllers/UsuarioController.php',
     'Neo\\Core\\Auth' => $baseDir . '/src/Core/Auth.php',
+    'Neo\\Core\\BancoIndisponivel' => $baseDir . '/src/Core/BancoIndisponivel.php',
     'Neo\\Core\\Controller' => $baseDir . '/src/Core/Controller.php',
     'Neo\\Core\\Csrf' => $baseDir . '/src/Core/Csrf.php',
     'Neo\\Core\\Database' => $baseDir . '/src/Core/Database.php',

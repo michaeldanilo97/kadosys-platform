@@ -34,6 +34,10 @@ require dirname(__DIR__) . '/routes/web.php';
 
 try {
     $router->dispatch();
+} catch (\Neo\Core\BancoIndisponivel $erro) {
+    // Erro de configuracao do banco: mostra o motivo (sem senha) para corrigir no cPanel.
+    error_log('[neo] banco: ' . $erro->getMessage());
+    Router::erro(503, 'Banco de dados indisponível', $erro->getMessage(), $config);
 } catch (\Throwable $erro) {
     error_log('[neo] ' . $erro::class . ': ' . $erro->getMessage() . ' em ' . $erro->getFile() . ':' . $erro->getLine());
     Router::erro(500, 'Erro interno', $config['debug'] ? $erro->getMessage() : 'Algo deu errado. Tente novamente; se continuar, avise o gestor.', $config);

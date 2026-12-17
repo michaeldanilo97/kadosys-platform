@@ -38,6 +38,7 @@ class ComposerStaticInit7cd6a7df4f1f3ac9d51cd2d7554cfc55
         'Neo\\Controllers\\PerfilController' => __DIR__ . '/../..' . '/src/Controllers/PerfilController.php',
         'Neo\\Controllers\\UsuarioController' => __DIR__ . '/../..' . '/src/Controllers/UsuarioController.php',
         'Neo\\Core\\Auth' => __DIR__ . '/../..' . '/src/Core/Auth.php',
+        'Neo\\Core\\BancoIndisponivel' => __DIR__ . '/../..' . '/src/Core/BancoIndisponivel.php',
         'Neo\\Core\\Controller' => __DIR__ . '/../..' . '/src/Core/Controller.php',
         'Neo\\Core\\Csrf' => __DIR__ . '/../..' . '/src/Core/Csrf.php',
         'Neo\\Core\\Database' => __DIR__ . '/../..' . '/src/Core/Database.php',

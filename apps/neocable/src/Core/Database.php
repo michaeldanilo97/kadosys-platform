@@ -32,7 +32,7 @@ final class Database
             // NOW() do banco na mesma hora do PHP (America/Sao_Paulo).
             self::$connection->exec("SET time_zone = '" . date('P') . "'");
         } catch (PDOException $exception) {
-            throw new \RuntimeException('Nao foi possivel conectar ao banco de dados. Verifique config/database.local.php.', previous: $exception);
+            throw BancoIndisponivel::de($exception, (string) $config['database'], (string) $config['username']);
         }
 
         return self::$connection;
