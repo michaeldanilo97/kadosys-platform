@@ -17,6 +17,15 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 235 - 2026-12-17
+
+NeoCable - Dashboard: atalho de periodo selecionado aparece marcado.
+
+- "Este ano" e o ano anterior agora ficam destacados quando escolhidos (antes
+  so "Todo o periodo" ficava marcado).
+
+---
+
 ## Ajuste 234 - 2026-12-17
 
 NeoCable - Proposta avisa quando o ICMS nao foi escolhido.
