@@ -17,6 +17,17 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 223 - 2026-12-17
+
+**NeoCable Intelligence: erro de banco explicado na tela**
+
+- Quando a conexão com o banco falha, a tela deixa de mostrar o
+  "Erro 500" genérico e passa a dizer o motivo, sem mostrar senha:
+  usuário/senha recusados (MySQL 1045), usuário sem acesso ao banco
+  (1044), banco inexistente (1049) ou servidor inacessível.
+
+---
+
 ## Ajuste 222 - 2026-12-17
 
 **NeoCable Intelligence - Fase 1 (acesso, perfis, permissões e log)**
