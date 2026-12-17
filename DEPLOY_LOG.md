@@ -17,6 +17,31 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 229 - 2026-12-17
+
+NeoCable - Fase 6 (Inteligencia Comercial).
+
+- Nova tela `/comercial/inteligencia` (permissao "Ver a Inteligencia
+  Comercial"): indicadores de atencao, resumo gerencial em texto e detalhes
+  de quedas e crescimentos de consumo (por cliente ou grupo economico x
+  familia), clientes que passaram a comprar uma familia, familias em
+  retracao/crescimento, estados com reducao, produtos com aumento de
+  participacao, alteracoes no preco medio praticado e pedidos x faturamento.
+- Comparacao: acumulado do ano (padrao), mes ou ultimos 12 meses, sempre
+  contra o periodo equivalente anterior; base vendas ou faturamento.
+- Criterios configurados pelo gestor em `/comercial/inteligencia/criterios`:
+  variacao minima (padrao 20%), valor minimo no periodo anterior (padrao
+  R$ 10.000) e variacao minima do preco medio (padrao 5%).
+- Preco medio ponderado = soma do Total sem IPI / soma da Qtd, por produto
+  e unidade. Alertas calculados na hora (nada gravado). Os textos so
+  descrevem os numeros, com periodo e base; nao atribuem causas.
+- Correcao: valores com mais casas do que o exibido passam a ser
+  arredondados na tela (antes eram cortados). Afeta so a exibicao.
+- Migracao `005_configuracoes.sql` (tabela de criterios). Aplicada
+  automaticamente.
+
+---
+
 ## Ajuste 228 - 2026-12-17
 
 NeoCable - Fase 5 (BI Comercial).

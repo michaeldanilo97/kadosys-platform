@@ -68,7 +68,7 @@ final class Indicadores
      * @param array{de?:string, ate?:string, cliente?:string, cliente_id?:int, clientes?:array<int,int>, grupo?:string, uf?:string, regiao?:string, produto?:string, familia?:string, vendedor?:string} $f
      * @return array{0:string, 1:array<int, mixed>}
      */
-    private static function de(string $base, array $f, string $join = ''): array
+    public static function de(string $base, array $f, string $join = ''): array
     {
         $cond = [];
         $p = [];
@@ -110,7 +110,7 @@ final class Indicadores
         return ['FROM (' . self::itens($base) . ') x' . $join . ($cond === [] ? '' : ' WHERE ' . implode(' AND ', $cond)), $p];
     }
 
-    private static function consultar(string $sql, array $params): array
+    public static function consultar(string $sql, array $params): array
     {
         $stmt = Database::connection()->prepare($sql);
         $stmt->execute($params);
