@@ -19,6 +19,7 @@ use Neo\Controllers\ImportacaoController;
 use Neo\Controllers\InteligenciaController;
 use Neo\Controllers\PendenciaController;
 use Neo\Controllers\PrecoController;
+use Neo\Controllers\PropostaController;
 use Neo\Controllers\TabelaPrecoController;
 use Neo\Controllers\ProdutoController;
 use Neo\Controllers\InstalacaoController;
@@ -148,3 +149,15 @@ $router->post('/usuarios', [UsuarioController::class, 'criar'], [AuthMiddleware:
 $router->get('/usuarios/{id}', [UsuarioController::class, 'editar'], [AuthMiddleware::class, 'gestor']);
 $router->post('/usuarios/{id}', [UsuarioController::class, 'atualizar'], [AuthMiddleware::class, 'gestor']);
 $router->get('/log', [UsuarioController::class, 'log'], [AuthMiddleware::class, 'gestor']);
+
+// --- Propostas comerciais e pesquisa de preco do cabecalho ---------------
+// (a consulta de preco vale para quem consulta tabelas OU monta propostas)
+$router->get('/comercial/precos/consulta', [PropostaController::class, 'consulta'], [AuthMiddleware::class, 'perm:comercial.tabelas.ver|comercial.propostas']);
+$router->get('/comercial/propostas', [PropostaController::class, 'index'], $ver('propostas'));
+$router->get('/comercial/propostas/nova', [PropostaController::class, 'nova'], $ver('propostas'));
+$router->post('/comercial/propostas', [PropostaController::class, 'criar'], $ver('propostas'));
+$router->get('/comercial/propostas/{id}', [PropostaController::class, 'ver'], $ver('propostas'));
+$router->get('/comercial/propostas/{id}/editar', [PropostaController::class, 'editar'], $ver('propostas'));
+$router->post('/comercial/propostas/{id}', [PropostaController::class, 'atualizar'], $ver('propostas'));
+$router->post('/comercial/propostas/{id}/excluir', [PropostaController::class, 'excluir'], $ver('propostas'));
+$router->get('/comercial/propostas/{id}/imprimir', [PropostaController::class, 'imprimir'], $ver('propostas'));

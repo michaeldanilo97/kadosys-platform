@@ -2,14 +2,26 @@
 use Neo\Core\Icone;
 use Neo\Core\Menu;
 use Neo\Core\View;
+use Neo\Models\TabelaPreco;
 
 $base = $config['base_path'] ?? '';
 $modulos = Menu::doUsuario($usuario);
 $iniciais = mb_strtoupper(implode('', array_map(static fn ($p) => mb_substr($p, 0, 1), array_slice(preg_split('/\s+/', trim($usuario->nome)) ?: [], 0, 2))));
 $link = static function (string $chave, string $url, string $icone, string $rotulo, string $extra = '') use ($base, $menuAtivo): string {
-    return '<a href="' . $base . $url . '"' . ($chave === $menuAtivo ? ' class="ativo" aria-current="page"' : '') . '>'
+    return '<a href="' . $base . $url . '" title="' . View::e($rotulo) . '"' . ($chave === $menuAtivo ? ' class="ativo" aria-current="page"' : '') . '>'
         . Icone::svg($icone) . '<span>' . View::e($rotulo) . '</span>' . $extra . '</a>';
 };
+// cabecalho: tabela vigente e pesquisa de preco (quem consulta tabelas ou monta propostas)
+$podePreco = $usuario->pode('comercial.tabelas.ver') || $usuario->pode('comercial.propostas');
+$vigente = null;
+
+if ($podePreco) {
+    try {
+        $vigente = TabelaPreco::vigente();
+    } catch (\Throwable) {
+        $vigente = null;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -19,7 +31,10 @@ $link = static function (string $chave, string $url, string $icone, string $rotu
 <body>
 <div class="app">
     <aside class="lateral" id="lateral">
-        <?php require __DIR__ . '/../partes/marca.php'; ?>
+        <div class="lateral-topo">
+            <?php require __DIR__ . '/../partes/marca.php'; ?>
+            <button type="button" class="botao-icone menu-recolher" data-menu-recolher aria-label="Recolher menu" title="Recolher menu"><?= Icone::svg('recolher') ?></button>
+        </div>
 
         <nav class="menu-grupo">
             <?= $link('inicio', '/painel', 'inicio', 'Início') ?>
@@ -58,7 +73,27 @@ $link = static function (string $chave, string $url, string $icone, string $rotu
         <header class="topo">
             <button type="button" class="botao-icone menu-abrir" data-menu-abrir aria-label="Abrir menu"><?= Icone::svg('menu') ?></button>
             <h1><?= View::e($titulo) ?></h1>
+            <?php if ($podePreco): ?>
+                <div class="topo-preco">
+                    <?php if ($vigente !== null): ?>
+                        <?php $tagVigente = $usuario->pode('comercial.tabelas.ver') ? 'a' : 'span'; ?>
+                        <<?= $tagVigente ?> class="tabela-vigente"<?= $tagVigente === 'a' ? ' href="' . $base . '/comercial/tabelas/' . $vigente['id'] . '"' : '' ?> title="Tabela de preços vigente hoje (última versão importada da competência mais recente já iniciada)">
+                            <?= Icone::svg('tabela') ?><span><small>Tabela vigente</small><?= View::e(TabelaPreco::competenciaTexto($vigente['competencia'])) ?><?= $vigente['versoes'] > 1 ? ' · v' . $vigente['versao'] : '' ?></span></<?= $tagVigente ?>>
+                    <?php else: ?>
+                        <span class="tabela-vigente sem"><?= Icone::svg('tabela') ?><span><small>Tabela vigente</small>nenhuma importada</span></span>
+                    <?php endif; ?>
+                    <div class="busca-preco" data-busca-preco data-url="<?= $base ?>/comercial/precos/consulta" data-proposta="<?= $usuario->pode('comercial.propostas') ? $base . '/comercial/propostas/nova' : '' ?>">
+                        <label class="busca-campo"><?= Icone::svg('busca') ?><span class="sr-only">Pesquisar preço por código</span>
+                            <input type="search" placeholder="Pesquisar preço por código" autocomplete="off" data-busca-entrada<?= $vigente === null ? ' disabled' : '' ?>>
+                            <kbd>/</kbd></label>
+                        <div class="busca-resultados" data-busca-resultados hidden></div>
+                    </div>
+                </div>
+            <?php endif; ?>
             <div class="acoes">
+                <button type="button" class="botao-icone" data-tela-cheia aria-label="Tela cheia" title="Tela cheia (F11)">
+                    <span class="so-normal"><?= Icone::svg('expandir') ?></span><span class="so-cheia"><?= Icone::svg('reduzir') ?></span>
+                </button>
                 <button type="button" class="botao-icone" data-tema-alternar aria-label="Alternar tema claro/escuro" title="Alternar tema">
                     <span class="so-escuro"><?= Icone::svg('sol') ?></span><span class="so-claro"><?= Icone::svg('lua') ?></span>
                 </button>

@@ -11,7 +11,8 @@ use Neo\Core\Router;
 use Neo\Models\LogOperacao;
 
 /**
- * Exige uma permissao (ou, com $chave null, o perfil gestor). Sem ela:
+ * Exige uma permissao (ou, com $chave null, o perfil gestor). "a|b" aceita
+ * qualquer uma das permissoes listadas. Sem ela:
  * HTTP 403, registrado no log de operacoes. Vem depois do AuthMiddleware.
  */
 final class PermissaoMiddleware implements MiddlewareInterface
@@ -29,7 +30,9 @@ final class PermissaoMiddleware implements MiddlewareInterface
             exit;
         }
 
-        $permitido = $this->chave === null ? $usuario->ehGestor() : $usuario->pode($this->chave);
+        $permitido = $this->chave === null
+            ? $usuario->ehGestor()
+            : array_filter(explode('|', $this->chave), static fn (string $c): bool => $usuario->pode($c)) !== [];
 
         if (!$permitido) {
             LogOperacao::registrar($usuario->id, 'acesso_negado', $this->chave ?? 'gestor', ['uri' => $request->uri, 'metodo' => $request->method], (string) ($request->server['REMOTE_ADDR'] ?? ''));

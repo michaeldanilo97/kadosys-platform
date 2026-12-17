@@ -22,6 +22,7 @@ final class Menu
                 'vendas' => ['rotulo' => 'Análise de vendas', 'url' => '/comercial/vendas', 'perm' => 'comercial.vendas', 'icone' => 'carrinho', 'fase' => 5, 'descricao' => 'Pedidos emitidos por período, cliente, grupo, estado, produto e vendedor.'],
                 'faturamento' => ['rotulo' => 'Análise de faturamento', 'url' => '/comercial/faturamento', 'perm' => 'comercial.faturamento', 'icone' => 'nota', 'fase' => 5, 'descricao' => 'Notas fiscais faturadas e diferença entre pedidos emitidos e faturados.'],
                 'precos' => ['rotulo' => 'Análise de preços', 'url' => '/comercial/precos', 'perm' => 'comercial.precos', 'icone' => 'balanca', 'fase' => 4, 'descricao' => 'Tabela x Venda, Tabela x Faturamento e Venda x Faturamento, com ICMS identificado e frete do cliente.'],
+                'propostas' => ['rotulo' => 'Propostas', 'url' => '/comercial/propostas', 'perm' => 'comercial.propostas', 'icone' => 'proposta', 'fase' => 7, 'descricao' => 'Monte propostas com a tabela vigente: ICMS, desconto, frete, preço target, quantidade e PDF.'],
                 'inteligencia' => ['rotulo' => 'Inteligência Comercial', 'url' => '/comercial/inteligencia', 'perm' => 'comercial.inteligencia', 'icone' => 'lampada', 'fase' => 6, 'descricao' => 'Resumos gerenciais calculados dos dados reais: quedas, crescimentos e alertas.'],
                 'clientes' => ['rotulo' => 'Clientes', 'url' => '/comercial/clientes', 'perm' => 'comercial.clientes.ver', 'icone' => 'predio', 'fase' => 2, 'descricao' => 'Cadastro de clientes pelo código UNO: CNPJ, grupo econômico, cidade, UF e percentual de frete.'],
                 'grupos' => ['rotulo' => 'Grupos econômicos', 'url' => '/comercial/grupos', 'perm' => 'comercial.grupos.ver', 'icone' => 'rede', 'fase' => 2, 'descricao' => 'Grupos como Equatorial, Energisa, Neoenergia e CPFL, com as distribuidoras de cada um.'],
@@ -42,7 +43,7 @@ final class Menu
     ];
 
     /** Fase entregue: itens com fase ate esta ja funcionam (sem selo "Fase N"). */
-    public const FASE_ATUAL = 6;
+    public const FASE_ATUAL = 7;
 
     public static function entregue(array $item): bool
     {

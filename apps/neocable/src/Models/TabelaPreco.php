@@ -55,6 +55,78 @@ final class TabelaPreco
         return null;
     }
 
+    /**
+     * Tabela vigente numa data (padrao: hoje): a ultima versao importada da
+     * competencia mais recente que ja comecou (competencia <= mes da data).
+     * Consulta leve (usada no cabecalho de todas as paginas).
+     * @return array{id:int, competencia:string, versao:int, versoes:int}|null
+     */
+    public static function vigente(?string $data = null): ?array
+    {
+        $mes = substr($data ?? date('Y-m-d'), 0, 7);
+        $stmt = Database::connection()->prepare(
+            'SELECT t.id, t.competencia,
+                    (SELECT COUNT(*) FROM tabelas_preco x WHERE x.competencia = t.competencia AND x.id <= t.id) AS versao,
+                    (SELECT COUNT(*) FROM tabelas_preco x WHERE x.competencia = t.competencia) AS versoes
+             FROM tabelas_preco t WHERE t.competencia <= ? ORDER BY t.competencia DESC, t.id DESC LIMIT 1'
+        );
+        $stmt->execute([$mes]);
+        $t = $stmt->fetch();
+
+        return $t ? ['id' => (int) $t['id'], 'competencia' => (string) $t['competencia'], 'versao' => (int) $t['versao'], 'versoes' => (int) $t['versoes']] : null;
+    }
+
+    /**
+     * Precos de uma versao por codigo (busca pelo inicio do codigo ou pela
+     * descricao), com os 5 precos por coluna exatamente como gravados.
+     * @return array<int, array{codigo:string, descricao:?string, unidade:?string, precos:array<string, string>}>
+     */
+    public static function consultar(int $tabelaId, string $termo, int $limite = 12): array
+    {
+        $termo = trim($termo);
+
+        if ($termo === '') {
+            return [];
+        }
+
+        $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $termo);
+        $stmt = Database::connection()->prepare(
+            "SELECT c.produto_codigo FROM (
+                SELECT DISTINCT i.produto_codigo FROM tabela_preco_itens i LEFT JOIN produtos p ON p.codigo_uno = i.produto_codigo
+                WHERE i.tabela_preco_id = ? AND (i.produto_codigo LIKE ? OR p.descricao_tecnica LIKE ? OR p.descricao_comercial LIKE ?)
+             ) c ORDER BY (c.produto_codigo = ?) DESC, (c.produto_codigo LIKE ?) DESC, c.produto_codigo LIMIT " . max(1, min(50, $limite))
+        );
+        $stmt->execute([$tabelaId, $like . '%', '%' . $like . '%', '%' . $like . '%', $termo, $like . '%']);
+        $codigos = $stmt->fetchAll(\PDO::FETCH_COLUMN);
+
+        if ($codigos === []) {
+            return [];
+        }
+
+        $marcas = implode(',', array_fill(0, count($codigos), '?'));
+        $stmt = Database::connection()->prepare(
+            "SELECT i.produto_codigo, i.coluna, i.preco, COALESCE(i.unidade, p.unidade) AS unidade, COALESCE(p.descricao_tecnica, p.descricao_comercial) AS descricao
+             FROM tabela_preco_itens i LEFT JOIN produtos p ON p.codigo_uno = i.produto_codigo
+             WHERE i.tabela_preco_id = ? AND i.produto_codigo IN ($marcas)"
+        );
+        $stmt->execute([$tabelaId, ...$codigos]);
+        $saida = array_fill_keys($codigos, null);
+
+        foreach ($stmt->fetchAll() as $r) {
+            $c = (string) $r['produto_codigo'];
+            $saida[$c] ??= ['codigo' => $c, 'descricao' => $r['descricao'], 'unidade' => $r['unidade'], 'precos' => []];
+            $saida[$c]['precos'][$r['coluna']] = self::semZeros((string) $r['preco']);
+        }
+
+        return array_values(array_filter($saida));
+    }
+
+    /** "12.34500000" -> "12.345" (mesmo valor, sem zeros a direita). */
+    public static function semZeros(string $v): string
+    {
+        return str_contains($v, '.') ? rtrim(rtrim($v, '0'), '.') : $v;
+    }
+
     public static function atual(): ?array
     {
         return self::todas()[0] ?? null;

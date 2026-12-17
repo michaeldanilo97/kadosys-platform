@@ -17,6 +17,28 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 233 - 2026-12-17
+
+NeoCable - Menu recolhivel, tela cheia, tabela vigente no cabecalho e Propostas.
+
+- Menu lateral recolhivel (so icones), lembrado no navegador; botao de tela
+  cheia no cabecalho.
+- Cabecalho mostra a tabela de precos vigente (ultima versao da competencia
+  mais recente ja iniciada) e tem a pesquisa de preco por codigo (tecla /),
+  com os 5 precos (18, 12, 7, 4 e EXP) e "Adicionar a proposta".
+- Novo modulo Comercial > Propostas (permissao nova "Montar propostas
+  comerciais"): cliente, coluna de ICMS escolhida por quem lanca, validade,
+  condicao de pagamento, observacoes; linhas com quantidade, desconto, frete,
+  preco target e diferenca; incluir/excluir linhas; editar, duplicar, excluir
+  e gerar PDF pelo navegador (A4).
+- Calculo: preco final = tabela x (1 - desconto%) x (1 + frete%), 4 casas;
+  total = quantidade x preco final, 2 casas. Precos ficam congelados na
+  proposta (a edicao continua na mesma tabela).
+- Migracao 006 (tabelas propostas e proposta_itens) aplicada sozinha no
+  primeiro acesso. 4 testes automaticos novos (44 no total).
+
+---
+
 ## Ajuste 232 - 2026-12-17
 
 NeoCable - Pagina inicial: removido o quadro "Andamento do projeto" (fases).

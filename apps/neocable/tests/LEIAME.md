@@ -39,6 +39,7 @@ NEO_TESTE_DB=kadosys1_neo_teste NEO_TESTE_USUARIO=usuario NEO_TESTE_SENHA=senha 
 | Resumos baseados só nos dados | `05_bi_inteligencia`: números exatos e textos sem causas |
 | Permissões | `06_permissoes_isolamento`: toda rota interna exige login e permissão; edição não fica liberada só com "ver"; telas exclusivas do gestor |
 | Isolamento | `06_permissoes_isolamento`: banco, sessão e código separados das outras aplicações |
+| Propostas | `07_propostas`: tabela vigente, preço final com desconto e frete compostos (4 casas) e total (2 casas), edição na mesma tabela, validações, cada usuário vê só as suas |
 
 ## Conferência com os arquivos reais
 

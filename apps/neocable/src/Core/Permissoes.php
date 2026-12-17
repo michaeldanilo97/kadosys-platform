@@ -39,6 +39,7 @@ final class Permissoes
             'comercial.importar' => 'Importar relatórios do UNO (vendas e notas)',
             'comercial.tabelas.importar' => 'Importar tabelas de preços',
             'comercial.pendencias.tratar' => 'Tratar pendências (analisar, resolver, descartar)',
+            'comercial.propostas' => 'Montar propostas comerciais (pesquisa de preço, propostas e PDF)',
         ],
     ];
 
