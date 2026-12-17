@@ -17,6 +17,13 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 232 - 2026-12-17
+
+NeoCable - Pagina inicial: removido o quadro "Andamento do projeto" (fases).
+O texto de boas-vindas deixou de falar em liberacao por fases.
+
+---
+
 ## Ajuste 231 - 2026-12-17
 
 NeoCable - Dashboard gerencial redesenhado e tema claro como padrao.
