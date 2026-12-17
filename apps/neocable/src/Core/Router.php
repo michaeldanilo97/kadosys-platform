@@ -10,6 +10,7 @@ use Neo\Core\Middleware\PermissaoMiddleware;
  * Router com parametros ({id}), middlewares por rota e duas protecoes
  * aplicadas no backend a toda rota:
  *  - "perm:chave" na lista de middlewares exige essa permissao
+ *    ("perm:a|b": qualquer uma delas)
  *    (PermissaoMiddleware); "gestor" exige o perfil gestor;
  *  - todo POST precisa do token CSRF da sessao.
  */

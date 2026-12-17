@@ -7,6 +7,7 @@
     // Tema antes de pintar a tela (evita piscar). Padrao: claro.
     document.documentElement.dataset.tema = localStorage.getItem('neo_tema') || 'claro';
     document.documentElement.classList.add('js');
+    if (localStorage.getItem('neo_menu') === 'recolhido') document.documentElement.classList.add('menu-recolhido');
 </script>
 <link rel="icon" href="<?= $base ?>/assets/img/neocable.svg" type="image/svg+xml">
 <link rel="stylesheet" href="<?= $base ?>/assets/css/neo.css?v=<?= View::assetVersion('assets/css/neo.css') ?>">

@@ -217,3 +217,414 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 });
+
+// Utilitarios de decimal exato (texto -> BigInt escalado), sem float.
+const NeoDecimal = (() => {
+    const ESCALA = 20;
+    const BASE = 10n ** BigInt(ESCALA);
+    const ler = (txt) => {
+        let t = String(txt ?? '').trim();
+
+        if (t === '') {
+            return null;
+        }
+
+        t = t.replace('%', '').replace(/\s/g, '');
+
+        if (t.includes(',')) {
+            t = t.replace(/\./g, '').replace(',', '.');
+        }
+
+        if (!/^-?\d+(\.\d+)?$/.test(t)) {
+            return undefined;
+        }
+
+        const neg = t.startsWith('-');
+        const [i, f = ''] = t.replace('-', '').split('.');
+
+        if (f.length > ESCALA) {
+            return undefined;
+        }
+
+        const v = BigInt(i) * BASE + BigInt((f + '0'.repeat(ESCALA)).slice(0, ESCALA));
+
+        return neg ? -v : v;
+    };
+    // arredonda para "casas" (meio para longe do zero), devolve BigInt na mesma escala
+    const arredondar = (v, casas) => {
+        const passo = 10n ** BigInt(ESCALA - casas);
+        const neg = v < 0n;
+        const a = neg ? -v : v;
+        const r = ((a + passo / 2n) / passo) * passo;
+
+        return neg ? -r : r;
+    };
+    const mult = (a, b) => (a * b) / BASE; // exato enquanto o resultado couber em 20 casas
+    const div = (a, b) => (a * BASE) / b;
+    const formatar = (v, casas, milhar = true) => {
+        if (v === null || v === undefined) {
+            return '—';
+        }
+
+        const r = arredondar(v, casas);
+        const neg = r < 0n;
+        const a = neg ? -r : r;
+        const inteiro = (a / BASE).toString();
+        const frac = (a % BASE).toString().padStart(ESCALA, '0').slice(0, casas);
+
+        return (neg && (inteiro !== '0' || /[1-9]/.test(frac)) ? '-' : '') + (milhar ? inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : inteiro) + (casas > 0 ? ',' + frac : '');
+    };
+
+    return { ler, arredondar, mult, div, formatar, UM: BASE, CEM: 100n * BASE };
+})();
+
+document.addEventListener('DOMContentLoaded', () => {
+    const raiz = document.documentElement;
+
+    // Menu recolhivel (so icones), lembrado no navegador.
+    document.querySelectorAll('[data-menu-recolher]').forEach((b) => {
+        const atualizar = () => {
+            const recolhido = raiz.classList.contains('menu-recolhido');
+            b.setAttribute('aria-label', recolhido ? 'Expandir menu' : 'Recolher menu');
+            b.title = recolhido ? 'Expandir menu' : 'Recolher menu';
+            b.setAttribute('aria-expanded', recolhido ? 'false' : 'true');
+        };
+        atualizar();
+        b.addEventListener('click', () => {
+            raiz.classList.toggle('menu-recolhido');
+            localStorage.setItem('neo_menu', raiz.classList.contains('menu-recolhido') ? 'recolhido' : 'aberto');
+            atualizar();
+        });
+    });
+
+    // Tela cheia.
+    const telaCheia = () => raiz.classList.toggle('tela-cheia', !!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', telaCheia);
+    document.querySelectorAll('[data-tela-cheia]').forEach((b) => {
+        if (!document.fullscreenEnabled) {
+            b.hidden = true;
+            return;
+        }
+
+        b.addEventListener('click', () => {
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            } else {
+                raiz.requestFullscreen().catch(() => {});
+            }
+        });
+    });
+
+    // Pesquisa de preco no cabecalho.
+    document.querySelectorAll('[data-busca-preco]').forEach((caixa) => {
+        const entrada = caixa.querySelector('[data-busca-entrada]');
+        const painel = caixa.querySelector('[data-busca-resultados]');
+        const urlProposta = caixa.dataset.proposta;
+        const colunas = ['18', '12', '7', '4', 'EXP'];
+        const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        let espera;
+        let pedido = 0;
+
+        if (!entrada) {
+            return;
+        }
+
+        const fechar = () => { painel.hidden = true; };
+        const mostrar = (html) => { painel.innerHTML = html; painel.hidden = false; };
+        const buscar = async () => {
+            const termo = entrada.value.trim();
+
+            if (termo.length < 2) {
+                fechar();
+                return;
+            }
+
+            const meu = ++pedido;
+            mostrar('<div class="busca-info">Pesquisando…</div>');
+
+            try {
+                const r = await fetch(caixa.dataset.url + '?q=' + encodeURIComponent(termo), { headers: { Accept: 'application/json' } });
+                const d = await r.json();
+
+                if (meu !== pedido) {
+                    return;
+                }
+
+                if (!r.ok) {
+                    mostrar('<div class="busca-info">' + esc(d.erro || 'Não foi possível pesquisar.') + '</div>');
+                    return;
+                }
+
+                if (!d.itens.length) {
+                    mostrar('<div class="busca-info">Nenhum código encontrado na tabela ' + esc(d.tabela) + '.</div>');
+                    return;
+                }
+
+                mostrar('<div class="busca-info">Tabela ' + esc(d.tabela) + ' · preço por unidade, sem IPI</div>' + d.itens.map((it) => '<div class="busca-item"><header><b>' + esc(it.codigo) + '</b><span>' + esc(it.descricao || 'Produto sem descrição no cadastro') + '</span>' + (it.unidade ? '<em>' + esc(it.unidade) + '</em>' : '') + '</header>'
+                    + '<div class="busca-precos">' + colunas.map((c) => { const p = it.precos[c]; return '<div' + (p ? '' : ' class="sem-preco"') + '><small>' + (c === 'EXP' ? 'EXP' : c + '%') + '</small><strong title="' + esc(p || '') + '">' + (p ? 'R$ ' + NeoDecimal.formatar(NeoDecimal.ler(p), 4) : '—') + '</strong></div>'; }).join('') + '</div>'
+                    + (urlProposta ? '<footer><a class="btn btn-pequeno" href="' + esc(urlProposta + '?codigo=' + encodeURIComponent(it.codigo)) + '" data-add-proposta="' + esc(it.codigo) + '">Adicionar à proposta</a></footer>' : '') + '</div>').join(''));
+            } catch (e) {
+                if (meu === pedido) {
+                    mostrar('<div class="busca-info">Não foi possível pesquisar agora.</div>');
+                }
+            }
+        };
+
+        entrada.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(buscar, 250); });
+        entrada.addEventListener('focus', () => { if (painel.innerHTML && entrada.value.trim().length >= 2) painel.hidden = false; });
+        entrada.addEventListener('keydown', (e) => { if (e.key === 'Escape') { fechar(); entrada.blur(); } });
+        document.addEventListener('click', (e) => { if (!caixa.contains(e.target)) fechar(); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) {
+                e.preventDefault();
+                entrada.focus();
+            }
+        });
+        // Na tela da proposta, "Adicionar" inclui a linha direto, sem sair da pagina.
+        painel.addEventListener('click', (e) => {
+            const a = e.target.closest('[data-add-proposta]');
+
+            if (a && document.querySelector('[data-proposta-form]')) {
+                e.preventDefault();
+                document.dispatchEvent(new CustomEvent('neo:adicionar-item', { detail: { codigo: a.dataset.addProposta } }));
+                fechar();
+            }
+        });
+    });
+});
+
+// Editor de proposta: preco da tabela por codigo, calculo ao vivo (exato, igual ao servidor) e linhas.
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.querySelector('[data-proposta-form]');
+
+    if (!form) {
+        return;
+    }
+
+    const D = NeoDecimal;
+    const corpo = form.querySelector('[data-linhas]');
+    const modelo = document.getElementById('linha-modelo');
+    const coluna = form.querySelector('[data-coluna]');
+    const padrao = { desconto: form.querySelector('[data-padrao="desconto"]'), frete: form.querySelector('[data-padrao="frete"]') };
+    const cache = new Map();
+    const ambiguo = (t) => /^\d{1,3}(\.\d{3})+$/.test(String(t).trim());
+    const valor = (input) => (ambiguo(input.value) ? undefined : D.ler(input.value));
+
+    const buscarPreco = async (codigo) => {
+        const chave = codigo.toUpperCase();
+
+        if (!cache.has(chave)) {
+            cache.set(chave, fetch(form.dataset.consulta + '?exato=1&tabela=' + encodeURIComponent(form.dataset.tabela) + '&q=' + encodeURIComponent(codigo), { headers: { Accept: 'application/json' } })
+                .then((r) => r.json()).then((d) => (d.itens && d.itens[0]) || null).catch(() => { cache.delete(chave); return null; }));
+        }
+
+        return cache.get(chave);
+    };
+
+    const numerar = () => corpo.querySelectorAll('[data-linha]').forEach((tr, i) => { tr.querySelector('[data-n]').textContent = i + 1; });
+
+    const calcular = () => {
+        let soma = 0n;
+        let completas = 0;
+        let problemas = 0;
+
+        corpo.querySelectorAll('[data-linha]').forEach((tr) => {
+            const c = (n) => tr.querySelector('[data-campo="' + n + '"]');
+            const info = tr._produto;
+            const col = coluna.value;
+            const precoTxt = info && col ? info.precos[col] : null;
+            const preco = precoTxt ? D.ler(precoTxt) : null;
+            const qtd = valor(c('quantidade'));
+            const desc = c('desconto').value.trim() === '' ? 0n : valor(c('desconto'));
+            const frete = c('frete').value.trim() === '' ? 0n : valor(c('frete'));
+            const target = c('target').value.trim() === '' ? null : valor(c('target'));
+            const out = (sel, txt) => { tr.querySelector(sel).textContent = txt; };
+            const marcar = (input, ruim) => input.classList.toggle('invalido', !!ruim);
+
+            marcar(c('quantidade'), c('quantidade').value.trim() !== '' && (qtd === undefined || qtd <= 0n));
+            marcar(c('desconto'), desc === undefined || (desc !== undefined && desc > D.CEM));
+            marcar(c('frete'), frete === undefined);
+            marcar(c('target'), target === undefined);
+            out('[data-preco-tabela]', preco !== null ? 'R$ ' + D.formatar(preco, 4) : (info && col ? 'sem preço' : '—'));
+            tr.querySelector('[data-preco-tabela]').title = precoTxt || '';
+
+            if (c('codigo').value.trim() === '') {
+                ['[data-preco-final]', '[data-dif]', '[data-total]'].forEach((s) => out(s, '—'));
+                return;
+            }
+
+            if (preco === null || desc === undefined || frete === undefined || desc > D.CEM) {
+                ['[data-preco-final]', '[data-dif]', '[data-total]'].forEach((s) => out(s, '—'));
+                problemas++;
+                return;
+            }
+
+            const final = D.arredondar(D.mult(D.mult(preco, D.div(D.CEM - desc, D.CEM)), D.div(D.CEM + frete, D.CEM)), 4);
+            out('[data-preco-final]', 'R$ ' + D.formatar(final, 4));
+
+            const difCel = tr.querySelector('[data-dif]');
+
+            if (target !== null && target !== undefined && target !== 0n) {
+                const dif = D.div(D.mult(final - target, D.CEM), target);
+                difCel.textContent = (dif > 0n ? '+' : '') + D.formatar(dif, 2) + '%';
+                difCel.className = 'num ' + (dif > 0n ? 'pct-abaixo' : 'pct-acima');
+            } else {
+                difCel.textContent = '—';
+                difCel.className = 'num';
+            }
+
+            if (qtd !== null && qtd !== undefined && qtd > 0n) {
+                const total = D.arredondar(D.mult(qtd, final), 2);
+                soma += total;
+                completas++;
+                out('[data-total]', 'R$ ' + D.formatar(total, 2));
+            } else {
+                out('[data-total]', '—');
+                problemas++;
+            }
+        });
+
+        form.querySelector('[data-total-geral]').textContent = 'R$ ' + D.formatar(soma, 2);
+        const resumo = form.querySelector('[data-resumo]');
+        resumo.textContent = !coluna.value ? 'Escolha a coluna de ICMS para ver os preços.' : (completas + ' linha(s) calculada(s)' + (problemas ? ' · ' + problemas + ' com pendência' : ''));
+        resumo.classList.toggle('pct-abaixo', problemas > 0 || !coluna.value);
+    };
+
+    const carregarLinha = async (tr) => {
+        const input = tr.querySelector('[data-campo="codigo"]');
+        const codigo = input.value.trim();
+        const desc = tr.querySelector('[data-descricao]');
+
+        tr._produto = null;
+        input.classList.remove('invalido');
+
+        if (codigo === '') {
+            desc.textContent = '';
+            tr.querySelector('[data-unidade]').textContent = '—';
+            calcular();
+            return;
+        }
+
+        desc.textContent = 'Buscando…';
+        const it = await buscarPreco(codigo);
+
+        if (input.value.trim() !== codigo) {
+            return; // mudou enquanto buscava
+        }
+
+        if (!it) {
+            desc.textContent = 'Código não encontrado na tabela da proposta';
+            input.classList.add('invalido');
+        } else {
+            tr._produto = it;
+            input.value = it.codigo;
+            desc.textContent = it.descricao || 'Produto sem descrição no cadastro';
+            tr.querySelector('[data-unidade]').textContent = it.unidade || '—';
+        }
+
+        calcular();
+    };
+
+    const ligar = (tr) => {
+        const codigo = tr.querySelector('[data-campo="codigo"]');
+        codigo.addEventListener('change', () => carregarLinha(tr));
+        codigo.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                carregarLinha(tr);
+                tr.querySelector('[data-campo="quantidade"]').focus();
+            }
+        });
+        tr.querySelectorAll('input:not([data-campo="codigo"])').forEach((i) => {
+            i.addEventListener('input', calcular);
+            i.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+        });
+        tr.querySelector('[data-remover]').addEventListener('click', () => {
+            if (corpo.querySelectorAll('[data-linha]').length === 1) {
+                tr.querySelectorAll('input').forEach((i) => { i.value = ''; });
+                carregarLinha(tr);
+                return;
+            }
+
+            tr.classList.add('saindo');
+            setTimeout(() => { tr.remove(); numerar(); calcular(); }, 180);
+        });
+    };
+
+    const novaLinha = (codigo = '') => {
+        const vazia = [...corpo.querySelectorAll('[data-linha]')].find((tr) => [...tr.querySelectorAll('input')].every((i) => i.value.trim() === ''));
+        let tr = vazia;
+
+        if (!tr) {
+            corpo.insertAdjacentHTML('beforeend', modelo.innerHTML);
+            tr = corpo.lastElementChild;
+            ligar(tr);
+            tr.classList.add('entrando-linha');
+        }
+
+        tr.querySelector('[data-campo="desconto"]').value = padrao.desconto.value;
+        tr.querySelector('[data-campo="frete"]').value = padrao.frete.value;
+        numerar();
+
+        if (codigo) {
+            tr.querySelector('[data-campo="codigo"]').value = codigo;
+            carregarLinha(tr);
+            tr.querySelector('[data-campo="quantidade"]').focus();
+        } else {
+            tr.querySelector('[data-campo="codigo"]').focus();
+            calcular();
+        }
+
+        return tr;
+    };
+
+    corpo.querySelectorAll('[data-linha]').forEach((tr) => { ligar(tr); carregarLinha(tr); });
+    numerar();
+    calcular();
+
+    form.querySelector('[data-adicionar]').addEventListener('click', () => novaLinha());
+    document.addEventListener('neo:adicionar-item', (e) => novaLinha(e.detail.codigo));
+    coluna.addEventListener('change', calcular);
+
+    form.querySelector('[data-aplicar-padrao]').addEventListener('click', () => {
+        corpo.querySelectorAll('[data-linha]').forEach((tr) => {
+            tr.querySelector('[data-campo="desconto"]').value = padrao.desconto.value;
+            tr.querySelector('[data-campo="frete"]').value = padrao.frete.value;
+        });
+        calcular();
+    });
+
+    // Cliente da lista: mostra o codigo e sugere o % de frete do cadastro.
+    const cliente = form.querySelector('[data-cliente]');
+    const infoCliente = form.querySelector('[data-cliente-info]');
+    const verCliente = (preencher) => {
+        const op = [...document.querySelectorAll('#clientes-lista option')].find((o) => o.value === cliente.value);
+
+        if (!op) {
+            infoCliente.textContent = cliente.value.trim() ? 'Fora do cadastro: a proposta sai só com o nome digitado.' : 'Escolha da lista para ligar ao cadastro, ou digite o nome.';
+            return;
+        }
+
+        infoCliente.textContent = 'Cliente do cadastro' + (op.dataset.frete ? ' · frete cadastrado: ' + op.dataset.frete + '%' : ' · sem % de frete no cadastro');
+
+        if (preencher && op.dataset.frete && padrao.frete.value.trim() === '') {
+            padrao.frete.value = op.dataset.frete;
+            corpo.querySelectorAll('[data-campo="frete"]').forEach((i) => { if (i.value.trim() === '') i.value = op.dataset.frete; });
+            calcular();
+        }
+    };
+    cliente.addEventListener('change', () => verCliente(true));
+    verCliente(false);
+
+    form.addEventListener('submit', (e) => {
+        if (!coluna.value) {
+            e.preventDefault();
+            coluna.focus();
+            coluna.classList.add('invalido');
+        } else if (!cliente.value.trim()) {
+            e.preventDefault();
+            cliente.focus();
+            cliente.classList.add('invalido');
+        }
+    });
+});

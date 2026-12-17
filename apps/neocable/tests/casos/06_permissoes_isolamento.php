@@ -46,7 +46,9 @@ Teste::caso('permissões: toda rota interna exige login e permissão no backend'
             Teste::verdade($perm !== [], "$metodo $caminho exige permissão");
 
             foreach ($perm as $p) {
-                Teste::verdade($p === 'gestor' || Permissoes::existe(substr($p, 5)), "$metodo $caminho: permissão $p existe no catálogo");
+                foreach ($p === 'gestor' ? [] : explode('|', substr($p, 5)) as $chave) {
+                    Teste::verdade(Permissoes::existe($chave), "$metodo $caminho: permissão $chave existe no catálogo");
+                }
             }
         }
     }
