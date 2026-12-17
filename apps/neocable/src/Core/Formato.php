@@ -99,6 +99,26 @@ final class Formato
         return str_replace('.', ',', $valor);
     }
 
+    /**
+     * Decimal do banco ("-2232574.04", ja arredondado na consulta) para
+     * "-2.232.574,04", sem passar por float. null = "—".
+     */
+    public static function valor(?string $valor, int $casas = 2): string
+    {
+        if ($valor === null || $valor === '') {
+            return '—';
+        }
+
+        $negativo = str_starts_with($valor, '-');
+        [$inteiro, $fracao] = array_pad(explode('.', ltrim($valor, '-')), 2, '');
+        $inteiro = ltrim($inteiro, '0') === '' ? '0' : ltrim($inteiro, '0');
+        $grupos = strrev(implode('.', str_split(strrev($inteiro), 3)));
+        $fracao = substr(str_pad($fracao, $casas, '0'), 0, $casas);
+        $zero = trim($inteiro . $fracao, '0') === '';
+
+        return ($negativo && !$zero ? '-' : '') . $grupos . ($casas > 0 ? ',' . $fracao : '');
+    }
+
     public static function dataHora(?string $valor): string
     {
         return $valor ? date('d/m/Y H:i', strtotime($valor)) : '—';

@@ -29,8 +29,9 @@ final class Database
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false,
             ]);
-            // NOW() do banco na mesma hora do PHP (America/Sao_Paulo).
-            self::$connection->exec("SET time_zone = '" . date('P') . "'");
+            // NOW() do banco na mesma hora do PHP (America/Sao_Paulo) e textos
+            // calculados na consulta com a mesma collation das tabelas.
+            self::$connection->exec("SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci, time_zone = '" . date('P') . "'");
         } catch (PDOException $exception) {
             throw BancoIndisponivel::de($exception, (string) $config['database'], (string) $config['username']);
         }

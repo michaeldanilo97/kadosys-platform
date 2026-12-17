@@ -17,6 +17,22 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 227 - 2026-12-17
+
+NeoCable Intelligence: Fase 4 (inteligência de preços). Menu "Análise de preços" liberado.
+
+- Três comparações, sempre sem IPI e pelo preço unitário: Tabela x Venda, Tabela x Faturamento e Venda x Faturamento. Cada uma mostra totais, diferença em R$ e %, quebra por grupo econômico, família e cliente, e os itens com o cálculo.
+- Regras aprovadas:
+  - vale a tabela do mês de abertura do pedido;
+  - o frete do cliente entra só no CIF;
+  - o ICMS da nota é herdado do pedido e conferido com a coluna "Tabela de Preços";
+  - a coluna EXP vale para UF EX com ICMS 0%.
+- Itens sem comparação ficam fora dos totais, com o motivo. Quando cabe, viram pendência: mês sem tabela, produto sem preço na coluna, ICMS da nota divergente, EX inconsistente. A pendência fecha sozinha quando a referência aparece.
+- O recálculo roda sozinho depois de cada importação, e também há o botão "Recalcular pendências".
+- Sem migração. A conexão com o banco passa a usar a mesma collation das tabelas.
+
+---
+
 ## Ajuste 226 - 2026-12-17
 
 NeoCable: editar e excluir família e produto pela página da família.

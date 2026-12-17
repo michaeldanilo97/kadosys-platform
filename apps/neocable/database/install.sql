@@ -123,7 +123,7 @@ CREATE TABLE IF NOT EXISTS clientes (
     cidade VARCHAR(120) NULL,
     uf CHAR(2) NULL,
     -- % de frete do cliente (ex.: 5.0000 = 5%). NULL = nao informado.
-    -- O uso por modalidade (CIF/FOB) ainda sera definido (Fase 4).
+    -- Fase 4: entra na referencia de preco so quando o pedido e CIF.
     percentual_frete DECIMAL(7,4) NULL,
     aliquota_contingencia DECIMAL(5,2) NULL,
     cadastro_status ENUM('provisorio', 'completo') NOT NULL DEFAULT 'provisorio',
@@ -371,7 +371,9 @@ CREATE TABLE IF NOT EXISTS notas (
 -- "Preco Sem(IPI)" = qtd x preco unitario, total da linha sem IPI
 -- (total_sem_ipi); "VL Total da NF" e gravado a parte (valor_total_nf):
 -- em 59 de 112 linhas ele e maior que o total sem IPI (aparentemente com
--- IPI) - a interpretacao sera confirmada antes da Fase 4.
+-- IPI): nao e usado nas comparacoes, que sao sempre sem IPI.
+-- aliquota_*: herdada do item do pedido e conferida com a coluna
+-- "Tabela de Precos" da nota (Fase 4; origem em aliquota_origem).
 -- produto_id fica NULL se o codigo nao estiver cadastrado (pendencia);
 -- e ligado sozinho quando o produto for cadastrado.
 CREATE TABLE IF NOT EXISTS nota_itens (
@@ -405,8 +407,9 @@ CREATE TABLE IF NOT EXISTS nota_itens (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Tabela de precos mensal: cada importacao vira uma versao preservada
--- (competencia + data de importacao). Regra de vigencia: a definir
--- antes da Fase 4 (vigencia_inicio fica opcional ate la).
+-- (competencia + data de importacao). Vigencia (Fase 4): pedidos e notas
+-- usam a tabela da competencia do mes de abertura do pedido (a ultima
+-- versao importada dessa competencia). vigencia_inicio nao e usado.
 CREATE TABLE IF NOT EXISTS tabelas_preco (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     competencia CHAR(7) NOT NULL,
@@ -419,7 +422,7 @@ CREATE TABLE IF NOT EXISTS tabelas_preco (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Um preco por produto e coluna. coluna: '18', '12', '7', '4' ou 'EXP'
--- (o significado de EXP ainda sera validado). Preco 0 ou vazio na
+-- (EXP: cliente de UF EX com ICMS 0%). Preco 0 ou vazio na
 -- planilha = sem preco: nao e gravado. preco_original guarda o valor
 -- exatamente como veio no arquivo (preco tem 20 casas: sem arredondar).
 CREATE TABLE IF NOT EXISTS tabela_preco_itens (
