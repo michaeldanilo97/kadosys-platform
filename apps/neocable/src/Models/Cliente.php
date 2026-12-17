@@ -156,10 +156,12 @@ final class Cliente
                  percentual_frete = ?, aliquota_contingencia = ?, ativo = ?, cadastro_status = ? WHERE id = ?'
             )->execute([...self::valores($d), self::statusCadastro($d), $id]);
 
-            // Troca de grupo: fecha o periodo anterior e abre outro. Os
-            // documentos ja importados guardam o grupo da epoca.
+            // Troca de grupo: fecha o periodo anterior e abre outro. Cada
+            // documento fica com o grupo vigente na data dele (o passado nao
+            // muda; antes da primeira ligacao vale o primeiro grupo).
             if ((string) $atual['grupo_economico_id'] !== (string) $d['grupo_economico_id']) {
                 self::novoPeriodo($pdo, 'cliente_grupo_historico', 'grupo_economico_id', $id, $d['grupo_economico_id'], $usuarioId);
+                self::grupoDosDocumentos($pdo, $id);
             }
 
             if (self::numero($atual['percentual_frete']) !== self::numero($d['percentual_frete'])) {
@@ -175,6 +177,39 @@ final class Cliente
 
             return $alterados;
         });
+    }
+
+    /**
+     * Grupo de cada pedido e nota = grupo do cliente vigente na data do
+     * documento (abertura do pedido / faturamento da nota), pelo historico.
+     * Antes da primeira ligacao a um grupo, vale o primeiro grupo; uma troca
+     * depois nao muda os documentos anteriores. $clienteId null = todos.
+     */
+    public static function grupoDosDocumentos(PDO $pdo, ?int $clienteId = null): void
+    {
+        foreach (self::sqlGrupoDosDocumentos() as $sql) {
+            $stmt = $pdo->prepare($sql . ($clienteId !== null ? ' WHERE d.cliente_id = ?' : ''));
+            $stmt->execute($clienteId !== null ? [$clienteId] : []);
+        }
+    }
+
+    /** @return array<int, string> UPDATE de pedidos e de notas (tambem usados na migracao 004) */
+    public static function sqlGrupoDosDocumentos(): array
+    {
+        $expr = static fn (string $data): string => "CASE
+            WHEN EXISTS (SELECT 1 FROM cliente_grupo_historico h WHERE h.cliente_id = d.cliente_id AND h.vigente_desde <= $data AND h.grupo_economico_id IS NOT NULL)
+                THEN (SELECT h.grupo_economico_id FROM cliente_grupo_historico h WHERE h.cliente_id = d.cliente_id AND h.vigente_desde <= $data
+                      ORDER BY h.vigente_desde DESC, h.id DESC LIMIT 1)
+            ELSE COALESCE(
+                (SELECT h.grupo_economico_id FROM cliente_grupo_historico h WHERE h.cliente_id = d.cliente_id AND h.grupo_economico_id IS NOT NULL
+                 ORDER BY h.vigente_desde, h.id LIMIT 1),
+                (SELECT c.grupo_economico_id FROM clientes c WHERE c.id = d.cliente_id))
+            END";
+
+        return [
+            'UPDATE pedidos d SET d.grupo_economico_id = ' . $expr('d.data_abertura'),
+            'UPDATE notas d SET d.grupo_economico_id = ' . $expr('d.data_faturamento'),
+        ];
     }
 
     private static function novoPeriodo(PDO $pdo, string $tabela, string $coluna, int $clienteId, mixed $valor, int $usuarioId): void

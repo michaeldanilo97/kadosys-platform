@@ -17,6 +17,31 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 228 - 2026-12-17
+
+NeoCable - Fase 5 (BI Comercial).
+
+- Novas telas: Dashboard (`/comercial/dashboard`), Vendas
+  (`/comercial/vendas`), Faturamento (`/comercial/faturamento`), Analise de
+  consumo do cliente (`/comercial/clientes/{id}/consumo`) e consolidado do
+  grupo (`/comercial/grupos/{id}/consumo`); indicadores dos ultimos 12 meses
+  na tela da familia.
+- Filtros por periodo (ano, mes ou intervalo), UF, regiao, vendedor, cliente,
+  grupo, produto e familia; rankings por cliente, grupo, produto, familia, UF,
+  regiao e vendedor; grafico mensal com ano anterior; mapa do Brasil por UF
+  (base @svg-maps/brazil, CC BY 4.0, credito exibido no mapa); pedidos x
+  faturados; comparativo de consumo por familia e produto (mes, ano ou 12
+  meses contra o mesmo periodo anterior).
+- Regras: valores sem IPI; MT e KG sempre separados (nunca somados); regiao
+  do IBGE pela UF (EX = Exterior); grupo economico vigente na data do
+  documento (historico), sem alterar o passado.
+- So entram nos indicadores os itens cujas situacoes de pedido / NOPs estao
+  marcadas em Regras dos indicadores - sem marcacao o BI mostra zero.
+- Migracao `004_grupo_vigente_documentos.sql` (somente dados: grava o grupo
+  vigente nos pedidos e notas ja importados). Aplicada automaticamente.
+
+---
+
 ## Ajuste 227 - 2026-12-17
 
 NeoCable Intelligence: Fase 4 (inteligência de preços). Menu "Análise de preços" liberado.

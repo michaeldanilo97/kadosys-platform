@@ -31,6 +31,33 @@ $niveis = [
     </div>
 </section>
 
+<?php if ($bi !== null): ?>
+    <?php
+    $reais = static fn (?string $v): string => $v === null ? '—' : 'R$ ' . \Neo\Core\Formato::valor($v);
+    $vol = static fn (array $t): string => implode(' · ', array_filter([$t['mt'] !== null ? \Neo\Core\Formato::valor($t['mt'], 0) . ' m' : null, $t['kg'] !== null ? \Neo\Core\Formato::valor($t['kg'], 0) . ' kg' : null])) ?: '—';
+    ?>
+    <section class="cartao">
+        <h2>Indicadores (últimos 12 meses)</h2>
+        <p class="sub"><?= date('d/m/Y', strtotime($bi['periodo']['de'])) ?> a <?= date('d/m/Y', strtotime($bi['periodo']['ate'])) ?> · valores sem IPI · só o que conta nos indicadores (Regras).</p>
+        <div class="kpis kpis-bi">
+            <div class="kpi"><span>Vendido</span><strong class="kpi-valor"><?= $reais($bi['vendas']['totais']['valor']) ?></strong><small><?= $vol($bi['vendas']['totais']) ?> · <?= (int) $bi['vendas']['totais']['docs'] ?> pedidos</small></div>
+            <div class="kpi"><span>Faturado</span><strong class="kpi-valor"><?= $reais($bi['faturamento']['totais']['valor']) ?></strong><small><?= $vol($bi['faturamento']['totais']) ?> · <?= (int) $bi['faturamento']['totais']['docs'] ?> notas</small></div>
+        </div>
+        <div class="grade-rankings">
+            <?php foreach (['clientes' => 'Principais clientes', 'estados' => 'Estados com maior consumo'] as $k => $titulo): ?>
+                <div><h3><?= $titulo ?> (vendas)</h3><table class="tabela tabela-ranking"><tbody>
+                    <?php foreach ($bi['vendas'][$k] as $i => $r): ?><tr><td class="pos"><?= $i + 1 ?></td><td><?= View::e(mb_strimwidth((string) $r['nome'], 0, 46, '…')) ?><div class="barra" style="--p:<?= min(100, (float) ($r['participacao'] ?? 0)) ?>%"></div></td><td class="num"><?= $reais($r['valor']) ?><small><?= $r['participacao'] !== null ? \Neo\Core\Formato::valor($r['participacao']) . '%' : '' ?></small></td></tr><?php endforeach; ?>
+                    <?php if ($bi['vendas'][$k] === []): ?><tr><td class="vazio-texto">Sem vendas no período.</td></tr><?php endif; ?>
+                </tbody></table></div>
+            <?php endforeach; ?>
+        </div>
+        <h3>Evolução histórica (vendas, 24 meses)</h3>
+        <?= \Neo\Core\Grafico::linhas(\Neo\Core\Grafico::meses(date('Y-m-01', strtotime('first day of this month -23 months')), date('Y-m-d')),
+            [['rotulo' => 'Vendas', 'classe' => 'serie-1', 'valores' => array_map(static fn ($r) => $r['valor'], $bi['mensal'])]], 'Vendas da família por mês') ?>
+        <p class="sub"><a href="<?= $base ?>/comercial/vendas?<?= http_build_query(['familia' => $f['id'], 'ano' => 'todos', 'dimensao' => 'cliente']) ?>">Ver na análise de vendas</a></p>
+    </section>
+<?php endif; ?>
+
 <?php if ($editar): ?>
     <section class="cartao">
         <h2>Editar família</h2>

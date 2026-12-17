@@ -11,6 +11,7 @@ use Neo\Core\ImportadorVendas;
 use Neo\Core\PreviaImportacao;
 use Neo\Core\Router;
 use Neo\Models\AnalisePrecos;
+use Neo\Models\Cliente;
 use Neo\Models\Importacao;
 use Neo\Models\LogOperacao;
 use Neo\Models\RegraIndicador;
@@ -89,7 +90,9 @@ final class ImportacaoController extends Controller
         }
 
         PreviaImportacao::descartar($token);
-        // Fase 4: ICMS herdado das notas e pendencias de preco
+        // Fase 5: grupo vigente na data de cada documento; Fase 4: ICMS
+        // herdado das notas e pendencias de preco
+        Cliente::grupoDosDocumentos(\Neo\Core\Database::connection());
         $p = AnalisePrecos::sincronizar($t['importacao_id'], $this->usuario()->id);
         $this->sucesso(sprintf(
             'Importação concluída: %d novo(s), %d já existente(s) ignorado(s), %d atualizado(s)%s, %d pendência(s) nova(s). Análise de preços: %d pendência(s) nova(s), %d resolvida(s).',

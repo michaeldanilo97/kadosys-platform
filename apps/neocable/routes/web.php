@@ -11,6 +11,7 @@ declare(strict_types=1);
 */
 
 use Neo\Controllers\AuthController;
+use Neo\Controllers\BiController;
 use Neo\Controllers\ClienteController;
 use Neo\Controllers\FamiliaController;
 use Neo\Controllers\GrupoController;
@@ -119,6 +120,13 @@ $router->post('/comercial/tabelas/importar/{token}', [TabelaPrecoController::cla
 $router->post('/comercial/tabelas/importar/{token}/cancelar', [TabelaPrecoController::class, 'cancelar'], $ver('tabelas.importar'));
 $router->get('/comercial/tabelas/comparar', [TabelaPrecoController::class, 'comparar'], $ver('tabelas.ver'));
 $router->get('/comercial/tabelas/{id}', [TabelaPrecoController::class, 'ver'], $ver('tabelas.ver'));
+
+// --- Fase 5: BI comercial ---------------------------------------------
+$router->get('/comercial/dashboard', [BiController::class, 'dashboard'], $ver('dashboard'));
+$router->get('/comercial/vendas', [BiController::class, 'vendas'], $ver('vendas'));
+$router->get('/comercial/faturamento', [BiController::class, 'faturamento'], $ver('faturamento'));
+$router->get('/comercial/clientes/{id}/consumo', [BiController::class, 'consumoCliente'], $ver('vendas'));
+$router->get('/comercial/grupos/{id}/consumo', [BiController::class, 'consumoGrupo'], $ver('vendas'));
 
 // --- Fase 4: analise de precos -----------------------------------------
 $router->get('/comercial/precos', [PrecoController::class, 'index'], $ver('precos'));
