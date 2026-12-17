@@ -407,6 +407,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const coluna = form.querySelector('[data-coluna]');
     const padrao = { desconto: form.querySelector('[data-padrao="desconto"]'), frete: form.querySelector('[data-padrao="frete"]') };
     const cache = new Map();
+    let alertarIcms = null;
     const ambiguo = (t) => /^\d{1,3}(\.\d{3})+$/.test(String(t).trim());
     const valor = (input) => (ambiguo(input.value) ? undefined : D.ler(input.value));
 
@@ -445,7 +446,8 @@ document.addEventListener('DOMContentLoaded', () => {
             marcar(c('desconto'), desc === undefined || (desc !== undefined && desc > D.CEM));
             marcar(c('frete'), frete === undefined);
             marcar(c('target'), target === undefined);
-            out('[data-preco-tabela]', preco !== null ? 'R$ ' + D.formatar(preco, 4) : (info && col ? 'sem preço' : '—'));
+            out('[data-preco-tabela]', preco !== null ? 'R$ ' + D.formatar(preco, 4) : (info ? (col ? 'sem preço nesta coluna' : 'escolha o ICMS') : '—'));
+            tr.querySelector('[data-preco-tabela]').classList.toggle('pede-icms', !!info && preco === null);
             tr.querySelector('[data-preco-tabela]').title = precoTxt || '';
 
             if (c('codigo').value.trim() === '') {
@@ -485,6 +487,17 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         form.querySelector('[data-total-geral]').textContent = 'R$ ' + D.formatar(soma, 2);
+        form.classList.toggle('sem-icms', !coluna.value);
+        form.querySelectorAll('[data-icms]').forEach((b) => {
+            const ativo = b.dataset.icms === coluna.value;
+            b.classList.toggle('ativo', ativo);
+            b.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+        });
+        form.querySelector('[data-icms-aviso]').textContent = coluna.value ? 'Preços da coluna ' + coluna.options[coluna.selectedIndex].text + ' da tabela.' : 'Escolha o ICMS para puxar os preços da tabela.';
+
+        if (coluna.value) {
+            form.querySelector('[data-icms-alerta]').hidden = true;
+        }
         const resumo = form.querySelector('[data-resumo]');
         resumo.textContent = !coluna.value ? 'Escolha a coluna de ICMS para ver os preços.' : (completas + ' linha(s) calculada(s)' + (problemas ? ' · ' + problemas + ' com pendência' : ''));
         resumo.classList.toggle('pct-abaixo', problemas > 0 || !coluna.value);
@@ -518,6 +531,10 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             tr._produto = it;
             input.value = it.codigo;
+
+            if (!coluna.value && alertarIcms) {
+                alertarIcms();
+            }
             desc.textContent = it.descricao || 'Produto sem descrição no cadastro';
             tr.querySelector('[data-unidade]').textContent = it.unidade || '—';
         }
@@ -578,13 +595,33 @@ document.addEventListener('DOMContentLoaded', () => {
         return tr;
     };
 
-    corpo.querySelectorAll('[data-linha]').forEach((tr) => { ligar(tr); carregarLinha(tr); });
+    // Item lancado sem ICMS: aviso em destaque e foco nos botoes de ICMS.
+    let carregando = true;
+    alertarIcms = () => {
+        const alerta = form.querySelector('[data-icms-alerta]');
+        alerta.hidden = false;
+
+        if (carregando) {
+            return; // ao abrir a tela com itens ja lancados: mostra o aviso sem pular a tela
+        }
+
+        alerta.classList.remove('tremer');
+        void alerta.offsetWidth;
+        alerta.classList.add('tremer');
+        form.querySelector('[data-icms-barra]').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        form.querySelector('[data-icms]').focus({ preventScroll: true });
+    };
+    Promise.all([...corpo.querySelectorAll('[data-linha]')].map((tr) => { ligar(tr); return carregarLinha(tr); })).finally(() => { carregando = false; });
     numerar();
     calcular();
 
     form.querySelector('[data-adicionar]').addEventListener('click', () => novaLinha());
     document.addEventListener('neo:adicionar-item', (e) => novaLinha(e.detail.codigo));
-    coluna.addEventListener('change', calcular);
+    coluna.addEventListener('change', () => { coluna.classList.remove('invalido'); calcular(); });
+    form.querySelectorAll('[data-icms]').forEach((b) => b.addEventListener('click', () => {
+        coluna.value = b.dataset.icms;
+        coluna.dispatchEvent(new Event('change'));
+    }));
 
     form.querySelector('[data-aplicar-padrao]').addEventListener('click', () => {
         corpo.querySelectorAll('[data-linha]').forEach((tr) => {
@@ -619,7 +656,7 @@ document.addEventListener('DOMContentLoaded', () => {
     form.addEventListener('submit', (e) => {
         if (!coluna.value) {
             e.preventDefault();
-            coluna.focus();
+            alertarIcms();
             coluna.classList.add('invalido');
         } else if (!cliente.value.trim()) {
             e.preventDefault();
