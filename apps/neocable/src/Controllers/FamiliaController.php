@@ -7,6 +7,7 @@ namespace Neo\Controllers;
 use Neo\Core\Controller;
 use Neo\Core\Router;
 use Neo\Models\Familia;
+use Neo\Models\Indicadores;
 use Neo\Models\LogOperacao;
 use Neo\Models\Produto;
 
@@ -36,7 +37,27 @@ final class FamiliaController extends Controller
             'produtos' => $produtos = Produto::buscar(['familia' => (string) $familia['id']], 1, 5000)['itens'],
             'emUso' => Produto::emUso(array_column($produtos, 'id')),
             'outras' => array_values(array_filter(Familia::todas(), static fn ($f) => (int) $f['id'] !== (int) $familia['id'])),
+            'bi' => $this->usuario()->pode('comercial.vendas') ? $this->indicadores((int) $familia['id']) : null,
         ]);
+    }
+
+    /** Fase 5: ultimos 12 meses da familia (vendas e faturamento). */
+    private function indicadores(int $id): array
+    {
+        $f = ['familia' => (string) $id, 'de' => date('Y-m-d', strtotime('-12 months +1 day')), 'ate' => date('Y-m-d')];
+        $saida = ['periodo' => $f];
+
+        foreach (array_keys(Indicadores::BASES) as $b) {
+            $saida[$b] = [
+                'totais' => Indicadores::totais($b, $f),
+                'clientes' => Indicadores::ranking($b, 'cliente', $f, 5),
+                'estados' => Indicadores::ranking($b, 'uf', $f, 5),
+            ];
+        }
+
+        $saida['mensal'] = Indicadores::mensal('vendas', ['familia' => (string) $id, 'de' => date('Y-m-01', strtotime('first day of this month -23 months')), 'ate' => date('Y-m-d')]);
+
+        return $saida;
     }
 
     public function editar(string $id): void

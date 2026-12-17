@@ -36,7 +36,10 @@ $formatarValor = static function (string $campo, ?string $valor) use ($grupos): 
                 <span class="etiqueta <?= $c['cadastro_status'] === 'completo' ? 'etiqueta-ok' : 'etiqueta-cobre' ?>"><?= $c['cadastro_status'] === 'completo' ? 'Cadastro completo' : 'Cadastro provisório' ?></span>
                 <?php if (!$c['ativo']): ?><span class="etiqueta etiqueta-off">Inativo</span><?php endif; ?></p>
         </div>
-        <?php if ($editar): ?><a class="btn btn-primario" href="<?= $base ?>/comercial/clientes/<?= (int) $c['id'] ?>/editar">Editar</a><?php endif; ?>
+        <div class="linha-acoes">
+            <?php if ($usuario->pode('comercial.vendas')): ?><a class="btn" href="<?= $base ?>/comercial/clientes/<?= (int) $c['id'] ?>/consumo">Análise de consumo</a><?php endif; ?>
+            <?php if ($editar): ?><a class="btn btn-primario" href="<?= $base ?>/comercial/clientes/<?= (int) $c['id'] ?>/editar">Editar</a><?php endif; ?>
+        </div>
     </div>
 
     <dl class="dados">

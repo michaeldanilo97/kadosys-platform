@@ -17,6 +17,7 @@ $formatarValor = static fn (string $c, ?string $v): string => $c === 'ativo' ? (
             <p class="sub" style="margin:0"><?= count($clientes) ?> cliente<?= count($clientes) === 1 ? '' : 's' ?> associado<?= count($clientes) === 1 ? '' : 's' ?> ·
                 <span class="etiqueta <?= $grupo['ativo'] ? 'etiqueta-ok' : 'etiqueta-off' ?>"><?= $grupo['ativo'] ? 'Ativo' : 'Inativo' ?></span></p>
         </div>
+        <?php if ($usuario->pode('comercial.vendas')): ?><a class="btn" href="<?= $base ?>/comercial/grupos/<?= (int) $grupo['id'] ?>/consumo">Consolidado do grupo</a><?php endif; ?>
     </div>
     <?php if ($editar): ?>
         <form class="form-inline" method="post" action="<?= $base ?>/comercial/grupos/<?= (int) $grupo['id'] ?>">
