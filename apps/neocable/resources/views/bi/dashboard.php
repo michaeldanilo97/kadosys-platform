@@ -109,7 +109,7 @@ $atalhos = [
     <div class="dash-controles">
         <nav class="segmentado" aria-label="Período rápido">
             <?php foreach ($atalhos as $valorAno => $rotuloAno): ?>
-                <?php $atalhoAtivo = $periodo['ano'] === $valorAno && $periodo['mes'] === ''; ?>
+                <?php $atalhoAtivo = $periodo['ano'] === (string) $valorAno && $periodo['mes'] === ''; ?>
                 <a href="<?= View::e($linkBi($urlDash, ['ano' => $valorAno, 'mes' => '', 'de' => '', 'ate' => '', 'base' => $base])) ?>"<?= $atalhoAtivo ? ' class="ativo" aria-current="true"' : '' ?>><?= View::e($rotuloAno) ?></a>
             <?php endforeach; ?>
         </nav>
