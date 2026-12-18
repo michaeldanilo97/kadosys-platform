@@ -18,8 +18,27 @@ final class Cliente
     /** Campos editaveis (mesma ordem do formulario). */
     public const CAMPOS = [
         'codigo_uno', 'cnpj', 'razao_social', 'nome_fantasia', 'grupo_economico_id',
+        'cep', 'logradouro', 'numero', 'complemento', 'bairro',
         'cidade', 'uf', 'percentual_frete', 'aliquota_contingencia', 'ativo',
     ];
+
+    /**
+     * ICMS sugerido pela UF de destino, saindo de SP: SP 18%; Sul e Sudeste
+     * (menos ES) 12%; Norte, Nordeste, Centro-Oeste e ES 7%; exterior 0%.
+     * O campo continua editavel (ex. 4% para importado).
+     */
+    public const ICMS_POR_UF = [
+        'SP' => '18', 'PR' => '12', 'SC' => '12', 'RS' => '12', 'RJ' => '12', 'MG' => '12', 'EX' => '0',
+    ];
+
+    public static function icmsPorUf(?string $uf): ?string
+    {
+        if ($uf === null || $uf === '') {
+            return null;
+        }
+
+        return self::ICMS_POR_UF[$uf] ?? '7';
+    }
 
     public const ALIQUOTAS = ['0', '4', '7', '12', '18'];
 
@@ -131,8 +150,8 @@ final class Cliente
     {
         return Database::transacao(static function (PDO $pdo) use ($d, $usuarioId): int {
             $pdo->prepare(
-                'INSERT INTO clientes (codigo_uno, cnpj, razao_social, nome_fantasia, grupo_economico_id, cidade, uf, percentual_frete, aliquota_contingencia, ativo, cadastro_status)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO clientes (codigo_uno, cnpj, razao_social, nome_fantasia, grupo_economico_id, cep, logradouro, numero, complemento, bairro, cidade, uf, percentual_frete, aliquota_contingencia, ativo, cadastro_status)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             )->execute([...self::valores($d), self::statusCadastro($d)]);
             $id = (int) $pdo->lastInsertId();
 
@@ -152,7 +171,8 @@ final class Cliente
         return Database::transacao(static function (PDO $pdo) use ($atual, $d, $usuarioId): int {
             $id = (int) $atual['id'];
             $pdo->prepare(
-                'UPDATE clientes SET codigo_uno = ?, cnpj = ?, razao_social = ?, nome_fantasia = ?, grupo_economico_id = ?, cidade = ?, uf = ?,
+                'UPDATE clientes SET codigo_uno = ?, cnpj = ?, razao_social = ?, nome_fantasia = ?, grupo_economico_id = ?,
+                 cep = ?, logradouro = ?, numero = ?, complemento = ?, bairro = ?, cidade = ?, uf = ?,
                  percentual_frete = ?, aliquota_contingencia = ?, ativo = ?, cadastro_status = ? WHERE id = ?'
             )->execute([...self::valores($d), self::statusCadastro($d), $id]);
 
@@ -272,6 +292,7 @@ final class Cliente
     {
         return [
             $d['codigo_uno'], $d['cnpj'], $d['razao_social'], $d['nome_fantasia'], $d['grupo_economico_id'],
+            $d['cep'] ?? null, $d['logradouro'] ?? null, $d['numero'] ?? null, $d['complemento'] ?? null, $d['bairro'] ?? null,
             $d['cidade'], $d['uf'], $d['percentual_frete'], $d['aliquota_contingencia'], (int) $d['ativo'],
         ];
     }
@@ -282,7 +303,7 @@ final class Cliente
         $saida = [];
 
         foreach (self::CAMPOS as $campo) {
-            $saida[$campo] = $campo === 'ativo' ? (bool) $d[$campo] : $d[$campo];
+            $saida[$campo] = $campo === 'ativo' ? (bool) $d[$campo] : ($d[$campo] ?? null);
         }
 
         return $saida;

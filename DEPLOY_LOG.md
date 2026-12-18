@@ -17,6 +17,23 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 238 - 2026-12-18
+
+NeoCable - PIS/COFINS nas notas "S PCI" e consulta de CNPJ no cadastro de cliente.
+
+- Analise de precos (Tabela x Faturamento): nota com NOP "S PCI" ou "S PC"
+  compara com tabela x (1 + frete) x (1 - 9,25%), porque a tabela tem
+  PIS/COFINS. "S IPI" nao muda. Venda x Faturamento nao muda.
+- Cadastro de cliente: ao digitar o CNPJ (ou "Buscar na Receita") preenche
+  razao social, fantasia, endereco, cidade e estado (BrasilAPI, gratis).
+  Socios, telefone e e-mail nao sao gravados.
+- ICMS do cliente preenchido pelo estado (saida de SP): SP 18%, Sul e
+  Sudeste menos ES 12%, demais e ES 7%, exterior 0%; continua editavel.
+- Migracao 008 (aplicada sozinha): CEP, logradouro, numero, complemento e
+  bairro do cliente.
+
+---
+
 ## Ajuste 237 - 2026-12-18
 
 NeoCable - Importacao aceita a planilha Excel com abas FATURAMENTO e VENDAS.

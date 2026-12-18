@@ -665,3 +665,129 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
+
+// Cadastro de cliente: consulta do CNPJ (dados publicos da Receita via
+// BrasilAPI, gratis e sem chave) e ICMS sugerido pelo estado (saida de SP).
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.querySelector('[data-cliente-form]');
+    if (!form) return;
+
+    const campo = (nome) => form.querySelector('[name="' + nome + '"]');
+    const cnpj = form.querySelector('[data-cnpj]');
+    const botao = form.querySelector('[data-buscar-cnpj]');
+    const status = form.querySelector('[data-cnpj-status]');
+    const uf = form.querySelector('[data-uf-cliente]');
+    const icms = form.querySelector('[data-icms-cliente]');
+    const tabelaIcms = JSON.parse(icms?.dataset.icmsUf || '{}');
+    const textoPadrao = status ? status.textContent : '';
+    let ultimo = '';
+
+    const cnpjValido = (d) => {
+        if (!/^\d{14}$/.test(d) || /^(\d)\1{13}$/.test(d)) return false;
+        const dv = (base) => {
+            const pesos = base.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+            const r = pesos.reduce((s, p, i) => s + p * Number(base[i]), 0) % 11;
+            return r < 2 ? 0 : 11 - r;
+        };
+        return dv(d.slice(0, 12)) === Number(d[12]) && dv(d.slice(0, 13)) === Number(d[13]);
+    };
+
+    const aviso = (texto, tipo) => {
+        if (!status) return;
+        status.textContent = texto;
+        status.className = tipo ? 'aviso-' + tipo : '';
+    };
+
+    // ICMS pelo estado: SP 18, Sul/Sudeste (menos ES) 12, exterior 0, demais 7.
+    const aplicarIcms = () => {
+        if (!icms || !uf || !uf.value) return;
+        const valor = tabelaIcms[uf.value] ?? '7';
+        if (icms.value !== valor) {
+            icms.value = valor;
+            icms.classList.add('preenchido');
+            setTimeout(() => icms.classList.remove('preenchido'), 1600);
+        }
+    };
+    uf?.addEventListener('change', aplicarIcms);
+
+    const preencher = (nome, valor) => {
+        const el = campo(nome);
+        if (!el || valor === undefined || valor === null) return;
+        const texto = String(valor).trim();
+        if (texto === '') return;
+        el.value = texto;
+        el.classList.add('preenchido');
+        setTimeout(() => el.classList.remove('preenchido'), 1600);
+    };
+
+    const buscar = async () => {
+        const d = (cnpj?.value || '').replace(/\D/g, '');
+        if (!cnpjValido(d)) {
+            aviso('CNPJ inválido: confira os 14 números.', 'erro');
+            return;
+        }
+        ultimo = d;
+        botao?.setAttribute('disabled', '');
+        aviso('Consultando a Receita…', '');
+        try {
+            const r = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + d, { headers: { Accept: 'application/json' } });
+            if (r.status === 404) {
+                aviso('CNPJ não encontrado na Receita. Preencha os dados à mão.', 'erro');
+                return;
+            }
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const j = await r.json();
+            const tipo = (j.descricao_tipo_de_logradouro || '').trim();
+            const rua = (j.logradouro || '').trim();
+            const logradouro = tipo && rua && !rua.toUpperCase().startsWith(tipo.toUpperCase() + ' ') ? tipo + ' ' + rua : rua;
+            preencher('razao_social', j.razao_social);
+            preencher('nome_fantasia', j.nome_fantasia);
+            preencher('cep', j.cep ? String(j.cep).replace(/\D/g, '').replace(/^(\d{5})(\d{3})$/, '$1-$2') : '');
+            preencher('logradouro', logradouro);
+            preencher('numero', j.numero);
+            preencher('complemento', j.complemento);
+            preencher('bairro', j.bairro);
+            preencher('cidade', j.municipio);
+            if (j.uf && uf && [...uf.options].some((o) => o.value === j.uf)) {
+                uf.value = j.uf;
+                aplicarIcms();
+            }
+            const situacao = (j.descricao_situacao_cadastral || '').trim();
+            if (situacao && situacao.toUpperCase() !== 'ATIVA') {
+                aviso('Dados preenchidos. Atenção: situação na Receita "' + situacao + '".', 'erro');
+            } else {
+                aviso('Dados preenchidos pela Receita' + (situacao ? ' (situação ' + situacao.toLowerCase() + ')' : '') + '. Confira e informe o Código UNO e o frete.', 'ok');
+            }
+        } catch (e) {
+            aviso('Não foi possível consultar a Receita agora. Tente de novo ou preencha à mão.', 'erro');
+        } finally {
+            botao?.removeAttribute('disabled');
+        }
+    };
+
+    botao?.addEventListener('click', buscar);
+    // Busca sozinha quando o CNPJ fica completo e valido (uma vez por numero).
+    cnpj?.addEventListener('input', () => {
+        const d = cnpj.value.replace(/\D/g, '');
+        if (d.length < 14) {
+            ultimo = '';
+            aviso(textoPadrao, '');
+        } else if (d !== ultimo && cnpjValido(d)) {
+            buscar();
+        } else if (!cnpjValido(d)) {
+            aviso('CNPJ inválido: confira os 14 números.', 'erro');
+        }
+    });
+    cnpj?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            buscar();
+        }
+    });
+
+    // CEP com mascara.
+    campo('cep')?.addEventListener('input', (e) => {
+        const d = e.target.value.replace(/\D/g, '').slice(0, 8);
+        e.target.value = d.replace(/^(\d{5})(\d)/, '$1-$2');
+    });
+});

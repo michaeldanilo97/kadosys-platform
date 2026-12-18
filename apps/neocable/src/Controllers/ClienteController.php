@@ -105,6 +105,7 @@ final class ClienteController extends Controller
         $bruto = [
             'codigo_uno' => $txt('codigo_uno'), 'cnpj' => $txt('cnpj'), 'razao_social' => $txt('razao_social'),
             'nome_fantasia' => $txt('nome_fantasia'), 'grupo_economico_id' => $txt('grupo_economico_id'), 'cidade' => $txt('cidade'),
+            'cep' => $txt('cep'), 'logradouro' => $txt('logradouro'), 'numero' => $txt('numero'), 'complemento' => $txt('complemento'), 'bairro' => $txt('bairro'),
             'uf' => mb_strtoupper($txt('uf')), 'percentual_frete' => $txt('percentual_frete'),
             'aliquota_contingencia' => $txt('aliquota_contingencia'), 'ativo' => (string) $this->request->input('ativo', '1') === '1' ? 1 : 0,
         ];
@@ -127,6 +128,16 @@ final class ClienteController extends Controller
 
         if (mb_strlen($bruto['nome_fantasia']) > 190 || mb_strlen($bruto['cidade']) > 120) {
             $erro('Nome fantasia até 190 e cidade até 120 caracteres.');
+        }
+
+        $cep = Formato::somenteDigitos($bruto['cep']);
+
+        if ($cep !== '' && strlen($cep) !== 8) {
+            $erro('CEP inválido: são 8 números.');
+        }
+
+        if (mb_strlen($bruto['logradouro']) > 190 || mb_strlen($bruto['numero']) > 20 || mb_strlen($bruto['complemento']) > 120 || mb_strlen($bruto['bairro']) > 120) {
+            $erro('Endereço: logradouro até 190, número até 20, complemento e bairro até 120 caracteres.');
         }
 
         $cnpj = Formato::somenteDigitos($bruto['cnpj']);
@@ -176,6 +187,11 @@ final class ClienteController extends Controller
             'razao_social' => $bruto['razao_social'],
             'nome_fantasia' => $bruto['nome_fantasia'] !== '' ? $bruto['nome_fantasia'] : null,
             'grupo_economico_id' => $grupoId,
+            'cep' => $cep !== '' ? $cep : null,
+            'logradouro' => $bruto['logradouro'] !== '' ? $bruto['logradouro'] : null,
+            'numero' => $bruto['numero'] !== '' ? $bruto['numero'] : null,
+            'complemento' => $bruto['complemento'] !== '' ? $bruto['complemento'] : null,
+            'bairro' => $bruto['bairro'] !== '' ? $bruto['bairro'] : null,
             'cidade' => $bruto['cidade'] !== '' ? $bruto['cidade'] : null,
             'uf' => $bruto['uf'] !== '' ? $bruto['uf'] : null,
             'percentual_frete' => $frete,

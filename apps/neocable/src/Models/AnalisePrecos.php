@@ -29,6 +29,11 @@ use Neo\Core\Formato;
  *     pendencia.
  *  4. Coluna EXP: cliente com UF "EX" e ICMS 0%. EX com ICMS diferente de
  *     0%, ou 0% fora do EX: pendencia (dados inconsistentes).
+ *  5. PIS/COFINS: a tabela tem PIS/COFINS. Nota com NOP sem PIS/COFINS
+ *     ("S PCI" ou "S PC", ex. "6.101 S PCI", "6.401 S PC") compara com
+ *     tabela x (1 + frete/100) x (1 - 9,25/100). "S IPI" nao muda nada
+ *     (a tabela e sem IPI). Pedido e nota ja saem sem os 9,25%: Venda x
+ *     Faturamento nao muda.
  *
  * Preco praticado = preco unitario do relatorio (pedido: "Preco Sem(IPI)";
  * nota: "Preco Venda", que no relatorio e sempre igual a Total sem IPI /
@@ -70,6 +75,9 @@ final class AnalisePrecos
         'tabela_divergente' => 'A coluna Tabela de Preços da nota indica outra alíquota',
     ];
 
+    /** % de PIS + COFINS que a tabela tem e a nota "S PCI"/"S PC" nao tem. */
+    public const PIS_COFINS = '9.25';
+
     public const ORDENS = ['data' => 'Mais recentes', 'desconto' => 'Maior desconto', 'acrescimo' => 'Maior acréscimo', 'valor' => 'Maior valor'];
 
     private const TABELA_DO_MES = '(SELECT competencia, MAX(id) AS id FROM tabelas_preco GROUP BY competencia)';
@@ -90,6 +98,12 @@ final class AnalisePrecos
     private static function modalidade(string $tipoFrete): string
     {
         return "CASE WHEN UPPER(TRIM($tipoFrete)) LIKE 'CIF%' THEN 'CIF' WHEN UPPER(TRIM($tipoFrete)) LIKE 'FOB%' THEN 'FOB' END";
+    }
+
+    /** 1 quando a NOP e sem PIS/COFINS ("S PCI" ou "S PC"; regra 5). */
+    public static function semPisCofins(string $nop): string
+    {
+        return "(UPPER(COALESCE($nop, '')) REGEXP 'S/? ?PC(I)?([^A-Z]|\$)')";
     }
 
     /** Coluna da tabela pela aliquota identificada e pela UF (regra 4). */
@@ -121,7 +135,7 @@ final class AnalisePrecos
                     p.cliente_id, c.codigo_uno AS cliente_codigo, c.razao_social AS cliente_nome,
                     p.grupo_economico_id AS grupo_id, g.nome AS grupo_nome, COALESCE(p.uf_cliente, '') AS uf,
                     pi.produto_id, pi.produto_codigo, pr.descricao_tecnica, pr.unidade, pr.familia_id, " . self::FAMILIA_NOME . " AS familia_nome,
-                    pi.quantidade, pi.preco_sem_ipi AS preco, pi.total_sem_ipi AS total_uno, pi.aliquota_icms, pi.aliquota_status,
+                    pi.quantidade, pi.preco_sem_ipi AS preco, pi.total_sem_ipi AS total_uno, pi.aliquota_icms, pi.aliquota_status, 0 AS sem_pis_cofins,
                     DATE_FORMAT(p.data_abertura, '%Y-%m') AS competencia,
                     " . self::coluna('pi.aliquota_status', 'pi.aliquota_icms', "COALESCE(p.uf_cliente, '')") . " AS coluna,
                     " . self::modalidade('p.tipo_frete') . " AS modalidade, p.tipo_frete,
@@ -146,6 +160,7 @@ final class AnalisePrecos
                     n.grupo_economico_id AS grupo_id, g.nome AS grupo_nome, COALESCE(p.uf_cliente, n.uf, '') AS uf,
                     ni.produto_id, ni.produto_codigo, pr.descricao_tecnica, pr.unidade, pr.familia_id, " . self::FAMILIA_NOME . " AS familia_nome,
                     ni.quantidade, ni.preco_unitario AS preco, ni.total_sem_ipi AS total_uno, ni.aliquota_icms, ni.aliquota_status,
+                    " . self::semPisCofins('n.nop') . " AS sem_pis_cofins,
                     DATE_FORMAT($abertura, '%Y-%m') AS competencia,
                     " . self::coluna('ni.aliquota_status', 'ni.aliquota_icms', "COALESCE(p.uf_cliente, n.uf, '')") . " AS coluna,
                     " . self::modalidade('p.tipo_frete') . " AS modalidade, p.tipo_frete,
@@ -164,7 +179,8 @@ final class AnalisePrecos
 
     private static function comTabela(string $base): string
     {
-        return "SELECT b.*, tv.id AS tabela_id, ti.preco AS preco_tabela, ti.preco * (1 + b.frete / 100) AS preco_ref,
+        return "SELECT b.*, tv.id AS tabela_id, ti.preco AS preco_tabela, ti.preco * (1 + b.frete / 100)
+                        * CASE WHEN b.sem_pis_cofins = 1 THEN 1 - CAST('" . self::PIS_COFINS . "' AS DECIMAL(5,2)) / 100 ELSE 1 END AS preco_ref,
                     " . self::MOTIVO_TABELA . " AS motivo
                 FROM ($base) b
                 LEFT JOIN " . self::TABELA_DO_MES . " tv ON tv.competencia = b.competencia
@@ -178,7 +194,7 @@ final class AnalisePrecos
                     n.cliente_id, c.codigo_uno AS cliente_codigo, c.razao_social AS cliente_nome,
                     n.grupo_economico_id AS grupo_id, g.nome AS grupo_nome, COALESCE(n.uf, '') AS uf,
                     ni.produto_id, ni.produto_codigo, pr.descricao_tecnica, pr.unidade, pr.familia_id, " . self::FAMILIA_NOME . " AS familia_nome,
-                    ni.quantidade, ni.preco_unitario AS preco, ni.total_sem_ipi AS total_uno,
+                    ni.quantidade, ni.preco_unitario AS preco, ni.total_sem_ipi AS total_uno, 0 AS sem_pis_cofins,
                     NULL AS competencia, NULL AS coluna, NULL AS modalidade, NULL AS tipo_frete, NULL AS frete, NULL AS tabela_id, NULL AS preco_tabela,
                     CASE WHEN pa.precos = 1 THEN pa.preco END AS preco_ref,
                     CASE WHEN n.pedido_id IS NULL THEN 'sem_pedido'
@@ -348,7 +364,7 @@ final class AnalisePrecos
         $itens = $consulta(
             "SELECT y.id, y.documento, y.documento_2, y.situacao, y.data_ref, y.cliente_id, y.cliente_codigo, y.cliente_nome, y.grupo_nome, y.uf,
                     y.produto_id, y.produto_codigo, y.descricao_tecnica, y.unidade, y.familia_nome, y.quantidade, y.competencia, y.coluna,
-                    y.modalidade, y.tipo_frete, y.frete, y.tabela_id, y.motivo, y.total_diverge, y.total_uno,
+                    y.modalidade, y.tipo_frete, y.frete, y.tabela_id, y.motivo, y.sem_pis_cofins, y.total_diverge, y.total_uno,
                     ROUND(y.preco, 4) AS preco, ROUND(y.preco_tabela, 4) AS preco_tabela, ROUND(y.preco_ref, 4) AS preco_ref,
                     ROUND(y.valor, 2) AS valor, ROUND(y.valor_ref, 2) AS valor_ref, ROUND(y.valor - y.valor_ref, 2) AS dif, ROUND(y.pct, 2) AS pct
              $deItens ORDER BY $ordem LIMIT $inicio, $porPagina"

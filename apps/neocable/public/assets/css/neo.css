@@ -810,3 +810,14 @@ input.invalido, select.invalido { border-color: var(--perigo) !important; box-sh
 .alerta-icms.tremer { animation: tremer 0.45s ease; }
 .pede-icms { color: var(--cobre) !important; font-weight: 700; font-size: 0.8rem; white-space: normal !important; }
 @keyframes tremer { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+/* Cadastro de cliente: consulta do CNPJ e endereco */
+.campo-acao { display: flex; gap: 0.5rem; align-items: stretch; }
+.campo-acao input { flex: 1; min-width: 0; }
+.campo-acao .btn { white-space: nowrap; }
+.campo-acao .btn svg { width: 16px; height: 16px; }
+.campos-endereco { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr); gap: 0 1rem; }
+small.aviso-ok { color: var(--sucesso, #0f8a5f); }
+small.aviso-erro { color: var(--cobre, #c2571a); }
+.campo .preenchido { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primaria, #0e9f8e) 35%, transparent); transition: box-shadow 0.4s; }
+@media (max-width: 980px) { .campos-endereco { grid-template-columns: 1fr; } .campo-acao { flex-direction: column; } }
