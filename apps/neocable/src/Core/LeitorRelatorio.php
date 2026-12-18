@@ -94,6 +94,74 @@ final class LeitorRelatorio
         return sprintf('%04d-%02d-%02d', $ano, $mes, $dia) . ($comHora ? sprintf(' %02d:%02d:%02d', $h, $min, $s) : '');
     }
 
+    /**
+     * Celula numerica do XLSX -> texto no padrao brasileiro ("2,9557").
+     * O Excel grava o numero binario com ate 17 digitos ("2.9557000000000002");
+     * aqui vale a menor representacao decimal que volta ao MESMO numero
+     * (a que o Excel mostra). Nao arredonda: se ela tiver mais casas do que
+     * o campo aceita, numero() recusa a linha.
+     */
+    public static function numeroExcel(string $bruto): string
+    {
+        $bruto = trim($bruto);
+
+        if (!preg_match('/^-?\d+(\.\d+)?([eE][-+]?\d+)?$/', $bruto)) {
+            throw new InvalidArgumentException('número inválido "' . $bruto . '"');
+        }
+
+        $curto = json_encode((float) $bruto);
+
+        if ($curto === false || !preg_match('/^-?\d+(\.\d+)?$/', $curto)) {
+            throw new InvalidArgumentException('número fora do padrão "' . $bruto . '"');
+        }
+
+        return str_replace('.', ',', $curto);
+    }
+
+    /** Celula do XLSX como texto (codigos numericos: "12345"). */
+    public static function textoExcel(string $bruto): string
+    {
+        return str_replace(',', '.', self::numeroExcel($bruto));
+    }
+
+    /**
+     * Data do XLSX (numero de serie do Excel) -> "dd/mm/aaaa" ou
+     * "dd/mm/aaaa hh:mm:ss", para seguir pelo mesmo data() do relatorio.
+     * A fracao do dia vira segundos inteiros (o Excel guarda a hora como
+     * fracao binaria, ex. 14:25 = 0.60069444444444442).
+     */
+    public static function dataExcel(string $bruto, bool $data1904): string
+    {
+        $bruto = trim($bruto);
+
+        if (!preg_match('/^\d+(\.\d+)?$/', $bruto)) {
+            throw new InvalidArgumentException('data inválida "' . $bruto . '"');
+        }
+
+        [$inteiro, $fracao] = array_pad(explode('.', $bruto), 2, '');
+        $dias = (int) $inteiro;
+        $segundos = $fracao === '' ? 0 : (int) round((float) ('0.' . $fracao) * 86400);
+
+        if ($segundos >= 86400) {
+            $dias++;
+            $segundos -= 86400;
+        }
+
+        if (!$data1904 && $dias < 61) {
+            throw new InvalidArgumentException('data inválida "' . $bruto . '"'); // antes de 01/03/1900
+        }
+
+        $base = new \DateTimeImmutable($data1904 ? '1904-01-01' : '1899-12-30', new \DateTimeZone('UTC'));
+        $d = $base->modify('+' . $dias . ' days');
+        $texto = $d->format('d/m/Y');
+
+        if ($segundos > 0) {
+            $texto .= sprintf(' %02d:%02d:%02d', intdiv($segundos, 3600), intdiv($segundos % 3600, 60), $segundos % 60);
+        }
+
+        return $texto;
+    }
+
     /** Texto com espacos normalizados (null = vazio). */
     public static function texto(string $valor, int $max): ?string
     {

@@ -17,8 +17,10 @@ use ZipArchive;
 final class Planilha
 {
     /**
-     * @return array{abas: array<int, string>, aba: string, linhas: array<int, array<int, string>>}
+     * @return array{abas: array<int, string>, aba: string, linhas: array<int, array<int, string>>, numericas: array<int, array<int, bool>>, data1904: bool}
      * Linhas indexadas a partir de 1 (numero da linha no arquivo).
+     * numericas: celulas que no XLSX sao numero (ou data, que o Excel guarda
+     * como numero de serie) - linha => coluna => true. CSV: sempre vazio.
      */
     public static function ler(string $caminho, string $nomeOriginal, ?string $abaPreferida = null): array
     {
@@ -26,7 +28,7 @@ final class Planilha
 
         return match ($extensao) {
             'xlsx' => self::lerXlsx($caminho, $abaPreferida),
-            'csv', 'txt' => ['abas' => ['CSV'], 'aba' => 'CSV', 'linhas' => self::lerCsv($caminho)],
+            'csv', 'txt' => ['abas' => ['CSV'], 'aba' => 'CSV', 'linhas' => self::lerCsv($caminho), 'numericas' => [], 'data1904' => false],
             default => throw new \InvalidArgumentException('Formato não aceito: envie um arquivo .xlsx ou .csv.'),
         };
     }
@@ -64,7 +66,7 @@ final class Planilha
         return $linhas;
     }
 
-    /** @return array{abas: array<int, string>, aba: string, linhas: array<int, array<int, string>>} */
+    /** @return array{abas: array<int, string>, aba: string, linhas: array<int, array<int, string>>, numericas: array<int, array<int, bool>>, data1904: bool} */
     private static function lerXlsx(string $caminho, ?string $abaPreferida): array
     {
         $zip = new ZipArchive();
@@ -88,7 +90,12 @@ final class Planilha
                 throw new \InvalidArgumentException('Não foi possível ler a aba "' . $aba . '".');
             }
 
-            return ['abas' => $nomes, 'aba' => $aba, 'linhas' => self::linhasDaAba($xml, self::textosCompartilhados($zip))];
+            $numericas = [];
+            $linhas = self::linhasDaAba($xml, self::textosCompartilhados($zip), $numericas);
+            $workbook = (string) $zip->getFromName('xl/workbook.xml');
+            $data1904 = (bool) preg_match('/<(?:\w+:)?workbookPr\b[^>]*\bdate1904="(?:1|true)"/', $workbook);
+
+            return ['abas' => $nomes, 'aba' => $aba, 'linhas' => $linhas, 'numericas' => $numericas, 'data1904' => $data1904];
         } finally {
             $zip->close();
         }
@@ -169,7 +176,7 @@ final class Planilha
     }
 
     /** @return array<int, array<int, string>> */
-    private static function linhasDaAba(string $xml, array $compartilhados): array
+    private static function linhasDaAba(string $xml, array $compartilhados, array &$numericas = []): array
     {
         $linhas = [];
         $leitor = new XMLReader();
@@ -196,6 +203,10 @@ final class Planilha
             };
 
             $linhas[(int) $m[2]][self::coluna($m[1])] = trim($valor);
+
+            if (($tipo === '' || $tipo === 'n') && trim($valor) !== '') {
+                $numericas[(int) $m[2]][self::coluna($m[1])] = true;
+            }
         }
 
         // Preenche colunas vazias (celulas ausentes no XML).

@@ -344,7 +344,7 @@ CREATE TABLE IF NOT EXISTS notas (
     pedido_id INT UNSIGNED NULL,
     cliente_id INT UNSIGNED NOT NULL,
     grupo_economico_id INT UNSIGNED NULL,
-    nop VARCHAR(10) NULL,
+    nop VARCHAR(60) NULL,
     tabela_precos_informada VARCHAR(60) NULL,
     vendedor VARCHAR(190) NULL,
     cidade VARCHAR(120) NULL,
