@@ -110,3 +110,22 @@ Teste::caso('preços: "Tabela de Preços" da nota diferente do ICMS do pedido vi
     Teste::igual('tabela_divergente', Fx::um('SELECT aliquota_origem FROM nota_itens'), 'motivo: tabela da nota diverge do pedido');
     Teste::igual(1, (int) Fx::um("SELECT COUNT(*) FROM pendencias WHERE tipo = 'icms_nao_identificado' AND status = 'pendente' AND documento = 'Nota 7001'"), 'pendência aberta para a nota');
 });
+
+Teste::caso('preços: nota "S PCI"/"S PC" tira 9,25% de PIS/COFINS da tabela; "S IPI" não muda', function (): void {
+    tabelaMarco();
+    Fx::cliente('900', 'GO', null, '5');
+    Fx::importarVendas([Fx::venda(['pedido' => '1', 'cliente' => '900', 'produto' => 'P1', 'qtd' => '100', 'preco' => '10.5', 'total' => '1050', 'icms' => '73.5'])]);
+    $nota = static fn (string $numero, string $nop): array => Fx::nota(['nota' => $numero, 'pedido' => '1', 'cliente' => '900', 'produto' => 'P1', 'qtd' => '100', 'preco' => '9.5', 'total' => '950', 'tabela' => 'TAB CABOS 7', 'nop' => $nop]);
+    Fx::importarNotas([$nota('7001', '6.101'), $nota('7002', '6.101 S PCI'), $nota('7003', '6.401 S PC'), $nota('7004', '6.101 S IPI')]);
+    Fx::contarTudo();
+    $fat = itensPreco('faturamento');
+    $vf = itensPreco('venda_faturamento');
+
+    // tabela 7% = 10,00; CIF +5% = 10,50; sem PIS/COFINS: 10,50 x 0,9075 = 9,52875
+    Teste::igual(['10.5000', '-9.52'], [$fat['7001']['preco_ref'], $fat['7001']['pct']], 'NOP normal: tabela + frete');
+    Teste::igual(['9.5288', '-0.30', 1], [$fat['7002']['preco_ref'], $fat['7002']['pct'], (int) $fat['7002']['sem_pis_cofins']], 'S PCI: referência sem 9,25%');
+    Teste::igual(['9.5288', 1], [$fat['7003']['preco_ref'], (int) $fat['7003']['sem_pis_cofins']], 'S PC: mesma regra');
+    Teste::igual(['10.5000', 0], [$fat['7004']['preco_ref'], (int) $fat['7004']['sem_pis_cofins']], 'S IPI: tabela já é sem IPI');
+    Teste::igual('10.5000', $vf['7002']['preco_ref'], 'venda x faturamento não muda (pedido e nota já sem PIS/COFINS)');
+    Teste::igual('950.00', AnalisePrecos::analisar('faturamento', ['q' => '7002'], 1, 10)['resumo']['valor'], 'totais usam a mesma referência');
+});

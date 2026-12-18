@@ -9,8 +9,9 @@ $falta = static fn (?string $valor, string $texto = 'Não informado'): string =>
     ? '<dd>' . View::e($valor) . '</dd>' : '<dd class="falta">' . $texto . '</dd>';
 $rotulos = [
     'codigo_uno' => 'Código UNO', 'cnpj' => 'CNPJ', 'razao_social' => 'Razão social', 'nome_fantasia' => 'Nome fantasia',
-    'grupo_economico_id' => 'Grupo econômico', 'cidade' => 'Cidade', 'uf' => 'Estado', 'percentual_frete' => '% de frete',
-    'aliquota_contingencia' => 'Alíquota de contingência', 'ativo' => 'Situação',
+    'grupo_economico_id' => 'Grupo econômico', 'cep' => 'CEP', 'logradouro' => 'Logradouro', 'numero' => 'Número',
+    'complemento' => 'Complemento', 'bairro' => 'Bairro', 'cidade' => 'Cidade', 'uf' => 'Estado', 'percentual_frete' => '% de frete',
+    'aliquota_contingencia' => 'ICMS do cliente', 'ativo' => 'Situação',
 ];
 $formatarValor = static function (string $campo, ?string $valor) use ($grupos): string {
     if ($valor === null) {
@@ -46,9 +47,11 @@ $formatarValor = static function (string $campo, ?string $valor) use ($grupos): 
         <div><dt>CNPJ</dt><?= $falta($c['cnpj'] ? Formato::cnpj($c['cnpj']) : null) ?></div>
         <div><dt>Nome fantasia</dt><dd><?= View::e($c['nome_fantasia'] ?? '—') ?></dd></div>
         <div><dt>Grupo econômico</dt><?= $c['grupo_nome'] ? '<dd><a href="' . $base . '/comercial/grupos/' . (int) $c['grupo_economico_id'] . '">' . View::e($c['grupo_nome']) . '</a></dd>' : '<dd class="falta">Sem grupo</dd>' ?></div>
+        <?php $endereco = trim(implode(', ', array_filter([$c['logradouro'] ?? null, $c['numero'] ?? null, $c['complemento'] ?? null, $c['bairro'] ?? null], static fn ($x) => $x !== null && $x !== ''))); ?>
+        <div><dt>Endereço</dt><dd><?= $endereco !== '' ? View::e($endereco) : '—' ?><?= !empty($c['cep']) ? '<small>CEP ' . View::e(substr($c['cep'], 0, 5) . '-' . substr($c['cep'], 5)) . '</small>' : '' ?></dd></div>
         <div><dt>Cidade / UF</dt><dd><?= View::e(trim(($c['cidade'] ?? '') . ' / ' . ($c['uf'] ?? ''), ' /')) ?: '—' ?></dd></div>
         <div><dt>% de frete</dt><?= $falta($c['percentual_frete'] !== null ? Formato::numero($c['percentual_frete']) . '%' : null) ?></div>
-        <div><dt>Alíquota de contingência</dt><dd><?= $c['aliquota_contingencia'] !== null ? View::e(Formato::numero($c['aliquota_contingencia'])) . '%' : 'Não configurada' ?></dd></div>
+        <div><dt>ICMS do cliente</dt><dd><?= $c['aliquota_contingencia'] !== null ? View::e(Formato::numero($c['aliquota_contingencia'])) . '%' : 'Não configurado' ?></dd></div>
     </dl>
 
     <?php if ($c['cadastro_status'] === 'provisorio'): ?>

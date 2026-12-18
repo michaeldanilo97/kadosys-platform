@@ -96,3 +96,14 @@ Teste::caso('grupo econômico: cliente associado depois leva os documentos anter
 
     Teste::igual($a, (int) Fx::um("SELECT grupo_economico_id FROM pedidos WHERE codigo_uno = '1'"), 'pedido de 2024 no grupo A');
 });
+
+Teste::caso('clientes: ICMS sugerido pelo estado (saída de SP) e endereço no histórico', function (): void {
+    Teste::igual(['18', '12', '12', '12', '12', '12', '7', '7', '7', '0', null],
+        array_map([\Neo\Models\Cliente::class, 'icmsPorUf'], ['SP', 'RJ', 'MG', 'PR', 'SC', 'RS', 'ES', 'BA', 'GO', 'EX', '']), 'regra por UF');
+
+    $id = Fx::cliente('901', 'SP');
+    $atual = \Neo\Models\Cliente::find($id);
+    \Neo\Models\Cliente::atualizar($atual, ['cep' => '01310100', 'logradouro' => 'AVENIDA TESTE', 'numero' => '100', 'bairro' => 'CENTRO'] + $atual, Fx::$gestor);
+    Teste::igual(['01310100', 'AVENIDA TESTE', '100', null, 'CENTRO'], array_values(Fx::todos('SELECT cep, logradouro, numero, complemento, bairro FROM clientes WHERE id = ?', [$id])[0]), 'endereço gravado');
+    Teste::verdade((int) Fx::um("SELECT COUNT(*) FROM alteracoes WHERE entidade = 'cliente' AND entidade_id = ? AND campo = 'logradouro'", [$id]) === 1, 'alteração do endereço no histórico');
+});
