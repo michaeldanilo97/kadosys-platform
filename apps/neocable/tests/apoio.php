@@ -209,7 +209,7 @@ final class Fx
             'UF Cliente' => $v['uf'] ?? 'GO', 'Cod Produto' => $v['produto'], 'Desc Comercial' => '', 'Desc Técnica' => '',
             'Qtd' => self::br($v['qtd']), 'Preço Sem(IPI)' => self::br($v['preco']), 'Preço com IPI' => self::br($v['preco']),
             'Total (sem IPI)' => self::br($v['total']), 'Total com IPI' => self::br($v['total']), 'Desconto' => '0,00', '% Desconto' => '0,00',
-            'Valor ICMS' => self::br($v['icms']), 'Valor IPI' => '0,00', 'Valor PIS' => '0,00', 'Valor COFINS' => '0,00',
+            'Valor ICMS' => self::br($v['icms']), 'Valor IPI' => '0,00', 'Valor PIS' => $v['pis'] ?? '', 'Valor COFINS' => $v['cofins'] ?? '',
             'Vendedor' => $v['vendedor'] ?? 'VENDEDOR A', 'Dt Abertura' => $v['abertura'] ?? '10/03/2026 09:00', 'Situação' => $v['situacao'] ?? 'Faturado (NF)',
             'Custo Produto' => '', 'Rentabilidade Bruta' => '', 'Rentabilidade Líquida' => '', 'Tp Frete' => $v['frete'] ?? 'CIF (PAGO)',
         ];

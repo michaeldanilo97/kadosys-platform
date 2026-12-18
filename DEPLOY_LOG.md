@@ -17,6 +17,15 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 239 - 2026-12-18
+
+NeoCable - PIS/COFINS tambem na comparacao Tabela x Venda.
+
+- Item do pedido com Valor PIS e Valor COFINS zerados compara com
+  tabela x (1 + frete) x (1 - 9,25%). Com valor ou vazio: tabela cheia.
+
+---
+
 ## Ajuste 238 - 2026-12-18
 
 NeoCable - PIS/COFINS nas notas "S PCI" e consulta de CNPJ no cadastro de cliente.

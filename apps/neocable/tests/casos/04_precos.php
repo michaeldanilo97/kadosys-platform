@@ -129,3 +129,17 @@ Teste::caso('preços: nota "S PCI"/"S PC" tira 9,25% de PIS/COFINS da tabela; "S
     Teste::igual('10.5000', $vf['7002']['preco_ref'], 'venda x faturamento não muda (pedido e nota já sem PIS/COFINS)');
     Teste::igual('950.00', AnalisePrecos::analisar('faturamento', ['q' => '7002'], 1, 10)['resumo']['valor'], 'totais usam a mesma referência');
 });
+
+Teste::caso('preços: pedido com PIS e COFINS zerados tira 9,25% da tabela; com valor ou vazio não', function (): void {
+    tabelaMarco();
+    Fx::cliente('900', 'GO', null, '5');
+    $pedido = static fn (string $numero, string $pis, string $cofins): array => Fx::venda(['pedido' => $numero, 'cliente' => '900', 'produto' => 'P1', 'qtd' => '100', 'preco' => '9.5', 'total' => '950', 'icms' => '66.5', 'pis' => $pis, 'cofins' => $cofins]);
+    Fx::importarVendas([$pedido('1', '0,00', '0,00'), $pedido('2', '15,68', '72,20'), $pedido('3', '0,00', '72,20'), $pedido('4', '', '')]);
+    Fx::contarTudo();
+    $v = itensPreco('vendas');
+
+    Teste::igual(['9.5288', '-0.30', 1], [$v['1']['preco_ref'], $v['1']['pct'], (int) $v['1']['sem_pis_cofins']], 'PIS e COFINS zerados: referência sem 9,25%');
+    Teste::igual(['10.5000', 0], [$v['2']['preco_ref'], (int) $v['2']['sem_pis_cofins']], 'com PIS/COFINS: tabela cheia');
+    Teste::igual(['10.5000', 0], [$v['3']['preco_ref'], (int) $v['3']['sem_pis_cofins']], 'só o PIS zerado: tabela cheia');
+    Teste::igual(['10.5000', 0], [$v['4']['preco_ref'], (int) ($v['4']['sem_pis_cofins'] ?? 0)], 'não informado: tabela cheia');
+});
