@@ -33,7 +33,9 @@ use Neo\Core\Formato;
  *     ("S PCI" ou "S PC", ex. "6.101 S PCI", "6.401 S PC") compara com
  *     tabela x (1 + frete/100) x (1 - 9,25/100). "S IPI" nao muda nada
  *     (a tabela e sem IPI). Pedido e nota ja saem sem os 9,25%: Venda x
- *     Faturamento nao muda.
+ *     Faturamento nao muda. Tabela x Venda: item do pedido com Valor PIS
+ *     e Valor COFINS zerados (os dois informados e = 0) segue a mesma
+ *     conta; vazio (nao informado) compara com a tabela cheia.
  *
  * Preco praticado = preco unitario do relatorio (pedido: "Preco Sem(IPI)";
  * nota: "Preco Venda", que no relatorio e sempre igual a Total sem IPI /
@@ -135,7 +137,8 @@ final class AnalisePrecos
                     p.cliente_id, c.codigo_uno AS cliente_codigo, c.razao_social AS cliente_nome,
                     p.grupo_economico_id AS grupo_id, g.nome AS grupo_nome, COALESCE(p.uf_cliente, '') AS uf,
                     pi.produto_id, pi.produto_codigo, pr.descricao_tecnica, pr.unidade, pr.familia_id, " . self::FAMILIA_NOME . " AS familia_nome,
-                    pi.quantidade, pi.preco_sem_ipi AS preco, pi.total_sem_ipi AS total_uno, pi.aliquota_icms, pi.aliquota_status, 0 AS sem_pis_cofins,
+                    pi.quantidade, pi.preco_sem_ipi AS preco, pi.total_sem_ipi AS total_uno, pi.aliquota_icms, pi.aliquota_status,
+                    (pi.valor_pis = 0 AND pi.valor_cofins = 0) AS sem_pis_cofins,
                     DATE_FORMAT(p.data_abertura, '%Y-%m') AS competencia,
                     " . self::coluna('pi.aliquota_status', 'pi.aliquota_icms', "COALESCE(p.uf_cliente, '')") . " AS coluna,
                     " . self::modalidade('p.tipo_frete') . " AS modalidade, p.tipo_frete,
