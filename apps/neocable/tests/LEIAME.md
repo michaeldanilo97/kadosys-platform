@@ -40,6 +40,7 @@ NEO_TESTE_DB=kadosys1_neo_teste NEO_TESTE_USUARIO=usuario NEO_TESTE_SENHA=senha 
 | Permissões | `06_permissoes_isolamento`: toda rota interna exige login e permissão; edição não fica liberada só com "ver"; telas exclusivas do gestor |
 | Isolamento | `06_permissoes_isolamento`: banco, sessão e código separados das outras aplicações |
 | Propostas | `07_propostas`: tabela vigente, preço final com desconto e frete compostos (4 casas) e total (2 casas), edição na mesma tabela, validações, cada usuário vê só as suas |
+| Planilha Excel | `08_planilha_excel`: arquivo com abas FATURAMENTO e RELATÓRIO DE VENDAS, números e datas gravados como número no Excel (valor exato, sem arredondar), cabeçalhos "Nome do Cliente." e "Preço Sem IPI", NOP em texto |
 
 ## Conferência com os arquivos reais
 

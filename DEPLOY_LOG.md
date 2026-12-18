@@ -17,6 +17,21 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 237 - 2026-12-18
+
+NeoCable - Importacao aceita a planilha Excel com abas FATURAMENTO e VENDAS.
+
+- O mesmo arquivo .xlsx pode ser enviado em Vendas e em Notas: cada
+  importacao acha a sua aba (RELATORIO DE VENDAS / FATURAMENTO).
+- Numeros e datas gravados como numero no Excel sao lidos com o valor exato
+  (sem arredondar; valor com mais casas que o campo aceita e recusado).
+- Cabecalhos "Nome do Cliente." e "Preco Sem IPI" reconhecidos.
+- NOP em texto (ex. "6.101 S IPI") e guardada como veio (migracao 007
+  aumenta o campo para 60 caracteres, aplicada sozinha). O gestor decide em
+  Regras dos indicadores se ela conta.
+
+---
+
 ## Ajuste 236 - 2026-12-17
 
 NeoCable - Conteudo ocupa a tela toda em monitores grandes.

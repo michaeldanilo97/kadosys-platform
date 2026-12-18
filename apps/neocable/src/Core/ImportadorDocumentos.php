@@ -92,6 +92,21 @@ abstract class ImportadorDocumentos
         $colunas = array_map(static fn ($c) => $c[0], static::campos());
         [$linhaCabecalho, $mapa, $faltando, $opcionais] = LeitorRelatorio::cabecalho($planilha['linhas'], $colunas, static::obrigatorios(), static::marcador());
 
+        // Arquivo com varias abas (ex. FATURAMENTO e RELATORIO DE VENDAS):
+        // usa a primeira aba que tem todas as colunas obrigatorias deste relatorio.
+        if ($faltando !== [] && count($planilha['abas']) > 1) {
+            foreach (array_slice($planilha['abas'], 1) as $outraAba) {
+                $outra = Planilha::ler($caminho, $nomeOriginal, $outraAba);
+                $achado = LeitorRelatorio::cabecalho($outra['linhas'], $colunas, static::obrigatorios(), static::marcador());
+
+                if ($achado[2] === []) {
+                    $planilha = $outra;
+                    [$linhaCabecalho, $mapa, $faltando, $opcionais] = $achado;
+                    break;
+                }
+            }
+        }
+
         $analise = [
             'tipo' => static::tipo(),
             'arquivo' => $nomeOriginal,
@@ -121,7 +136,7 @@ abstract class ImportadorDocumentos
             }
 
             $analise['linhas_analisadas']++;
-            [$valores, $problemas] = self::lerLinha($celulas, $mapa);
+            [$valores, $problemas] = self::lerLinha($celulas, $mapa, $planilha['numericas'][$numero] ?? [], $planilha['data1904']);
             $codigo = $valores['documento'] ?? null;
 
             if ($codigo === null) {
@@ -180,7 +195,7 @@ abstract class ImportadorDocumentos
     }
 
     /** @return array{0: array<string, mixed>, 1: array<int, string>} valores convertidos e problemas */
-    private static function lerLinha(array $celulas, array $mapa): array
+    private static function lerLinha(array $celulas, array $mapa, array $numericas = [], bool $data1904 = false): array
     {
         $valores = [];
         $problemas = [];
@@ -191,6 +206,16 @@ abstract class ImportadorDocumentos
 
             try {
                 [$tipo, $arg] = array_pad(explode(':', $conversao), 2, '0');
+
+                // Celula numerica do Excel (numero ou data): passa para o padrao do relatorio.
+                if (isset($mapa[$campo], $numericas[$mapa[$campo]]) && $bruto !== '') {
+                    $bruto = match ($tipo) {
+                        'num', 'int' => LeitorRelatorio::numeroExcel($bruto),
+                        'data', 'datahora' => LeitorRelatorio::dataExcel($bruto, $data1904),
+                        default => LeitorRelatorio::textoExcel($bruto),
+                    };
+                }
+
                 $valores[$campo] = match ($tipo) {
                     'texto' => LeitorRelatorio::texto($bruto, (int) $arg),
                     'num' => LeitorRelatorio::numero($bruto, (int) $arg),

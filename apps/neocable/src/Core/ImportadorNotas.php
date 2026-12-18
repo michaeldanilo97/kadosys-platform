@@ -13,7 +13,7 @@ use PDO;
  *
  * Valores gravados como vieram, sem reinterpretar:
  *   Preco Venda     -> preco_unitario
- *   Preco Sem(IPI)  -> total_sem_ipi  (no arquivo analisado = qtd x preco)
+ *   Preco Sem(IPI) / PRECO SEM IPI -> total_sem_ipi (= qtd x preco)
  *   VL Total da NF  -> valor_total_nf (em parte das linhas e maior que o
  *                      total sem IPI; nao usado nas comparacoes)
  * O relatorio de notas nao tem Valor ICMS: a aliquota e herdada do
@@ -36,9 +36,9 @@ final class ImportadorNotas extends ImportadorDocumentos
         return [
             'documento' => [['nota fiscal'], 'texto:20', 'documento'],
             'cliente' => [['cod cliente'], 'texto:30', 'cliente'],
-            'cliente_nome' => [['nome cliente'], 'texto:190', 'cliente_nome'],
+            'cliente_nome' => [['nome cliente', 'nome do cliente', 'nome do cliente.'], 'texto:190', 'cliente_nome'],
             'pedido_codigo_uno' => [['cod pedido'], 'texto:30', 'cabecalho'],
-            'nop' => [['nop'], 'texto:10', 'cabecalho'],
+            'nop' => [['nop'], 'texto:60', 'cabecalho'],
             'tabela_precos_informada' => [['tabela de precos'], 'texto:60', 'cabecalho'],
             'vendedor' => [['vendedor'], 'texto:190', 'cabecalho'],
             'cidade' => [['cidade'], 'texto:120', 'cabecalho'],
@@ -49,7 +49,7 @@ final class ImportadorNotas extends ImportadorDocumentos
             'produto_codigo' => [['cod produto'], 'texto:40', 'item'],
             'quantidade' => [['qtd'], 'num:3', 'item'],
             'preco_unitario' => [['preco venda'], 'num:4', 'item'],
-            'total_sem_ipi' => [['preco sem(ipi)', 'preco sem (ipi)'], 'num:2', 'item'],
+            'total_sem_ipi' => [['preco sem(ipi)', 'preco sem (ipi)', 'preco sem ipi'], 'num:2', 'item'],
             'valor_total_nf' => [['vl total da nf'], 'num:2', 'item'],
             'valor_tabela_informado' => [['valor tabela de precos'], 'num:4', 'item'],
             'frete' => [['frete'], 'num:2', 'item'],

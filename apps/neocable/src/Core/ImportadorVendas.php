@@ -36,7 +36,7 @@ final class ImportadorVendas extends ImportadorDocumentos
         return [
             'documento' => [['cod pedido'], 'texto:30', 'documento'],
             'cliente' => [['cod cliente'], 'texto:30', 'cliente'],
-            'cliente_nome' => [['nome cliente'], 'texto:190', 'cliente_nome'],
+            'cliente_nome' => [['nome cliente', 'nome do cliente', 'nome do cliente.'], 'texto:190', 'cliente_nome'],
             'uf_cliente' => [['uf cliente'], 'uf', 'cabecalho'],
             'pedido_comprador' => [['pedido comprador'], 'texto:60', 'cabecalho'],
             'vendedor' => [['vendedor'], 'texto:120', 'cabecalho'],
@@ -48,7 +48,7 @@ final class ImportadorVendas extends ImportadorDocumentos
             'data_comprometida' => [['dt comprometida'], 'datahora', 'cabecalho'],
             'produto_codigo' => [['cod produto'], 'texto:40', 'item'],
             'quantidade' => [['qtd'], 'num:3', 'item'],
-            'preco_sem_ipi' => [['preco sem(ipi)', 'preco sem (ipi)'], 'num:4', 'item'],
+            'preco_sem_ipi' => [['preco sem(ipi)', 'preco sem (ipi)', 'preco sem ipi'], 'num:4', 'item'],
             'preco_com_ipi' => [['preco com ipi'], 'num:4', 'item'],
             'total_sem_ipi' => [['total (sem ipi)', 'total sem ipi'], 'num:2', 'item'],
             'total_com_ipi' => [['total com ipi'], 'num:2', 'item'],
