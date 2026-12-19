@@ -70,6 +70,7 @@ if ($podePreco) {
     </aside>
 
     <div class="principal">
+        <div class="topo-fixo">
         <header class="topo">
             <button type="button" class="botao-icone menu-abrir" data-menu-abrir aria-label="Abrir menu"><?= Icone::svg('menu') ?></button>
             <h1><?= View::e($titulo) ?></h1>
@@ -106,6 +107,15 @@ if ($podePreco) {
                 </div>
             </div>
         </header>
+        <div class="faixa-mercado" data-faixa-mercado data-noticias="<?= $base ?>/noticias">
+            <div class="mercado-dolar" data-dolar title="Dólar comercial (compra), fonte AwesomeAPI. Atualiza a cada minuto.">
+                <span class="mercado-rotulo">USD</span><strong data-dolar-valor>—</strong><span class="mercado-var" data-dolar-var></span><small data-dolar-hora></small>
+            </div>
+            <div class="noticias-trilho" data-noticias-trilho aria-label="Notícias do segmento">
+                <div class="noticias-fita" data-noticias-fita><span class="noticia-vazia">Carregando notícias do segmento…</span></div>
+            </div>
+        </div>
+        </div>
 
         <main class="conteudo">
             <?php if (!empty($flash)): ?><div class="alerta alerta-ok" role="status"><?= View::e($flash) ?></div><?php endif; ?>
