@@ -1345,6 +1345,22 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'link': {
                 const a = document.createElement('a');
                 a.className = 'nz-link';
+                if (b.externo) {
+                    if (!/^https?:\/\//i.test(b.url)) return null;
+                    a.href = b.url;
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    a.classList.add('nz-noticia');
+                    const tit = document.createElement('span');
+                    tit.textContent = b.rotulo;
+                    a.append(tit);
+                    if (b.detalhe) {
+                        const d = document.createElement('small');
+                        d.textContent = b.detalhe;
+                        a.append(d);
+                    }
+                    return a;
+                }
                 a.href = base + b.url;
                 a.textContent = b.rotulo;
                 return a;

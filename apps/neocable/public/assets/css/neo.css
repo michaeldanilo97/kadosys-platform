@@ -1410,3 +1410,7 @@ a.pulso-card:hover { text-decoration: none; transform: translateY(-3px); border-
     .neozin-robo *, .neozin-aura, .neozin-topo::after, .tour-foco::after, .nz-msg, .nz-chip, .neozin-painel { animation: none !important; }
     .tour-foco, .tour-balao { transition: none; }
 }
+.nz-link.nz-noticia { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; margin: .35rem 0 0; padding: .45rem .6rem; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie-2); color: var(--texto); font-weight: 600; line-height: 1.3; }
+.nz-link.nz-noticia::after { content: none; }
+.nz-link.nz-noticia small { color: var(--texto-3); font-weight: 500; font-size: .74rem; }
+.nz-link.nz-noticia:hover { border-color: var(--primaria); }

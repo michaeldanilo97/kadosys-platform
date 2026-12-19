@@ -105,3 +105,19 @@ Teste::caso('neozin: tutorial, ajuda e pergunta fora do assunto', function (): v
     Teste::verdade(count($nz->responder('o que você sabe fazer?', [])['sugestoes']) > 0, 'capacidades com sugestões');
     Teste::verdade(str_contains(nzTexto($nz->responder('qual a capital da frança?', [])), 'não peguei'), 'não inventa resposta');
 });
+
+Teste::caso('neozin: sem pedidos importados responde pelo faturamento; dólar e notícias não dependem das vendas', function (): void {
+    Fx::produto('P1', 'MT', Fx::familia('MULTIPLEXADO', 'FINO'));
+    Fx::cliente('900', 'GO', null, '0');
+    Fx::importarNotas([Fx::nota(['nota' => '10', 'cliente' => '900', 'produto' => 'P1', 'qtd' => '500', 'preco' => '10', 'total' => '5000', 'faturamento' => '15/03/2026'])]);
+    Fx::contarTudo();
+    $nz = new Assistente(Usuario::find(Fx::$gestor), '2026-03-20');
+
+    $t = nzTexto($nz->responder('qual cabo mais vendido neste mês?', []));
+    Teste::verdade(str_contains($t, 'faturamento (notas)') && str_contains($t, 'P1') && str_contains($t, 'R$ 5.000,00'), 'ranking pelo faturamento, com aviso: ' . $t);
+
+    $t = nzTexto($nz->responder('quanto está o dolar', []));
+    Teste::verdade(str_contains($t, 'ólar') && !str_contains($t, 'pedidos importados'), 'dólar: ' . $t);
+    Teste::verdade(str_contains(nzTexto($nz->responder('preço do alumínio hoje', [])), 'LME'), 'alumínio: fonte ainda pendente, sem inventar');
+    Teste::verdade(!str_contains(nzTexto($nz->responder('noticias do setor eletrico', [])), 'pedidos importados'), 'notícias');
+});

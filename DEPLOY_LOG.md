@@ -17,6 +17,22 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 248 - 2026-12-19
+
+NeoCable - Neozin responde dolar, aluminio e noticias; sem pedidos usa notas.
+
+- "Quanto esta o dolar?" / "cotacao": dolar comercial compra, venda e
+  variacao do dia (AwesomeAPI). Antes caia na resposta de pedidos.
+- Aluminio/cobre (LME): avisa que a fonte ainda nao foi escolhida, sem
+  inventar valor; oferece as noticias de metais.
+- "Noticias" (de metais, setor eletrico, cabos, economia): ultimas manchetes
+  com link para a materia.
+- Sem pedidos importados mas com notas: rankings, totais, mes a mes e
+  comparacoes respondem pelo faturamento e avisam. So "pedido"/"carteira"
+  fixa a base de pedidos.
+
+---
+
 ## Ajuste 247 - 2026-12-19
 
 NeoCable - Assistente Neozin (robo em forma de cabo) e tutorial do sistema.
