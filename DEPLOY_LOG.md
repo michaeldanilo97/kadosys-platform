@@ -17,6 +17,18 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 240 - 2026-12-19
+
+NeoCable - Nova tela de login (e recuperar senha, nova senha, paginas de erro).
+
+- Cena escura com fios energizados animados (desviam do mouse), corte do
+  cabo NeoCable girando e inclinando com o mouse, titulo que digita.
+- Cartao de vidro com borda de "corrente" girando, luz que segue o cursor,
+  saudacao pela hora, mostrar/ocultar senha, aviso de Caps Lock e botao
+  com carga ao entrar. Respeita "reduzir movimento" do sistema.
+
+---
+
 ## Ajuste 239 - 2026-12-18
 
 NeoCable - PIS/COFINS tambem na comparacao Tabela x Venda.
