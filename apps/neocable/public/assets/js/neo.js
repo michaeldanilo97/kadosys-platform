@@ -1529,6 +1529,7 @@ document.addEventListener('DOMContentLoaded', () => {
         { alvo: '.lateral a[href$="/comercial/precos"]', titulo: 'Análise de preços', texto: 'Compara o preço vendido com a **tabela vigente no mês do pedido**, com o ICMS do item e o frete do cliente. Mostra descontos e acréscimos.' },
         { alvo: '.lateral a[href$="/comercial/propostas"]', titulo: 'Propostas', texto: 'Monte propostas com a tabela vigente: ICMS, desconto, frete e preço target. No fim, gere o PDF para o cliente.' },
         { alvo: '.lateral a[href$="/comercial/inteligencia"]', titulo: 'Inteligência Comercial', texto: 'Resumos prontos: o que caiu, o que cresceu e alertas, comparando períodos equivalentes.' },
+        { alvo: '.lateral a[href$="/comercial/apresentacao"]', titulo: 'Gerar apresentação', texto: 'Escolha o período e os assuntos e baixe um **PowerPoint** pronto para a diretoria, com gráficos editáveis e os números exatos.' },
         { alvo: '.lateral a[href$="/comercial/importacao"]', titulo: 'Importação de dados', texto: 'Suba os relatórios do UNO (vendas e notas), a tabela de preços e o cadastro de produtos. Sempre com **prévia** antes de gravar; repetidos são ignorados.' },
         { alvo: '.lateral a[href$="/comercial/pendencias"]', titulo: 'Central de pendências', texto: 'Tudo que precisa da sua atenção depois das importações: cliente fora do cadastro, ICMS não identificado, tabela do mês ausente…' },
         { alvo: '.topo-preco', titulo: 'Pesquisa de preço', texto: 'Digite o código (ou aperte a tecla **/**) e veja na hora os preços da tabela vigente em todas as colunas de ICMS.' },
@@ -1703,4 +1704,74 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const auto = document.querySelector('[data-tutorial-auto]');
     if (auto) setTimeout(() => tutorial.iniciar(), calmo ? 200 : 900);
+})();
+
+// ---------------------------------------------------------------------------
+// Gerar apresentacao: periodos prontos, marcar assuntos e previa da capa
+// ---------------------------------------------------------------------------
+(() => {
+    const form = document.querySelector('[data-apresentacao]');
+    if (!form) return;
+
+    const de = form.querySelector('#de');
+    const ate = form.querySelector('#ate');
+    const presets = [...form.querySelectorAll('[data-periodo]')];
+    const caixas = [...form.querySelectorAll('input[name="secoes[]"]')];
+    const meses = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    const br = (d) => d.split('-').reverse().join('/');
+
+    const periodoTexto = () => {
+        if (!de.value || !ate.value) return '';
+        const [a1, m1, d1] = de.value.split('-').map(Number);
+        const [a2, m2, d2] = ate.value.split('-').map(Number);
+        const fimMes = new Date(a2, m2, 0).getDate() === d2;
+        if (d1 === 1 && fimMes && a1 === a2) {
+            if (m1 === 1 && m2 === 12) return 'Ano de ' + a1;
+            if (m1 === m2) return meses[m1 - 1][0].toUpperCase() + meses[m1 - 1].slice(1) + ' de ' + a1;
+            if (m2 - m1 === 2 && m1 % 3 === 1) return (m2 / 3) + 'º trimestre de ' + a1;
+            return meses[m1 - 1][0].toUpperCase() + meses[m1 - 1].slice(1) + ' a ' + meses[m2 - 1] + ' de ' + a1;
+        }
+        return br(de.value) + ' a ' + br(ate.value);
+    };
+
+    const atualizar = () => {
+        presets.forEach((b) => b.classList.toggle('ativo', b.dataset.periodo === de.value + '|' + ate.value));
+        const n = caixas.filter((c) => c.checked).length;
+        form.querySelector('[data-previa-assuntos]').textContent = n;
+        form.querySelector('[data-previa-slides]').textContent = n + 3;
+        form.querySelector('[data-previa-periodo]').textContent = periodoTexto();
+        form.querySelector('[data-previa-titulo]').textContent = form.querySelector('#titulo').value || 'Resultados comerciais';
+        const pub = form.querySelector('#publico').value.trim();
+        form.querySelector('[data-previa-publico]').textContent = 'APRESENTAÇÃO · ' + (pub ? pub.toUpperCase() : 'EXECUTIVA');
+        form.querySelector('[data-gerar]').disabled = n === 0;
+    };
+
+    presets.forEach((b) => b.addEventListener('click', () => {
+        [de.value, ate.value] = b.dataset.periodo.split('|');
+        atualizar();
+    }));
+    form.querySelectorAll('[data-marcar]').forEach((b) => b.addEventListener('click', () => {
+        caixas.forEach((c) => { c.checked = b.dataset.marcar === 'todos'; });
+        atualizar();
+    }));
+    form.addEventListener('input', atualizar);
+    form.addEventListener('change', atualizar);
+    form.addEventListener('submit', (e) => {
+        if (de.value > ate.value) {
+            e.preventDefault();
+            ate.setCustomValidity('A data final precisa ser depois da inicial.');
+            ate.reportValidity();
+            setTimeout(() => ate.setCustomValidity(''), 2000);
+            return;
+        }
+        const botao = form.querySelector('[data-gerar]');
+        botao.setAttribute('aria-busy', 'true');
+        botao.querySelector('span').textContent = 'Gerando a apresentação…';
+        // o arquivo baixa sem sair da pagina: libera o botao depois de um tempo
+        setTimeout(() => {
+            botao.removeAttribute('aria-busy');
+            botao.querySelector('span').textContent = 'Gerar apresentação';
+        }, 6000);
+    });
+    atualizar();
 })();

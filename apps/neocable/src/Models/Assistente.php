@@ -132,6 +132,14 @@ final class Assistente
             return $mercado;
         }
 
+        if (preg_match('/\b(ger\w*|montar?|fazer?|cria\w*|quero)\b.*\b(apresentac\w*|powerpoint|pptx|slides?)\b|\b(powerpoint|pptx)\b/', $t)) {
+            $r = $this->comoFazer('apresentacao');
+
+            if ($r !== null) {
+                return $r;
+            }
+        }
+
         $slots = $this->extrair($t, $n, $original);
         $intencao = $this->intencao($t, $slots);
 
@@ -982,6 +990,7 @@ final class Assistente
     private function comoFazer(string $t): ?array
     {
         $topicos = [
+            ['/apresentac|powerpoint|pptx|slides?\b|diretoria/', 'apresentacao', 'Em **Gerar apresentação** você escolhe o período (este mês, trimestre, ano…), os assuntos (resumo, evolução mensal, maiores clientes, cabos, famílias, regiões, vendedores, quedas e crescimentos, preços x tabela, pedidos x faturamento) e os filtros. O sistema baixa um **PowerPoint** pronto para a diretoria, com gráficos editáveis e os números exatos.'],
             ['/import|planilha|relatorio do uno|subir (os )?dados|carregar/', 'importacao', 'Para importar: abra **Importação de dados**, escolha o tipo (relatório de vendas, de notas, tabela de preços ou cadastro de produtos), envie o arquivo e confira a **prévia** antes de confirmar. Registros repetidos são ignorados e o que não bater vira pendência.'],
             ['/regra|situac|nop|indicador(es)? (nao|zerad)|marcar|o que conta/', 'regras', 'As **Regras dos indicadores** dizem quais situações de pedido e quais NOPs de nota entram em vendas e faturamento. Marque as que contam e salve; o dashboard recalcula na hora.'],
             ['/propost|orcament/', 'propostas', 'Em **Propostas > Nova proposta**: escolha o cliente e a coluna de ICMS, adicione os itens (código e quantidade), ajuste desconto, frete e preço target, salve e gere o PDF.'],

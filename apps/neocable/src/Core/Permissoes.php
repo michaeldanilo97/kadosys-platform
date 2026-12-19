@@ -29,6 +29,7 @@ final class Permissoes
             'comercial.tabelas.ver' => 'Consultar tabelas de preços',
             'comercial.precos' => 'Ver a análise comercial de preços',
             'comercial.inteligencia' => 'Ver a Inteligência Comercial (resumos)',
+            'comercial.apresentacao' => 'Gerar apresentações em PowerPoint (só com os dados que já pode ver)',
             'comercial.pendencias.ver' => 'Consultar a Central de Pendências',
             'comercial.importacoes.ver' => 'Consultar o histórico de importações',
         ],

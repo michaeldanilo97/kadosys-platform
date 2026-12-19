@@ -10,6 +10,7 @@ declare(strict_types=1);
 | (verificado no Router).
 */
 
+use Neo\Controllers\ApresentacaoController;
 use Neo\Controllers\AssistenteController;
 use Neo\Controllers\AuthController;
 use Neo\Controllers\BiController;
@@ -130,6 +131,8 @@ $router->get('/comercial/tabelas/comparar', [TabelaPrecoController::class, 'comp
 $router->get('/comercial/tabelas/{id}', [TabelaPrecoController::class, 'ver'], $ver('tabelas.ver'));
 
 // --- Fase 6: Inteligencia Comercial ------------------------------------
+$router->get('/comercial/apresentacao', [ApresentacaoController::class, 'index'], $ver('apresentacao'));
+$router->post('/comercial/apresentacao', [ApresentacaoController::class, 'gerar'], $ver('apresentacao'));
 $router->get('/comercial/inteligencia', [InteligenciaController::class, 'index'], $ver('inteligencia'));
 $router->get('/comercial/inteligencia/criterios', [InteligenciaController::class, 'configuracao'], [AuthMiddleware::class, 'gestor']);
 $router->post('/comercial/inteligencia/criterios', [InteligenciaController::class, 'salvarConfiguracao'], [AuthMiddleware::class, 'gestor']);
