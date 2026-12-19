@@ -7,6 +7,7 @@ $baseDir = dirname($vendorDir);
 
 return array(
     'Composer\\InstalledVersions' => $vendorDir . '/composer/InstalledVersions.php',
+    'Neo\\Controllers\\AssistenteController' => $baseDir . '/src/Controllers/AssistenteController.php',
     'Neo\\Controllers\\AuthController' => $baseDir . '/src/Controllers/AuthController.php',
     'Neo\\Controllers\\BiController' => $baseDir . '/src/Controllers/BiController.php',
     'Neo\\Controllers\\ClienteController' => $baseDir . '/src/Controllers/ClienteController.php',
@@ -38,6 +39,7 @@ return array(
     'Neo\\Core\\ImportadorTabelaPrecos' => $baseDir . '/src/Core/ImportadorTabelaPrecos.php',
     'Neo\\Core\\ImportadorVendas' => $baseDir . '/src/Core/ImportadorVendas.php',
     'Neo\\Core\\LeitorRelatorio' => $baseDir . '/src/Core/LeitorRelatorio.php',
+    'Neo\\Core\\Linguagem' => $baseDir . '/src/Core/Linguagem.php',
     'Neo\\Core\\Mailer' => $baseDir . '/src/Core/Mailer.php',
     'Neo\\Core\\Menu' => $baseDir . '/src/Core/Menu.php',
     'Neo\\Core\\MiddlewareInterface' => $baseDir . '/src/Core/MiddlewareInterface.php',
@@ -56,6 +58,7 @@ return array(
     'Neo\\Core\\View' => $baseDir . '/src/Core/View.php',
     'Neo\\Models\\Alteracao' => $baseDir . '/src/Models/Alteracao.php',
     'Neo\\Models\\AnalisePrecos' => $baseDir . '/src/Models/AnalisePrecos.php',
+    'Neo\\Models\\Assistente' => $baseDir . '/src/Models/Assistente.php',
     'Neo\\Models\\Cliente' => $baseDir . '/src/Models/Cliente.php',
     'Neo\\Models\\Familia' => $baseDir . '/src/Models/Familia.php',
     'Neo\\Models\\GrupoEconomico' => $baseDir . '/src/Models/GrupoEconomico.php',

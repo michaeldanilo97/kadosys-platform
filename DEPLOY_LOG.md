@@ -17,6 +17,30 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 247 - 2026-12-19
+
+NeoCable - Assistente Neozin (robo em forma de cabo) e tutorial do sistema.
+
+- Neozin: botao flutuante em todas as telas; responde perguntas digitadas de
+  formas diferentes (com erros de digitacao e abreviacoes): maior cliente,
+  cabo/familia/estado/vendedor que mais vendeu, totais de vendas e
+  faturamento por periodo, cliente, estado, regiao, familia ou vendedor,
+  mes a mes, comparacoes (o que caiu/cresceu), carteira, preco da tabela,
+  tabela vigente, pendencias, propostas e ultima importacao. Entende
+  continuacoes ("e no ano passado?", "e em metros?").
+- Maior desconto nas duas leituras: % de desconto lancado no pedido e
+  venda x tabela vigente no mes do pedido (mesma conta da Analise de precos).
+- Numeros exatos do sistema, so o que o usuario tem permissao de ver. Tudo
+  calculado no proprio servidor: nenhuma pergunta ou dado sai para IA
+  externa.
+- Tutorial passo a passo com o Neozin: abre sozinho no primeiro acesso de
+  cada usuario, destaca cada parte do sistema com balao; pode ser revisto
+  pela lampada do painel do Neozin ou pedindo "tutorial".
+- Migracao 009: coluna usuarios.tutorial_visto_em (aplicada sozinha).
+- Testes: 11_assistente (periodos, respostas exatas, desconto, permissoes).
+
+---
+
 ## Ajuste 246 - 2026-12-19
 
 NeoCable - Tela inicial com tema de cabos, noticias sempre atualizadas e

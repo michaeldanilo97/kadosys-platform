@@ -71,7 +71,7 @@ final class Indicadores
 
     /**
      * FROM + WHERE dos filtros.
-     * @param array{de?:string, ate?:string, cliente?:string, cliente_id?:int, clientes?:array<int,int>, grupo?:string, uf?:string, regiao?:string, produto?:string, familia?:string, vendedor?:string} $f
+     * @param array{de?:string, ate?:string, cliente?:string, cliente_id?:int, clientes?:array<int,int>, familias?:array<int,int>, grupo?:string, uf?:string, regiao?:string, produto?:string, familia?:string, vendedor?:string} $f
      * @return array{0:string, 1:array<int, mixed>}
      */
     public static function de(string $base, array $f, string $join = ''): array
@@ -111,6 +111,11 @@ final class Indicadores
         if (ctype_digit((string) ($f['familia'] ?? ''))) {
             $cond[] = 'x.familia_id = ?';
             $p[] = (int) $f['familia'];
+        }
+
+        if (isset($f['familias'])) {
+            $ids = array_map('intval', $f['familias']) ?: [0];
+            $cond[] = 'x.familia_id IN (' . implode(',', $ids) . ')';
         }
 
         return ['FROM (' . self::itens($base) . ') x' . $join . ($cond === [] ? '' : ' WHERE ' . implode(' AND ', $cond)), $p];

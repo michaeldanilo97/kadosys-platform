@@ -169,6 +169,20 @@ final class Usuario
             ->execute([password_hash($senha, PASSWORD_DEFAULT), $id]);
     }
 
+    /** O usuario ja viu (ou pulou) o tutorial do Neozin? */
+    public static function viuTutorial(int $id): bool
+    {
+        $stmt = Database::connection()->prepare('SELECT tutorial_visto_em IS NOT NULL FROM usuarios WHERE id = ?');
+        $stmt->execute([$id]);
+
+        return (bool) $stmt->fetchColumn();
+    }
+
+    public static function marcarTutorialVisto(int $id): void
+    {
+        Database::connection()->prepare('UPDATE usuarios SET tutorial_visto_em = COALESCE(tutorial_visto_em, NOW()) WHERE id = ?')->execute([$id]);
+    }
+
     public static function registrarAcesso(int $id): void
     {
         Database::connection()->prepare('UPDATE usuarios SET ultimo_acesso_em = NOW() WHERE id = ?')->execute([$id]);

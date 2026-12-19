@@ -19,6 +19,8 @@ final class Icone
         'tabela' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
         'upload' => '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
         'instalar' => '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 16v4h16v-4"/>',
+        'enviar' => '<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>',
+        'recarregar' => '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
         'alerta' => '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
         'relogio' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'caminhao' => '<path d="M2 6h11v10H2zM13 10h5l3 3v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',

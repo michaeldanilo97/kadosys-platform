@@ -32,6 +32,7 @@ class ComposerStaticInit7cd6a7df4f1f3ac9d51cd2d7554cfc55
 
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
+        'Neo\\Controllers\\AssistenteController' => __DIR__ . '/../..' . '/src/Controllers/AssistenteController.php',
         'Neo\\Controllers\\AuthController' => __DIR__ . '/../..' . '/src/Controllers/AuthController.php',
         'Neo\\Controllers\\BiController' => __DIR__ . '/../..' . '/src/Controllers/BiController.php',
         'Neo\\Controllers\\ClienteController' => __DIR__ . '/../..' . '/src/Controllers/ClienteController.php',
@@ -63,6 +64,7 @@ class ComposerStaticInit7cd6a7df4f1f3ac9d51cd2d7554cfc55
         'Neo\\Core\\ImportadorTabelaPrecos' => __DIR__ . '/../..' . '/src/Core/ImportadorTabelaPrecos.php',
         'Neo\\Core\\ImportadorVendas' => __DIR__ . '/../..' . '/src/Core/ImportadorVendas.php',
         'Neo\\Core\\LeitorRelatorio' => __DIR__ . '/../..' . '/src/Core/LeitorRelatorio.php',
+        'Neo\\Core\\Linguagem' => __DIR__ . '/../..' . '/src/Core/Linguagem.php',
         'Neo\\Core\\Mailer' => __DIR__ . '/../..' . '/src/Core/Mailer.php',
         'Neo\\Core\\Menu' => __DIR__ . '/../..' . '/src/Core/Menu.php',
         'Neo\\Core\\MiddlewareInterface' => __DIR__ . '/../..' . '/src/Core/MiddlewareInterface.php',
@@ -81,6 +83,7 @@ class ComposerStaticInit7cd6a7df4f1f3ac9d51cd2d7554cfc55
         'Neo\\Core\\View' => __DIR__ . '/../..' . '/src/Core/View.php',
         'Neo\\Models\\Alteracao' => __DIR__ . '/../..' . '/src/Models/Alteracao.php',
         'Neo\\Models\\AnalisePrecos' => __DIR__ . '/../..' . '/src/Models/AnalisePrecos.php',
+        'Neo\\Models\\Assistente' => __DIR__ . '/../..' . '/src/Models/Assistente.php',
         'Neo\\Models\\Cliente' => __DIR__ . '/../..' . '/src/Models/Cliente.php',
         'Neo\\Models\\Familia' => __DIR__ . '/../..' . '/src/Models/Familia.php',
         'Neo\\Models\\GrupoEconomico' => __DIR__ . '/../..' . '/src/Models/GrupoEconomico.php',

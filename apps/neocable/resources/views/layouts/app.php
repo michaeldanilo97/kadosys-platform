@@ -132,5 +132,6 @@ if ($podePreco) {
     </div>
 </div>
 <div class="veu" data-menu-fechar></div>
+<?php require __DIR__ . '/../partes/neozin.php'; ?>
 </body>
 </html>
