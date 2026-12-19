@@ -17,6 +17,19 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 243 - 2026-12-19
+
+NeoCable - Tela de login: tipos de cabo e homologacoes.
+
+- Corte do cabo alterna entre os tipos, com as camadas de cada um:
+  Multiplexado (isolacao XLPE); Protegido camada simples (XLPE), dupla
+  (semicondutora + XLPE) e tripla (semicondutora + XLPE + HDPE); Cabo
+  flexivel (HEPR + PVC); Cabos nus CA, CAA (alma de aco) e CAL. Saiu a
+  legenda "Cobertura NeoCable".
+- Faixa "Homologada nas principais concessionarias" rolando com os logos
+  (Cemig, Neoenergia, Equatorial, CPFL, Energisa, Copel, Celesc, EDP,
+  Roraima e Amazonas), sem fundo, em tom claro.
+
 ## Ajuste 242 - 2026-12-19
 
 NeoCable - Tela de login: concordancia da frase animada.

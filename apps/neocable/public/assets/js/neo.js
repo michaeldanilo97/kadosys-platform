@@ -907,6 +907,19 @@ document.addEventListener('DOMContentLoaded', () => {
         })();
     }
 
+    // Corte do cabo alterna entre os tipos (desenho e ficha juntos).
+    const tiposCorte = document.querySelectorAll('[data-corte-tipo]');
+    const fichasCorte = document.querySelectorAll('[data-corte-ficha]');
+    if (tiposCorte.length > 1) {
+        let atual = 0;
+        setInterval(() => {
+            if (document.hidden) return;
+            tiposCorte[atual].classList.remove('ativo'); fichasCorte[atual].classList.remove('ativo');
+            atual = (atual + 1) % tiposCorte.length;
+            tiposCorte[atual].classList.add('ativo'); fichasCorte[atual].classList.add('ativo');
+        }, calmo ? 6000 : 3800);
+    }
+
     // Corte do cabo inclina com o mouse; cartao com luz que segue o cursor.
     const corte = document.querySelector('[data-corte] svg');
     const card = document.querySelector('[data-auth-card]');
