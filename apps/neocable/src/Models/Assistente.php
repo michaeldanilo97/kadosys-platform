@@ -125,6 +125,13 @@ final class Assistente
             }
         }
 
+        // mercado: dolar, aluminio/cobre e noticias (nao dependem das vendas)
+        $mercado = $this->mercado($t);
+
+        if ($mercado !== null) {
+            return $mercado;
+        }
+
         $slots = $this->extrair($t, $n, $original);
         $intencao = $this->intencao($t, $slots);
 
@@ -162,6 +169,8 @@ final class Assistente
             $s['base'] = 'faturamento';
         } elseif (preg_match('/\b(vendas|venda|vendemos|vendeu|vendido|vendida|pedidos?|carteira)\b/', $t)) {
             $s['base'] = 'vendas';
+            // "vendido"/"vendas" no sentido comum; so "pedido" fixa a base de pedidos
+            $s['base_fixa'] = (bool) preg_match('/\bpedidos?\b|\bcarteira\b/', $t);
         }
 
         $periodo = Linguagem::periodo($t, $this->hoje);
@@ -448,11 +457,7 @@ final class Assistente
 
     private function totais(array $s): array
     {
-        $bases = $s['base'] === 'ambos' ? ['vendas', 'faturamento'] : [$s['base'] ?? 'vendas'];
-
-        if ($s['base'] === null && $this->pode('faturamento') && !$this->pode('vendas')) {
-            $bases = ['faturamento'];
-        }
+        $bases = $s['base'] === 'ambos' ? ['vendas', 'faturamento'] : [$this->baseAuto($s)];
 
         $periodo = $this->periodo($s);
         $blocos = [];
@@ -500,18 +505,16 @@ final class Assistente
             $blocos[] = ['tipo' => 'numeros', 'itens' => $numeros];
         }
 
-        $blocos[] = $this->link($bases[0] === 'faturamento' ? '/comercial/faturamento' : '/comercial/vendas', 'Abrir a análise completa', $bases[0] === 'faturamento' ? 'comercial.faturamento' : 'comercial.vendas');
+        if ($numeros !== []) {
+            $blocos[] = $this->link($bases[0] === 'faturamento' ? '/comercial/faturamento' : '/comercial/vendas', 'Abrir a análise completa', $bases[0] === 'faturamento' ? 'comercial.faturamento' : 'comercial.vendas');
+        }
 
         return $this->resposta($blocos, ['Qual o maior cliente ' . $this->periodoCurto($periodo) . '?', 'Qual cabo mais vendido ' . $this->periodoCurto($periodo) . '?', 'E no ano passado?', 'Vendas mês a mês']);
     }
 
     private function ranking(array $s): array
     {
-        $base = $s['base'] === 'faturamento' ? 'faturamento' : 'vendas';
-
-        if ($s['base'] === null && $this->pode('faturamento') && !$this->pode('vendas')) {
-            $base = 'faturamento';
-        }
+        $base = $this->baseAuto($s);
 
         if (($bloqueio = $this->bloqueio($base)) !== null) {
             return $this->resposta([$bloqueio], []);
@@ -576,7 +579,7 @@ final class Assistente
 
     private function mensal(array $s): array
     {
-        $base = $s['base'] === 'faturamento' ? 'faturamento' : 'vendas';
+        $base = $this->baseAuto($s);
 
         if (($bloqueio = $this->bloqueio($base)) !== null) {
             return $this->resposta([$bloqueio], []);
@@ -612,7 +615,7 @@ final class Assistente
 
     private function comparativo(array $s): array
     {
-        $base = $s['base'] === 'faturamento' ? 'faturamento' : 'vendas';
+        $base = $this->baseAuto($s);
 
         if (($bloqueio = $this->bloqueio($base)) !== null) {
             return $this->resposta([$bloqueio], []);
@@ -1426,6 +1429,132 @@ final class Assistente
             'kg' => $this->qtd($linha['kg']) . ' kg',
             default => $this->reais($linha['valor']),
         };
+    }
+
+    // --- mercado ---------------------------------------------------------------
+
+    private function mercado(string $t): ?array
+    {
+        $metal = (bool) preg_match('/\b(aluminio|cobre|lme|metal|metais)\b/', $t);
+        $dolar = (bool) preg_match('/\b(dolar|dolares|cambio|usd|moeda americana)\b/', $t)
+            || (!$metal && (bool) preg_match('/^(qual (e )?a |como (esta|ta) a )?cotacao( de hoje| hoje| atual)?$/', $t));
+        $noticia = (bool) preg_match('/\b(noticias?|novidades?|manchetes?|acontecendo no (mercado|setor)|o que ha de novo)\b/', $t);
+
+        if ($noticia) {
+            return $this->noticias($t);
+        }
+
+        if ($dolar) {
+            return $this->dolar($metal);
+        }
+
+        if ($metal && !preg_match('/\b(vend\w*|fatur\w*|cliente\w*|pedido\w*|desconto\w*|tabela|preco do cabo|cabo\w*|nu|ca|caa|cal|familia\w*)\b/', $t)) {
+            return $this->resposta([$this->metalPendente()], ['Quanto está o dólar?', 'Notícias de metais']);
+        }
+
+        return null;
+    }
+
+    private function dolar(bool $citouMetal): array
+    {
+        $d = ResumoSemanal::dolar();
+
+        if ($d === null) {
+            return $this->resposta([$this->texto('Não consegui buscar a cotação do dólar agora. Tente de novo em instantes; a cotação também aparece na faixa do topo da tela.')], ['Notícias de economia']);
+        }
+
+        $itens = [['rotulo' => 'Dólar comercial · compra', 'valor' => 'R$ ' . Formato::valor($d['valor'], 4), 'extra' => null]];
+
+        if ($d['venda'] !== null) {
+            $itens[] = ['rotulo' => 'Dólar comercial · venda', 'valor' => 'R$ ' . Formato::valor($d['venda'], 4), 'extra' => null];
+        }
+
+        if ($d['variacao'] !== null) {
+            $v = number_format((float) $d['variacao'], 2, ',', '.');
+            $itens[] = ['rotulo' => 'Variação no dia', 'valor' => (str_starts_with($d['variacao'], '-') ? '' : '+') . $v . '%', 'extra' => null,
+                'tendencia' => str_starts_with($d['variacao'], '-') ? 'baixa' : 'alta'];
+        }
+
+        $hora = $d['hora'] !== null && strtotime($d['hora']) ? date('d/m/Y H:i', (int) strtotime($d['hora'])) : null;
+        $blocos = [
+            $this->texto('Cotação do **dólar comercial** agora' . ($hora !== null ? ' (atualizada em ' . $hora . ')' : '') . ':'),
+            ['tipo' => 'numeros', 'itens' => $itens],
+            $this->texto('Fonte: AwesomeAPI (mercado de câmbio). A faixa do topo da tela atualiza sozinha.'),
+        ];
+
+        if ($citouMetal) {
+            $blocos[] = $this->metalPendente();
+        }
+
+        return $this->resposta($blocos, ['Notícias de economia', 'Notícias de metais', 'Qual o maior cliente do mês?']);
+    }
+
+    private function metalPendente(): array
+    {
+        return $this->texto('A cotação do **alumínio/cobre (LME)** ainda não está ligada no sistema: falta escolher a fonte oficial dos dados. Enquanto isso, posso mostrar as **notícias de metais**.');
+    }
+
+    private function noticias(string $t): array
+    {
+        $assunto = match (true) {
+            (bool) preg_match('/\b(aluminio|cobre|lme|metal|metais)\b/', $t) => 'metais',
+            (bool) preg_match('/\b(eletric\w*|energia|aneel|distribuidora\w*|concessionaria\w*|transmissao)\b/', $t) => 'eletrico',
+            (bool) preg_match('/\b(cabo|cabos|fios|condutor\w*|abinee)\b/', $t) => 'cabos',
+            (bool) preg_match('/\b(economia|dolar|cambio|selic|copom|inflacao|juros)\b/', $t) => 'economia',
+            default => null,
+        };
+
+        try {
+            $itens = \Neo\Core\Noticias::ultimas()['itens'];
+        } catch (\Throwable) {
+            $itens = [];
+        }
+
+        if ($assunto !== null) {
+            $itens = array_values(array_filter($itens, static fn ($n) => ($n['assunto'] ?? '') === $assunto));
+        }
+
+        usort($itens, static fn ($a, $b) => (int) ($b['data'] ?? 0) <=> (int) ($a['data'] ?? 0));
+        $itens = array_slice($itens, 0, 5);
+        $rotulo = $assunto !== null ? \Neo\Core\Noticias::ASSUNTOS[$assunto][0] : null;
+
+        if ($itens === []) {
+            return $this->resposta([$this->texto('Não há notícias' . ($rotulo !== null ? ' de **' . $rotulo . '**' : '') . ' no momento. Elas são buscadas de novo sozinhas a cada poucos minutos.')], ['Quanto está o dólar?']);
+        }
+
+        $blocos = [$this->texto('Últimas notícias' . ($rotulo !== null ? ' de **' . $rotulo . '**' : ' do segmento') . ':')];
+
+        foreach ($itens as $n) {
+            $quando = !empty($n['data']) ? date('d/m H:i', (int) $n['data']) : '';
+            $blocos[] = ['tipo' => 'link', 'url' => (string) $n['link'], 'externo' => true,
+                'rotulo' => (string) $n['titulo'], 'detalhe' => trim(($n['rotulo'] ?? '') . ' · ' . ($n['fonte'] ?? '') . ($quando !== '' ? ' · ' . $quando : ''), ' ·')];
+        }
+
+        return $this->resposta($blocos, ['Notícias de metais', 'Notícias do setor elétrico', 'Notícias de cabos', 'Quanto está o dólar?']);
+    }
+
+    /**
+     * Base quando a pergunta nao disse qual: vendas; sem pedidos importados mas
+     * com notas, responde pelo faturamento e avisa.
+     */
+    private function baseAuto(array $s): string
+    {
+        $base = $s['base'] === 'faturamento' ? 'faturamento' : 'vendas';
+
+        if ($s['base'] === null && $this->pode('faturamento') && !$this->pode('vendas')) {
+            return 'faturamento';
+        }
+
+        $livre = $s['base'] === null || ($s['base'] === 'vendas' && empty($s['base_fixa']));
+
+        if ($livre && $this->pode('faturamento') && !Indicadores::temDocumentos('vendas')
+            && Indicadores::temDocumentos('faturamento') && Indicadores::temRegra('faturamento')) {
+            $this->avisos[] = 'Ainda não há pedidos importados, então respondi pelo **faturamento (notas)**.';
+
+            return 'faturamento';
+        }
+
+        return $base;
     }
 
     private function primeiroNome(): string

@@ -38,6 +38,7 @@ final class Linguagem
 
     /** Palavras que o assistente entende (para corrigir erros de digitacao). */
     private const VOCABULARIO = [
+        'dolar', 'aluminio', 'noticias', 'noticia', 'cotacao', 'cambio', 'metais',
         'cliente', 'clientes', 'comprador', 'compradores', 'comprou', 'compraram', 'compra', 'compras', 'vendido', 'vendida',
         'vendidos', 'vendidas', 'vendas', 'venda', 'vendemos', 'vendeu', 'faturamento', 'faturado', 'faturados', 'faturou',
         'faturamos', 'faturar', 'desconto', 'descontos', 'acrescimo', 'produto', 'produtos', 'familia', 'familias', 'vendedor',
