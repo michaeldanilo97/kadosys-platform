@@ -12,7 +12,7 @@
 
         <div class="auth-hero">
             <span class="auth-selo"><span class="auth-pulso"></span> Conectado ao UNO &middot; uso interno</span>
-            <h1>Inteligência comercial que corre pelos <em data-palavras='["dados reais","preços","faturamento","clientes","propostas"]'>dados reais</em><span class="auth-cursor" aria-hidden="true"></span></h1>
+            <h1>Inteligência comercial que corre por <em data-palavras='["seus dados reais","seus preços","seu faturamento","seus clientes","suas propostas"]'>seus dados reais</em><span class="auth-cursor" aria-hidden="true"></span></h1>
             <p>Vendas, faturamento, tabelas de preço e clientes da NeoCable em um só lugar, com cada número rastreável até a importação.</p>
 
             <div class="corte" data-corte aria-hidden="true">

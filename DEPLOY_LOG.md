@@ -17,6 +17,14 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 242 - 2026-12-19
+
+NeoCable - Tela de login: concordancia da frase animada.
+
+- "Inteligencia comercial que corre por seus dados reais / seus precos /
+  seu faturamento / seus clientes / suas propostas" (antes ficava
+  "pelos propostas").
+
 ## Ajuste 241 - 2026-12-19
 
 NeoCable - Faixa do mercado no cabecalho: dolar ao vivo e noticias do segmento.
