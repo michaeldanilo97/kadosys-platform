@@ -17,6 +17,17 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 245 - 2026-12-19
+
+NeoCable - Regras dos indicadores aparecem para marcar.
+
+- A tela "Situacoes e NOPs nos indicadores" agora busca as situacoes de
+  pedido e as NOPs direto dos pedidos e notas ja gravados (entram sem
+  contar, para o gestor marcar). Antes ficava vazia quando os valores
+  nao tinham sido registrados na importacao.
+- Aviso do painel diferencia "nenhum pedido/nota importado ainda" (com
+  link para a importacao) de "nenhuma situacao/NOP marcada".
+
 ## Ajuste 244 - 2026-12-19
 
 NeoCable - Dashboard com tema de cabos, app instalavel (PWA) e resumo

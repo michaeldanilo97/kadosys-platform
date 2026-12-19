@@ -124,3 +124,18 @@ Teste::caso('BI: pedidos x faturamento', function (): void {
     Teste::igual(['1', '18200.00', '6600.00', '11600.00', '36.26'], [(string) $r['pedidos'], $r['pedido'], $r['faturado'], $r['saldo'], $r['percentual']], 'pedido, faturado, saldo, %');
     Teste::igual('6600.00', Indicadores::totais('faturamento', [])['valor'], 'faturamento pelas notas');
 });
+
+Teste::caso('BI: regras dos indicadores recuperadas dos pedidos e notas gravados', function (): void {
+    baseBi();
+    Fx::importarNotas([Fx::nota(['nota' => '501', 'cliente' => '900', 'produto' => 'P1', 'qtd' => '10', 'preco' => '20', 'total' => '200', 'nop' => '6.101 VENDA'])]);
+    Neo\Core\Database::connection()->exec('DELETE FROM regras_indicadores');
+    Teste::igual(false, Indicadores::temRegra('vendas'), 'sem regras gravadas');
+    Teste::igual([true, true], [Indicadores::temDocumentos('vendas'), Indicadores::temDocumentos('faturamento')], 'há documentos');
+
+    $r = Neo\Models\RegraIndicador::todas();
+    Teste::igual(['Cotação Perdida', 'Faturado (NF)'], array_column($r['situacao_pedido'], 'valor'), 'situações voltam (sem contar)');
+    Teste::igual(['6.101 VENDA'], array_column($r['nop'], 'valor'), 'NOP volta');
+    Teste::igual([0, 0], array_map('intval', array_column($r['situacao_pedido'], 'conta_nos_indicadores')), 'entram sem contar');
+    Neo\Models\RegraIndicador::todas();
+    Teste::igual(3, (int) Fx::um('SELECT COUNT(*) FROM regras_indicadores'), 'sem duplicar');
+});

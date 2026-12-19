@@ -19,6 +19,7 @@ final class RegraIndicador
     /** @return array<string, array<int, array>> tipo => regras, com quantidade de documentos */
     public static function todas(): array
     {
+        self::sincronizar();
         $saida = array_fill_keys(array_keys(self::TIPOS), []);
         $sql = "SELECT r.*, u.nome AS atualizado_por_nome,
                        CASE r.tipo WHEN 'situacao_pedido' THEN (SELECT COUNT(*) FROM pedidos p WHERE p.situacao = r.valor)
@@ -30,6 +31,20 @@ final class RegraIndicador
         }
 
         return $saida;
+    }
+
+    /**
+     * Garante que toda situacao de pedido e NOP ja gravada apareca na
+     * configuracao (entra sem contar). Cobre dados gravados antes da regra
+     * existir ou importacoes que nao registraram os valores.
+     */
+    public static function sincronizar(): void
+    {
+        $pdo = Database::connection();
+        $pdo->exec("INSERT IGNORE INTO regras_indicadores (tipo, valor, conta_nos_indicadores)
+                    SELECT DISTINCT 'situacao_pedido', LEFT(situacao, 60), 0 FROM pedidos WHERE situacao IS NOT NULL AND situacao <> ''");
+        $pdo->exec("INSERT IGNORE INTO regras_indicadores (tipo, valor, conta_nos_indicadores)
+                    SELECT DISTINCT 'nop', LEFT(nop, 60), 0 FROM notas WHERE nop IS NOT NULL AND nop <> ''");
     }
 
     /** @param array<int, string> $marcadas ids que contam @return int alteradas */
