@@ -176,6 +176,7 @@ final class ResumoSemanal
 
         return [
             'valor' => (string) $d['bid'],
+            'venda' => is_numeric($d['ask'] ?? null) ? (string) $d['ask'] : null,
             'variacao' => is_numeric($d['pctChange'] ?? null) ? (string) $d['pctChange'] : null,
             'hora' => isset($d['create_date']) ? (string) $d['create_date'] : null,
         ];
@@ -328,7 +329,8 @@ final class ResumoSemanal
             $dv = $d['dolar'];
             $var = $dv['variacao'] !== null ? ' <span style="color:' . (str_starts_with($dv['variacao'], '-') ? '#DC2626' : '#059669') . ';font-weight:700">' . (str_starts_with($dv['variacao'], '-') ? '▼ ' : '▲ +') . Formato::valor($dv['variacao']) . '%</span> no dia' : '';
             $h .= '<div style="margin:0 6px 16px;padding:12px 14px;border-radius:12px;background:#0B1424;color:#E2E8F0;font-size:13px">'
-                . '<span style="font-size:11px;letter-spacing:.1em;color:#2DD4BF;font-weight:700">DÓLAR COMERCIAL</span>&nbsp; <b style="font-size:16px;color:#fff">R$ ' . Formato::valor($dv['valor'], 4) . '</b>' . $var
+                . '<span style="font-size:11px;letter-spacing:.1em;color:#2DD4BF;font-weight:700">DÓLAR COMERCIAL</span>&nbsp; compra <b style="font-size:16px;color:#fff">R$ ' . Formato::valor($dv['valor'], 4) . '</b>'
+                . ($dv['venda'] !== null ? ' · venda <b style="font-size:16px;color:#fff">R$ ' . Formato::valor($dv['venda'], 4) . '</b>' : '') . $var
                 . ($dv['hora'] ? ' <span style="color:#94A3B8">· ' . $e(date('d/m H:i', strtotime($dv['hora']))) . '</span>' : '') . '</div>';
         }
 

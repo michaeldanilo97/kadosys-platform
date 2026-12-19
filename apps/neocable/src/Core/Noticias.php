@@ -22,8 +22,8 @@ final class Noticias
         'economia' => ['Economia', 'dólar OR câmbio OR Copom OR Selic OR inflação'],
     ];
 
-    private const VALIDADE = 1800;     // 30 min
-    private const NOVA_TENTATIVA = 300; // 5 min depois de uma falha
+    private const VALIDADE = 600;      // 10 min
+    private const NOVA_TENTATIVA = 180; // 3 min depois de uma falha
     private const POR_ASSUNTO = 6;
 
     /** @return array{atualizado: ?int, itens: array<int, array{assunto:string, rotulo:string, titulo:string, fonte:string, link:string, data:int}>} */
