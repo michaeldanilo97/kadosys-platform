@@ -101,6 +101,12 @@ $atalhos = [
 <div class="dash">
 
 <header class="dash-topo revelar">
+    <svg class="dash-cabos" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
+        <?php foreach (['M-20,190 C260,190 380,60 640,90 S1000,200 1220,70', 'M-20,205 C300,200 420,110 700,130 S1020,40 1220,110', 'M-20,170 C220,150 460,40 760,60 S1060,170 1220,150'] as $ic => $dCabo): ?>
+            <path class="cabo c<?= $ic + 1 ?>" d="<?= $dCabo ?>"/>
+            <path class="cabo-pulso c<?= $ic + 1 ?>" d="<?= $dCabo ?>" pathLength="100" style="--d:<?= $ic * 1.7 ?>s"/>
+        <?php endforeach; ?>
+    </svg>
     <div class="dash-titulo">
         <span class="sobretitulo"><?= Icone::svg('calendario') ?> Período analisado</span>
         <h2><?= View::e($periodo['rotulo']) ?></h2>
@@ -162,30 +168,59 @@ $atalhos = [
     </article>
 </div>
 
-<div class="kpis-apoio">
-    <article class="kpi-mini revelar">
-        <span class="kpi-ic"><?= Icone::svg('nota') ?></span>
-        <div><span class="kpi-rotulo">Notas fiscais</span><strong><?= $contar((string) $tf['atual']['docs'], $n($tf['atual']['docs']), 0) ?></strong>
-            <?= $tendencia((string) $tf['atual']['docs'], isset($tf['anterior']) ? (string) $tf['anterior']['docs'] : null) ?></div>
-    </article>
-    <article class="kpi-mini revelar">
-        <span class="kpi-ic"><?= Icone::svg('cabo') ?></span>
-        <div><span class="kpi-rotulo">Volume vendido</span><strong class="kpi-volume"><?= $volumeLinhas($tv['atual']['mt'], $tv['atual']['kg']) ?></strong>
-            <small>metros e quilos, sem somar<?= $tv['atual']['sem_unidade'] > 0 ? ' · ' . $n($tv['atual']['sem_unidade']) . ' item(ns) sem unidade' : '' ?></small></div>
-    </article>
-    <article class="kpi-mini revelar">
-        <span class="kpi-ic"><?= Icone::svg('caixa') ?></span>
-        <div><span class="kpi-rotulo">Volume faturado</span><strong class="kpi-volume"><?= $volumeLinhas($tf['atual']['mt'], $tf['atual']['kg']) ?></strong>
-            <small>metros e quilos</small></div>
-    </article>
-    <a class="kpi-mini revelar" href="<?= View::e($linkBi('/comercial/faturamento')) ?>">
-        <span class="kpi-ic"><?= Icone::svg('check') ?></span>
-        <div><span class="kpi-rotulo">Pedidos x faturados</span>
-            <strong><?= $pf['percentual'] !== null ? $contar($pf['percentual'], Formato::valor($pf['percentual']) . '%') : '—' ?></strong>
-            <?php if ($pf['percentual'] !== null): ?><span class="progresso" style="--p:<?= min(100, max(0, (float) $pf['percentual'])) ?>%" aria-hidden="true"><i></i></span><?php endif; ?>
-            <small>dos pedidos do período já faturado · saldo <?= $reais($pf['saldo']) ?></small></div>
+<?php
+// metros -> km (divisao exata no banco) e comparacao com a volta na Terra pela linha do Equador
+$km = static fn (?string $mt): ?string => $mt === null ? null : (string) Indicadores::consultar('SELECT CAST(? AS DECIMAL(30,6)) / 1000 AS km', [$mt])[0]['km'];
+$kmVendido = $km($tv['atual']['mt']);
+$kmFaturado = $km($tf['atual']['mt']);
+$voltaTerraKm = '40075';
+$pctTerra = $kmVendido !== null ? Indicadores::percentual($kmVendido, $voltaTerraKm) : null;
+$pctFat = $pf['percentual'] !== null ? min(100, max(0, (float) $pf['percentual'])) : 0;
+?>
+<section class="painel-cabo revelar" aria-label="Rede do período">
+    <a class="pc-bloco pc-medidor" href="<?= View::e($linkBi('/comercial/faturamento')) ?>">
+        <svg class="medidor-corte" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="mc-trilho" cx="60" cy="60" r="52"/>
+            <circle class="mc-arco" cx="60" cy="60" r="52" pathLength="100" style="--p:<?= $pctFat ?>"/>
+            <circle class="mc-isolacao" cx="60" cy="60" r="42"/>
+            <g class="mc-fios">
+                <?php
+                $fiosMedidor = [[60, 60]];
+                foreach ([[6, 12], [12, 24]] as [$qt, $raio]) {
+                    for ($q = 0; $q < $qt; $q++) {
+                        $ang = 2 * M_PI * $q / $qt + ($qt === 12 ? M_PI / 12 : 0);
+                        $fiosMedidor[] = [60 + $raio * cos($ang), 60 + $raio * sin($ang)];
+                    }
+                }
+                foreach ($fiosMedidor as $q => [$fx, $fy]): ?><circle cx="<?= round($fx, 2) ?>" cy="<?= round($fy, 2) ?>" r="5.6" style="--i:<?= $q ?>"/><?php endforeach; ?>
+            </g>
+        </svg>
+        <div>
+            <span class="kpi-rotulo">Pedidos já faturados</span>
+            <strong class="pc-numero"><?= $pf['percentual'] !== null ? $contar($pf['percentual'], Formato::valor($pf['percentual']) . '%') : '—' ?></strong>
+            <small>do valor dos pedidos do período · saldo a faturar <b><?= $reais($pf['saldo']) ?></b></small>
+        </div>
     </a>
-</div>
+    <div class="pc-bloco pc-trajeto">
+        <span class="kpi-rotulo"><?= Icone::svg('cabo') ?> Cabo vendido</span>
+        <strong class="pc-numero"><?= $kmVendido !== null ? $contar($kmVendido, Formato::valor($kmVendido, 3) . ' km', 3) : '—' ?></strong>
+        <small><?= $tv['atual']['mt'] !== null ? Formato::valor($tv['atual']['mt'], 0) . ' m' : 'sem itens em metro' ?><?= $tv['atual']['kg'] !== null ? ' · ' . Formato::valor($tv['atual']['kg'], 0) . ' kg em itens por quilo (não somados)' : '' ?><?= $tv['atual']['sem_unidade'] > 0 ? ' · ' . $n($tv['atual']['sem_unidade']) . ' item(ns) sem unidade' : '' ?></small>
+        <?php if ($pctTerra !== null): ?>
+            <div class="trajeto" style="--p:<?= min(100, (float) $pctTerra) ?>%" aria-hidden="true"><i></i><span class="trajeto-faisca"></span></div>
+            <small class="trajeto-legenda"><b><?= Formato::valor($pctTerra) ?>%</b> de uma volta na Terra pela linha do Equador (<?= Formato::valor($voltaTerraKm, 0) ?> km)</small>
+        <?php endif; ?>
+    </div>
+    <div class="pc-bloco">
+        <span class="kpi-rotulo"><?= Icone::svg('caixa') ?> Cabo faturado</span>
+        <strong class="pc-numero"><?= $kmFaturado !== null ? $contar($kmFaturado, Formato::valor($kmFaturado, 3) . ' km', 3) : '—' ?></strong>
+        <small><?= $tf['atual']['mt'] !== null ? Formato::valor($tf['atual']['mt'], 0) . ' m' : 'sem itens em metro' ?><?= $tf['atual']['kg'] !== null ? ' · ' . Formato::valor($tf['atual']['kg'], 0) . ' kg em itens por quilo' : '' ?></small>
+        <div class="pc-notas">
+            <span class="kpi-rotulo"><?= Icone::svg('nota') ?> Notas fiscais</span>
+            <strong><?= $contar((string) $tf['atual']['docs'], $n($tf['atual']['docs']), 0) ?></strong>
+            <?= $tendencia((string) $tf['atual']['docs'], isset($tf['anterior']) ? (string) $tf['anterior']['docs'] : null) ?>
+        </div>
+    </div>
+</section>
 
 <?php if (!empty($coberturaNotas['de'])): ?>
     <p class="faixa-info revelar"><?= Icone::svg('info') ?> <span>Notas importadas: faturamento de <b><?= date('d/m/Y', strtotime($coberturaNotas['de'])) ?></b> a <b><?= date('d/m/Y', strtotime($coberturaNotas['ate'])) ?></b>. Fora dessas datas o faturamento aparece zerado porque não há notas importadas.</span></p>

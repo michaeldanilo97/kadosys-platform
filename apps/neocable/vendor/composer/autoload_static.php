@@ -46,6 +46,7 @@ class ComposerStaticInit7cd6a7df4f1f3ac9d51cd2d7554cfc55
         'Neo\\Controllers\\PrecoController' => __DIR__ . '/../..' . '/src/Controllers/PrecoController.php',
         'Neo\\Controllers\\ProdutoController' => __DIR__ . '/../..' . '/src/Controllers/ProdutoController.php',
         'Neo\\Controllers\\PropostaController' => __DIR__ . '/../..' . '/src/Controllers/PropostaController.php',
+        'Neo\\Controllers\\ResumoController' => __DIR__ . '/../..' . '/src/Controllers/ResumoController.php',
         'Neo\\Controllers\\TabelaPrecoController' => __DIR__ . '/../..' . '/src/Controllers/TabelaPrecoController.php',
         'Neo\\Controllers\\UsuarioController' => __DIR__ . '/../..' . '/src/Controllers/UsuarioController.php',
         'Neo\\Core\\Auth' => __DIR__ . '/../..' . '/src/Core/Auth.php',
@@ -92,6 +93,7 @@ class ComposerStaticInit7cd6a7df4f1f3ac9d51cd2d7554cfc55
         'Neo\\Models\\Proposta' => __DIR__ . '/../..' . '/src/Models/Proposta.php',
         'Neo\\Models\\RegraIndicador' => __DIR__ . '/../..' . '/src/Models/RegraIndicador.php',
         'Neo\\Models\\ResumoGerencial' => __DIR__ . '/../..' . '/src/Models/ResumoGerencial.php',
+        'Neo\\Models\\ResumoSemanal' => __DIR__ . '/../..' . '/src/Models/ResumoSemanal.php',
         'Neo\\Models\\TabelaPreco' => __DIR__ . '/../..' . '/src/Models/TabelaPreco.php',
         'Neo\\Models\\Usuario' => __DIR__ . '/../..' . '/src/Models/Usuario.php',
     );

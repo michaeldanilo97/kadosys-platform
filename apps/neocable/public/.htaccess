@@ -7,3 +7,11 @@ RewriteRule ^ - [L]
 
 # Qualquer outra rota vai para o front controller.
 RewriteRule ^ index.php [L]
+
+# App instalavel (PWA): tipo do manifesto e service worker sempre atualizado.
+AddType application/manifest+json .webmanifest
+<IfModule mod_headers.c>
+    <Files "sw.js">
+        Header set Cache-Control "no-cache"
+    </Files>
+</IfModule>

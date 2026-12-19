@@ -21,6 +21,7 @@ return array(
     'Neo\\Controllers\\PrecoController' => $baseDir . '/src/Controllers/PrecoController.php',
     'Neo\\Controllers\\ProdutoController' => $baseDir . '/src/Controllers/ProdutoController.php',
     'Neo\\Controllers\\PropostaController' => $baseDir . '/src/Controllers/PropostaController.php',
+    'Neo\\Controllers\\ResumoController' => $baseDir . '/src/Controllers/ResumoController.php',
     'Neo\\Controllers\\TabelaPrecoController' => $baseDir . '/src/Controllers/TabelaPrecoController.php',
     'Neo\\Controllers\\UsuarioController' => $baseDir . '/src/Controllers/UsuarioController.php',
     'Neo\\Core\\Auth' => $baseDir . '/src/Core/Auth.php',
@@ -67,6 +68,7 @@ return array(
     'Neo\\Models\\Proposta' => $baseDir . '/src/Models/Proposta.php',
     'Neo\\Models\\RegraIndicador' => $baseDir . '/src/Models/RegraIndicador.php',
     'Neo\\Models\\ResumoGerencial' => $baseDir . '/src/Models/ResumoGerencial.php',
+    'Neo\\Models\\ResumoSemanal' => $baseDir . '/src/Models/ResumoSemanal.php',
     'Neo\\Models\\TabelaPreco' => $baseDir . '/src/Models/TabelaPreco.php',
     'Neo\\Models\\Usuario' => $baseDir . '/src/Models/Usuario.php',
 );

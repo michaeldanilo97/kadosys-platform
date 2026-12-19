@@ -17,6 +17,30 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 244 - 2026-12-19
+
+NeoCable - Dashboard com tema de cabos, app instalavel (PWA) e resumo
+semanal por e-mail.
+
+- Dashboard: cabos energizados com pulsos no topo, cartoes estilo HUD,
+  novo painel "Rede do periodo" (medidor em corte de cabo com o % dos
+  pedidos ja faturados, metros vendidos/faturados em km e comparacao com
+  uma volta na Terra pela linha do Equador - 40.075 km), divisores de
+  secao em forma de cabo, pulso de corrente nas linhas do grafico e barras
+  com aparencia de cabo. Numeros continuam os exatos do banco.
+- App instalavel: manifest, icones, service worker (so arquivos estaticos
+  em cache; paginas sempre pela rede, nada de dados no aparelho) e tela
+  "Sem conexao". Botao "Instalar app" no cabecalho quando o navegador
+  oferece; atalhos Consultar preco, Nova proposta e Dashboard.
+- Resumo semanal (Administracao > Resumo semanal, so gestor): vendas e
+  faturamento da semana fechada (seg-dom) x semana anterior, maiores
+  quedas de volume por familia, propostas criadas na semana e com
+  validade em vigor, dolar e noticias. Liga/desliga, destinatarios,
+  previa, "enviar teste para mim" e "enviar para todos".
+- Envio automatico: criar no cPanel > Cron Jobs (ex.: segunda 7h):
+  php /CAMINHO/apps/neocable/bin/resumo-semanal.php
+  (o caminho exato aparece na tela do resumo). Nao repete a mesma semana.
+
 ## Ajuste 243 - 2026-12-19
 
 NeoCable - Tela de login: tipos de cabo e homologacoes.

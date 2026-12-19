@@ -99,6 +99,7 @@ final class Grafico
         $areas = '';
         $linhas = '';
         $marcas = '';
+        $pulsos = '';
         $dicas = [];
 
         foreach ($series as $k => $s) {
@@ -124,6 +125,11 @@ final class Grafico
             }
 
             $linhas .= '<polyline class="linha ' . $s['classe'] . ($tracejada ? ' tracejada' : ' desenhar') . '" style="--ordem:' . $k . '"' . ($tracejada ? '' : ' pathLength="1"') . ' points="' . implode(' ', $pontos) . '"/>';
+
+            if (!$tracejada) {
+                // pulso de corrente percorrendo a linha (so desenho)
+                $pulsos .= '<polyline class="pulso ' . $s['classe'] . '" style="--ordem:' . $k . '" pathLength="100" points="' . implode(' ', $pontos) . '" aria-hidden="true"/>';
+            }
         }
 
         // faixas invisiveis por mes: cursor e dica ao passar o mouse
@@ -136,7 +142,7 @@ final class Grafico
         }
 
         $svg = $abertura . ($defs !== '' ? '<defs>' . $defs . '</defs>' : '') . $svg . $areas
-            . '<line class="cursor" x1="0" x2="0" y1="' . $mt . '" y2="' . ($h - $mb) . '"/>' . $linhas . $marcas . $alvos;
+            . '<line class="cursor" x1="0" x2="0" y1="' . $mt . '" y2="' . ($h - $mb) . '"/>' . $linhas . $pulsos . $marcas . $alvos;
 
         $legenda = '';
 
