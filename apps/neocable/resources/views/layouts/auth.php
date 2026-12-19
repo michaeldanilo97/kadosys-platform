@@ -15,39 +15,29 @@
             <h1>Inteligência comercial que corre por <em data-palavras='["seus dados reais","seus preços","seu faturamento","seus clientes","suas propostas"]'>seus dados reais</em><span class="auth-cursor" aria-hidden="true"></span></h1>
             <p>Vendas, faturamento, tabelas de preço e clientes da NeoCable em um só lugar, com cada número rastreável até a importação.</p>
 
-            <div class="corte" data-corte aria-hidden="true">
-                <svg viewBox="0 0 220 220">
-                    <defs>
-                        <radialGradient id="corte-cobre" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#FDE68A"/><stop offset=".45" stop-color="#F59E0B"/><stop offset="1" stop-color="#B45309"/></radialGradient>
-                        <radialGradient id="corte-aluminio" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#F8FAFC"/><stop offset=".55" stop-color="#CBD5E1"/><stop offset="1" stop-color="#64748B"/></radialGradient>
-                        <linearGradient id="corte-capa" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0EA5E9"/><stop offset="1" stop-color="#0D9488"/></linearGradient>
-                    </defs>
-                    <circle class="corte-energia" cx="110" cy="110" r="104"/>
-                    <circle cx="110" cy="110" r="92" fill="url(#corte-capa)"/>
-                    <circle cx="110" cy="110" r="80" fill="#0B1424"/>
-                    <circle cx="110" cy="110" r="74" fill="#14B8A6" opacity=".22"/>
-                    <circle cx="110" cy="110" r="66" fill="#0B1424"/>
-                    <g class="corte-fios">
-                        <?php
-                        // 19 fios (1 + 6 + 12): condutor encordoado classe 2.
-                        $fios = [[110, 110]];
-                        foreach ([[6, 22], [12, 44]] as [$n, $r]) {
-                            for ($i = 0; $i < $n; $i++) {
-                                $a = 2 * M_PI * $i / $n + ($n === 12 ? M_PI / 12 : 0);
-                                $fios[] = [110 + $r * cos($a), 110 + $r * sin($a)];
-                            }
-                        }
-                        foreach ($fios as $k => [$x, $y]):
-                        ?><circle cx="<?= round($x, 2) ?>" cy="<?= round($y, 2) ?>" r="10.6" fill="url(#corte-<?= $k % 3 === 0 ? 'aluminio' : 'cobre' ?>)" style="--i:<?= $k ?>"/><?php endforeach; ?>
-                    </g>
-                </svg>
-                <ul class="corte-legenda">
-                    <li><b>Condutor</b> encordoado</li>
-                    <li><b>Isolação</b> XLPE</li>
-                    <li><b>Cobertura</b> NeoCable</li>
-                </ul>
-            </div>
+            <?php require __DIR__ . '/../partes/corte-cabo.php'; ?>
         </div>
+
+        <?php
+        // concessionarias em que a NeoCable e homologada (logos em public/assets/img/homologacoes)
+        $homologacoes = ['cemig' => 'Cemig', 'neoenergia' => 'Neoenergia', 'equatorial' => 'Grupo Equatorial Energia', 'cpfl' => 'CPFL Energia', 'energisa' => 'Grupo Energisa',
+            'copel' => 'Copel', 'celesc' => 'Celesc Distribuição', 'edp' => 'EDP', 'roraima' => 'Roraima Energia', 'amazonas' => 'Amazonas Energia'];
+        $imgHomolog = ($config['base_path'] ?? '') . '/assets/img/homologacoes/';
+        ?>
+        <section class="homologacoes" aria-label="Homologações">
+            <span class="homolog-titulo"><span class="auth-pulso"></span> Homologada nas principais concessionárias</span>
+            <div class="homolog-trilho">
+                <div class="homolog-fita">
+                    <?php foreach ([false, true] as $copia): ?>
+                        <ul<?= $copia ? ' aria-hidden="true"' : '' ?>>
+                            <?php foreach ($homologacoes as $arq => $nome): ?>
+                                <li><img src="<?= \Neo\Core\View::e($imgHomolog . $arq . '.png') ?>" alt="<?= $copia ? '' : \Neo\Core\View::e($nome) ?>" loading="lazy" decoding="async"></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </section>
 
         <span class="rodape">NeoCable Intelligence &middot; acesso restrito &middot; <?= date('Y') ?></span>
     </section>
