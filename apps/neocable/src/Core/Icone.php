@@ -18,6 +18,7 @@ final class Icone
         'cabo' => '<path d="M3 12c3-6 6 6 9 0s6 6 9 0"/><circle cx="3" cy="12" r="1.5"/><circle cx="21" cy="12" r="1.5"/>',
         'tabela' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
         'upload' => '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
+        'instalar' => '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 16v4h16v-4"/>',
         'alerta' => '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
         'relogio' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'caminhao' => '<path d="M2 6h11v10H2zM13 10h5l3 3v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',

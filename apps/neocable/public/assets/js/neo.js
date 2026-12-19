@@ -1079,3 +1079,38 @@ document.addEventListener('DOMContentLoaded', () => {
     noticias();
     setInterval(noticias, 30 * 60000);
 });
+
+// App instalavel (PWA): service worker, botao "Instalar app" e atalho de consulta de preco.
+(() => {
+    const manifesto = document.querySelector('link[rel="manifest"]');
+    if (manifesto && 'serviceWorker' in navigator && window.isSecureContext) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register(new URL('sw.js', manifesto.href).href).catch(() => {});
+        });
+    }
+
+    const botao = document.querySelector('[data-instalar]');
+    let pedido = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        pedido = e;
+        if (botao) botao.hidden = false;
+    });
+    botao?.addEventListener('click', async () => {
+        if (!pedido) return;
+        pedido.prompt();
+        await pedido.userChoice.catch(() => null);
+        pedido = null;
+        botao.hidden = true;
+    });
+    window.addEventListener('appinstalled', () => { if (botao) botao.hidden = true; });
+
+    // atalho "Consultar preco" do app: abre direto na pesquisa do cabecalho
+    if (new URLSearchParams(location.search).has('preco')) {
+        const entrada = document.querySelector('[data-busca-entrada]:not([disabled])');
+        if (entrada) {
+            entrada.scrollIntoView({ block: 'center' });
+            entrada.focus();
+        }
+    }
+})();

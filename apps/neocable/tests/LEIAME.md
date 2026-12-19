@@ -42,6 +42,7 @@ NEO_TESTE_DB=kadosys1_neo_teste NEO_TESTE_USUARIO=usuario NEO_TESTE_SENHA=senha 
 | Propostas | `07_propostas`: tabela vigente, preço final com desconto e frete compostos (4 casas) e total (2 casas), edição na mesma tabela, validações, cada usuário vê só as suas |
 | Planilha Excel | `08_planilha_excel`: arquivo com abas FATURAMENTO e RELATÓRIO DE VENDAS, números e datas gravados como número no Excel (valor exato, sem arredondar), cabeçalhos "Nome do Cliente." e "Preço Sem IPI", NOP em texto |
 | Notícias do segmento | `09_noticias`: leitura do RSS (manchete, fonte, link, data), links não http ignorados, entidade externa não é lida |
+| Resumo semanal | `10_resumo_semanal`: semana fechada (seg-dom), vendas x semana anterior, quedas por família na mesma unidade, propostas da semana e em vigor, destinatários, cron desligado e sem repetir a semana |
 
 ## Conferência com os arquivos reais
 

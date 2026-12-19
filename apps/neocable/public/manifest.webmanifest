@@ -1,0 +1,23 @@
+{
+    "name": "NeoCable Intelligence",
+    "short_name": "NeoCable",
+    "description": "Inteligência comercial da NeoCable: vendas, faturamento, tabelas de preço e propostas.",
+    "lang": "pt-BR",
+    "id": "./painel",
+    "start_url": "./painel",
+    "scope": "./",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#0B1424",
+    "theme_color": "#0D9488",
+    "icons": [
+        { "src": "assets/img/app/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "assets/img/app/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "assets/img/app/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ],
+    "shortcuts": [
+        { "name": "Consultar preço", "short_name": "Preço", "description": "Pesquisar preço da tabela vigente pelo código", "url": "./painel?preco=1", "icons": [{ "src": "assets/img/app/icone-192.png", "sizes": "192x192" }] },
+        { "name": "Nova proposta", "short_name": "Proposta", "url": "./comercial/propostas/nova", "icons": [{ "src": "assets/img/app/icone-192.png", "sizes": "192x192" }] },
+        { "name": "Dashboard gerencial", "short_name": "Dashboard", "url": "./comercial/dashboard", "icons": [{ "src": "assets/img/app/icone-192.png", "sizes": "192x192" }] }
+    ]
+}

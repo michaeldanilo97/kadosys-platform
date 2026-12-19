@@ -57,6 +57,7 @@ if ($podePreco) {
                 <h4>Administração</h4>
                 <?= $link('usuarios', '/usuarios', 'usuarios', 'Usuários e permissões') ?>
                 <?= $link('log', '/log', 'log', 'Log de operações') ?>
+                <?= $link('resumo', '/resumo-semanal', 'nota', 'Resumo semanal') ?>
             </nav>
         <?php endif; ?>
 
@@ -92,6 +93,9 @@ if ($podePreco) {
                 </div>
             <?php endif; ?>
             <div class="acoes">
+                <button type="button" class="botao-icone botao-instalar" data-instalar hidden aria-label="Instalar o app no aparelho" title="Instalar o app (ícone na tela inicial)">
+                    <?= Icone::svg('instalar') ?><span>Instalar app</span>
+                </button>
                 <button type="button" class="botao-icone" data-tela-cheia aria-label="Tela cheia" title="Tela cheia (F11)">
                     <span class="so-normal"><?= Icone::svg('expandir') ?></span><span class="so-cheia"><?= Icone::svg('reduzir') ?></span>
                 </button>

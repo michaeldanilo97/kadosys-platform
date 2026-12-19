@@ -25,6 +25,7 @@ use Neo\Controllers\ProdutoController;
 use Neo\Controllers\InstalacaoController;
 use Neo\Controllers\PainelController;
 use Neo\Controllers\PerfilController;
+use Neo\Controllers\ResumoController;
 use Neo\Controllers\UsuarioController;
 use Neo\Core\Menu;
 use Neo\Core\Middleware\AuthMiddleware;
@@ -150,6 +151,9 @@ $router->post('/usuarios', [UsuarioController::class, 'criar'], [AuthMiddleware:
 $router->get('/usuarios/{id}', [UsuarioController::class, 'editar'], [AuthMiddleware::class, 'gestor']);
 $router->post('/usuarios/{id}', [UsuarioController::class, 'atualizar'], [AuthMiddleware::class, 'gestor']);
 $router->get('/log', [UsuarioController::class, 'log'], [AuthMiddleware::class, 'gestor']);
+$router->get('/resumo-semanal', [ResumoController::class, 'mostrar'], [AuthMiddleware::class, 'gestor']);
+$router->post('/resumo-semanal', [ResumoController::class, 'salvar'], [AuthMiddleware::class, 'gestor']);
+$router->post('/resumo-semanal/enviar', [ResumoController::class, 'enviar'], [AuthMiddleware::class, 'gestor']);
 
 // --- Propostas comerciais e pesquisa de preco do cabecalho ---------------
 // (a consulta de preco vale para quem consulta tabelas OU monta propostas)
