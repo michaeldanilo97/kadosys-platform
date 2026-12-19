@@ -250,8 +250,9 @@ body.pagina-auth {
 .lateral .rodape-menu { margin-top: auto; border-top: 1px solid var(--borda); padding-top: 1rem; }
 
 .principal { min-width: 0; display: flex; flex-direction: column; }
+.topo-fixo { position: sticky; top: 0; z-index: 5; }
 .topo {
-    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 1rem; padding: 1rem 2rem;
+    position: relative; display: flex; align-items: center; gap: 1rem; padding: 1rem 2rem;
     background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--borda);
 }
 .topo h1 { font-size: 1.15rem; margin: 0; letter-spacing: -0.01em; }
@@ -911,3 +912,43 @@ small.aviso-erro { color: var(--cobre, #c2571a); }
 @media (prefers-reduced-motion: reduce) {
     .auth-aurora, .corte-energia, .corte-fios, .corte-fios circle, .auth-borda, .auth-visual h1 em, .auth-cursor, .auth-pulso { animation: none !important; }
 }
+
+/* Faixa do mercado: dolar ao vivo + noticias do segmento rolando */
+.faixa-mercado {
+    display: flex; align-items: stretch; height: 34px; font-size: 0.8rem; overflow: hidden;
+    background: color-mix(in srgb, var(--superficie) 82%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--borda);
+}
+.mercado-dolar {
+    flex: none; display: flex; align-items: center; gap: 0.45rem; padding: 0 1rem 0 2rem; white-space: nowrap; position: relative; z-index: 1;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--superficie) 96%, transparent) 80%, transparent);
+    border-right: 1px solid var(--borda);
+}
+.mercado-rotulo { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.12em; color: var(--texto-3); padding: 0.1rem 0.4rem; border-radius: 5px; background: var(--superficie-2); border: 1px solid var(--borda); }
+.mercado-dolar strong { font-variant-numeric: tabular-nums; font-size: 0.86rem; border-radius: 5px; padding: 0 0.2rem; transition: background-color 0.6s; }
+.mercado-dolar strong.subiu { background: color-mix(in srgb, var(--sucesso) 28%, transparent); }
+.mercado-dolar strong.caiu { background: color-mix(in srgb, var(--perigo) 28%, transparent); }
+.mercado-var { font-weight: 700; font-variant-numeric: tabular-nums; }
+.mercado-var.alta { color: var(--sucesso); }
+.mercado-var.baixa { color: var(--perigo); }
+.mercado-dolar small { color: var(--texto-3); font-size: 0.7rem; }
+.mercado-dolar::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sucesso); box-shadow: 0 0 0 0 color-mix(in srgb, var(--sucesso) 60%, transparent); animation: pulsar-dolar 2s infinite; }
+.mercado-dolar.offline::after { background: var(--texto-3); animation: none; }
+@keyframes pulsar-dolar { 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.noticias-trilho { flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: center; -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 96%, transparent); mask-image: linear-gradient(90deg, transparent, #000 3%, #000 96%, transparent); }
+.noticias-fita { display: flex; align-items: center; gap: 2.2rem; padding-left: 1.2rem; white-space: nowrap; will-change: transform; }
+.noticias-fita.rolando { animation: rolar var(--duracao, 120s) linear infinite; }
+.noticias-trilho:hover .noticias-fita.rolando, .noticias-trilho:focus-within .noticias-fita.rolando { animation-play-state: paused; }
+@keyframes rolar { to { transform: translateX(-50%); } }
+.noticia { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--texto-2); text-decoration: none; }
+.noticia:hover { color: var(--texto); text-decoration: none; }
+.noticia:hover b { text-decoration: underline; }
+.noticia b { font-weight: 600; color: var(--texto); }
+.noticia small { color: var(--texto-3); font-size: 0.72rem; }
+.noticia-tag { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 0.1rem 0.45rem; border-radius: 999px; border: 1px solid; }
+.noticia-tag.metais { color: var(--cobre); border-color: color-mix(in srgb, var(--cobre) 40%, transparent); background: color-mix(in srgb, var(--cobre) 10%, transparent); }
+.noticia-tag.eletrico { color: var(--primaria-2); border-color: color-mix(in srgb, var(--primaria-2) 40%, transparent); background: color-mix(in srgb, var(--primaria-2) 10%, transparent); }
+.noticia-tag.cabos { color: var(--primaria); border-color: color-mix(in srgb, var(--primaria) 40%, transparent); background: color-mix(in srgb, var(--primaria) 10%, transparent); }
+.noticia-tag.economia { color: var(--texto-2); border-color: var(--borda-forte); background: var(--superficie-2); }
+.noticia-vazia { color: var(--texto-3); }
+@media (max-width: 980px) { .mercado-dolar { padding-left: 1rem; } .mercado-dolar small { display: none; } }
+@media (prefers-reduced-motion: reduce) { .noticias-fita.rolando { animation: none; } .noticias-trilho { overflow-x: auto; } }

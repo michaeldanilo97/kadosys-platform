@@ -47,6 +47,7 @@ $router->post('/instalacao', [InstalacaoController::class, 'instalar']);
 
 // Painel
 $router->get('/painel', [PainelController::class, 'index'], [AuthMiddleware::class]);
+$router->get('/noticias', [PainelController::class, 'noticias'], [AuthMiddleware::class]);
 $router->get('/perfil', [PerfilController::class, 'mostrar'], [AuthMiddleware::class]);
 $router->post('/perfil/senha', [PerfilController::class, 'trocarSenha'], [AuthMiddleware::class]);
 

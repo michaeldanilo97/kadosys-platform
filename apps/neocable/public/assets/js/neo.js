@@ -953,3 +953,116 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 });
+
+// Faixa do mercado: dolar comercial ao vivo (AwesomeAPI, a cada minuto) e
+// noticias do segmento rolando (servidor busca e guarda por 30 min).
+document.addEventListener('DOMContentLoaded', () => {
+    const faixa = document.querySelector('[data-faixa-mercado]');
+    if (!faixa) return;
+
+    // Dolar
+    const caixa = faixa.querySelector('[data-dolar]');
+    const valor = faixa.querySelector('[data-dolar-valor]');
+    const variacao = faixa.querySelector('[data-dolar-var]');
+    const hora = faixa.querySelector('[data-dolar-hora]');
+    let anterior = null;
+    const br = (texto, casas) => {
+        const [i, f = ''] = String(texto).split('.');
+        return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (casas ? ',' + (f + '0000').slice(0, casas) : '');
+    };
+    const dolar = async () => {
+        if (document.hidden) return;
+        try {
+            const r = await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL', { cache: 'no-store' });
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const d = (await r.json()).USDBRL;
+            if (!d || !/^\d+(\.\d+)?$/.test(String(d.bid))) throw new Error('resposta inesperada');
+            valor.textContent = 'R$ ' + br(d.bid, 4);
+            if (anterior !== null && d.bid !== anterior) {
+                const cls = Number(d.bid) > Number(anterior) ? 'subiu' : 'caiu';
+                valor.classList.remove('subiu', 'caiu');
+                void valor.offsetWidth;
+                valor.classList.add(cls);
+                setTimeout(() => valor.classList.remove(cls), 1500);
+            }
+            anterior = d.bid;
+            const pct = String(d.pctChange || '0');
+            const n = Number(pct);
+            variacao.textContent = (n > 0 ? '▲ +' : n < 0 ? '▼ ' : '') + pct.replace('.', ',') + '%';
+            variacao.className = 'mercado-var ' + (n > 0 ? 'alta' : n < 0 ? 'baixa' : '');
+            const quando = d.timestamp ? new Date(Number(d.timestamp) * 1000) : new Date();
+            hora.textContent = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            caixa.classList.remove('offline');
+            caixa.title = 'Dólar comercial (compra) R$ ' + br(d.bid, 4) + ' · variação no dia ' + pct.replace('.', ',') + '% · máx. R$ ' + br(d.high, 4) + ' · mín. R$ ' + br(d.low, 4) + ' · fonte AwesomeAPI, atualiza a cada minuto';
+        } catch (e) {
+            caixa.classList.add('offline');
+            caixa.title = 'Cotação do dólar indisponível agora; tentando de novo em 1 minuto.';
+        }
+    };
+    dolar();
+    setInterval(dolar, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) dolar(); });
+
+    // Noticias
+    const trilho = faixa.querySelector('[data-noticias-trilho]');
+    const fita = faixa.querySelector('[data-noticias-fita]');
+    const relativo = (seg) => {
+        const m = Math.round((Date.now() / 1000 - seg) / 60);
+        if (!seg || m < 0) return '';
+        if (m < 60) return 'há ' + Math.max(m, 1) + ' min';
+        const h = Math.round(m / 60);
+        return h < 24 ? 'há ' + h + ' h' : 'há ' + Math.round(h / 24) + ' d';
+    };
+    const item = (n) => {
+        const a = document.createElement('a');
+        a.className = 'noticia';
+        a.href = /^https?:\/\//i.test(n.link) ? n.link : '#';
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        const tag = document.createElement('span');
+        tag.className = 'noticia-tag ' + String(n.assunto || '').replace(/[^a-z]/g, '');
+        tag.textContent = n.rotulo || '';
+        const b = document.createElement('b');
+        b.textContent = n.titulo;
+        const s = document.createElement('small');
+        s.textContent = [n.fonte, relativo(n.data)].filter(Boolean).join(' · ');
+        a.append(tag, b, s);
+        return a;
+    };
+    const noticias = async () => {
+        try {
+            const r = await fetch(faixa.dataset.noticias, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const j = await r.json();
+            const itens = Array.isArray(j.itens) ? j.itens : [];
+            fita.classList.remove('rolando');
+            fita.replaceChildren();
+            if (!itens.length) {
+                const v = document.createElement('span');
+                v.className = 'noticia-vazia';
+                v.textContent = 'Sem notícias do segmento no momento.';
+                fita.append(v);
+                return;
+            }
+            // duas copias seguidas: a animacao vai ate -50% e recomeca sem salto
+            for (let c = 0; c < 2; c++) itens.forEach((n) => {
+                const el = item(n);
+                if (c === 1) { el.setAttribute('aria-hidden', 'true'); el.tabIndex = -1; }
+                fita.append(el);
+            });
+            requestAnimationFrame(() => {
+                const metade = fita.scrollWidth / 2;
+                fita.style.setProperty('--duracao', Math.max(40, Math.round(metade / 45)) + 's');
+                if (metade > trilho.clientWidth) fita.classList.add('rolando');
+            });
+        } catch (e) {
+            fita.replaceChildren();
+            const v = document.createElement('span');
+            v.className = 'noticia-vazia';
+            v.textContent = 'Notícias indisponíveis agora.';
+            fita.append(v);
+        }
+    };
+    noticias();
+    setInterval(noticias, 30 * 60000);
+});

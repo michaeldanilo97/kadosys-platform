@@ -6,6 +6,7 @@ namespace Neo\Controllers;
 
 use Neo\Core\Controller;
 use Neo\Core\Menu;
+use Neo\Core\Noticias;
 use Neo\Core\Router;
 
 final class PainelController extends Controller
@@ -26,6 +27,20 @@ final class PainelController extends Controller
         }
 
         $this->pagina('modulos.em-construcao', $item['rotulo'], $chave, ['item' => $item]);
+    }
+
+    /** Noticias do segmento para a faixa do cabecalho (JSON, cache de 30 min no servidor). */
+    public function noticias(): void
+    {
+        $dados = Noticias::ultimas();
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: private, max-age=300');
+        echo json_encode([
+            'atualizado' => $dados['atualizado'],
+            'itens' => array_map(static fn (array $n): array => [
+                'assunto' => $n['assunto'], 'rotulo' => $n['rotulo'], 'titulo' => $n['titulo'], 'fonte' => $n['fonte'], 'link' => $n['link'], 'data' => $n['data'],
+            ], array_slice($dados['itens'], 0, 24)),
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     public function logistica(): void

@@ -44,6 +44,7 @@ return array(
     'Neo\\Core\\Middleware\\GuestMiddleware' => $baseDir . '/src/Core/Middleware/GuestMiddleware.php',
     'Neo\\Core\\Middleware\\PermissaoMiddleware' => $baseDir . '/src/Core/Middleware/PermissaoMiddleware.php',
     'Neo\\Core\\Migrador' => $baseDir . '/src/Core/Migrador.php',
+    'Neo\\Core\\Noticias' => $baseDir . '/src/Core/Noticias.php',
     'Neo\\Core\\Permissoes' => $baseDir . '/src/Core/Permissoes.php',
     'Neo\\Core\\Planilha' => $baseDir . '/src/Core/Planilha.php',
     'Neo\\Core\\PreviaImportacao' => $baseDir . '/src/Core/PreviaImportacao.php',

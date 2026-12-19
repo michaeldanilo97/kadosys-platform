@@ -69,6 +69,7 @@ class ComposerStaticInit7cd6a7df4f1f3ac9d51cd2d7554cfc55
         'Neo\\Core\\Middleware\\GuestMiddleware' => __DIR__ . '/../..' . '/src/Core/Middleware/GuestMiddleware.php',
         'Neo\\Core\\Middleware\\PermissaoMiddleware' => __DIR__ . '/../..' . '/src/Core/Middleware/PermissaoMiddleware.php',
         'Neo\\Core\\Migrador' => __DIR__ . '/../..' . '/src/Core/Migrador.php',
+        'Neo\\Core\\Noticias' => __DIR__ . '/../..' . '/src/Core/Noticias.php',
         'Neo\\Core\\Permissoes' => __DIR__ . '/../..' . '/src/Core/Permissoes.php',
         'Neo\\Core\\Planilha' => __DIR__ . '/../..' . '/src/Core/Planilha.php',
         'Neo\\Core\\PreviaImportacao' => __DIR__ . '/../..' . '/src/Core/PreviaImportacao.php',

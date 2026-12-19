@@ -17,6 +17,19 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 241 - 2026-12-19
+
+NeoCable - Faixa do mercado no cabecalho: dolar ao vivo e noticias do segmento.
+
+- Dolar comercial (AwesomeAPI) atualizado a cada minuto, com variacao do
+  dia e destaque verde/vermelho quando muda.
+- Noticias rolando (Google Noticias, ultimos 7 dias): Metais (aluminio e
+  cobre), Setor eletrico, Cabos e Economia. O servidor guarda 30 min em
+  storage/cache; passar o mouse pausa; clique abre a noticia.
+- Aluminio fica para quando a fonte for escolhida.
+
+---
+
 ## Ajuste 240 - 2026-12-19
 
 NeoCable - Nova tela de login (e recuperar senha, nova senha, paginas de erro).
