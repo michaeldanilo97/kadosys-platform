@@ -39,6 +39,7 @@ final class PainelController extends Controller
             'modulos' => Menu::doUsuario($usuario),
             'mes' => $mes,
             'ultimaImportacao' => $ultimaImportacao,
+            'tutorialAuto' => !\Neo\Models\Usuario::viuTutorial($usuario->id),
         ]);
     }
 

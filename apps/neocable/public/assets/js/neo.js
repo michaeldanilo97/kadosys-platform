@@ -1189,3 +1189,502 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 })();
+
+// ---------------------------------------------------------------------------
+// Neozin: assistente (chat) e tutorial do sistema
+// ---------------------------------------------------------------------------
+(() => {
+    const raiz = document.querySelector('[data-neozin]');
+    if (!raiz) return;
+
+    const calmo = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const base = raiz.dataset.base || '';
+    const nome = raiz.dataset.nome || '';
+    const chaveHist = 'neozin-hist-' + raiz.dataset.usuario;
+    const botao = raiz.querySelector('[data-neozin-abrir]');
+    const painel = raiz.querySelector('[data-neozin-painel]');
+    const lista = raiz.querySelector('[data-neozin-mensagens]');
+    const chips = raiz.querySelector('[data-neozin-sugestoes]');
+    const form = raiz.querySelector('[data-neozin-form]');
+    const entrada = raiz.querySelector('[data-neozin-entrada]');
+    const roboBotao = botao.querySelector('.neozin-robo');
+    const csrf = () => (form.querySelector('[name="_csrf_token"]') || {}).value || '';
+    let sugestoesIniciais = [];
+    try { sugestoesIniciais = JSON.parse(raiz.dataset.sugestoes || '[]'); } catch (e) { sugestoesIniciais = []; }
+
+    let historico = [];
+    try { historico = JSON.parse(sessionStorage.getItem(chaveHist) || '[]'); } catch (e) { historico = []; }
+    let ultimaPergunta = '';
+    let ocupado = false;
+
+    const salvar = () => {
+        historico = historico.slice(-30);
+        try { sessionStorage.setItem(chaveHist, JSON.stringify(historico)); } catch (e) { /* cheio */ }
+    };
+
+    const robo = (classe) => {
+        const svg = roboBotao.cloneNode(true);
+        svg.setAttribute('class', 'neozin-robo ' + classe);
+        return svg;
+    };
+
+    const estado = (classe, ms) => {
+        roboBotao.classList.add(classe);
+        if (ms) setTimeout(() => roboBotao.classList.remove(classe), ms);
+    };
+
+    // "texto com **negrito**" -> nos seguros (sem innerHTML)
+    const comNegrito = (alvo, texto) => {
+        String(texto).split('**').forEach((parte, i) => {
+            if (parte === '') return;
+            if (i % 2 === 1) {
+                const b = document.createElement('strong');
+                b.textContent = parte;
+                alvo.append(b);
+            } else {
+                alvo.append(document.createTextNode(parte));
+            }
+        });
+    };
+
+    // conta ate o valor final (o texto final e sempre o exato do servidor)
+    const contar = (el, final) => {
+        el.textContent = final;
+        if (calmo) return;
+        const m = final.match(/-?\d{1,3}(?:\.\d{3})*(?:,\d+)?|-?\d+(?:,\d+)?/);
+        if (!m) return;
+        const casas = (m[0].split(',')[1] || '').length;
+        const alvo = parseFloat(m[0].replace(/\./g, '').replace(',', '.'));
+        if (!isFinite(alvo) || alvo === 0) return;
+        const fmt = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+        const ini = performance.now();
+        const dur = 700;
+        const passo = (agora) => {
+            const p = Math.min(1, (agora - ini) / dur);
+            if (p >= 1) { el.textContent = final; return; }
+            const v = alvo * (1 - Math.pow(1 - p, 3));
+            el.textContent = final.replace(m[0], fmt.format(v));
+            requestAnimationFrame(passo);
+        };
+        requestAnimationFrame(passo);
+    };
+
+    const rolar = () => { lista.scrollTop = lista.scrollHeight; };
+
+    const mensagem = (quem) => {
+        const linha = document.createElement('div');
+        linha.className = 'nz-msg ' + quem;
+        const bolha = document.createElement('div');
+        bolha.className = 'nz-bolha';
+        if (quem === 'ele') {
+            const foto = document.createElement('span');
+            foto.className = 'nz-foto';
+            foto.append(robo('nz-mini'));
+            linha.append(foto);
+        }
+        linha.append(bolha);
+        lista.append(linha);
+        return bolha;
+    };
+
+    const bloco = (b, animar) => {
+        switch (b.tipo) {
+            case 'texto': {
+                const p = document.createElement('p');
+                comNegrito(p, b.texto);
+                return p;
+            }
+            case 'aviso': {
+                const p = document.createElement('p');
+                p.className = 'nz-aviso';
+                comNegrito(p, b.texto);
+                return p;
+            }
+            case 'numeros': {
+                const g = document.createElement('div');
+                g.className = 'nz-numeros';
+                (b.itens || []).forEach((i) => {
+                    const c = document.createElement('div');
+                    c.className = 'nz-numero';
+                    const r = document.createElement('small');
+                    r.textContent = i.rotulo;
+                    const v = document.createElement('b');
+                    if (animar) contar(v, i.valor); else v.textContent = i.valor;
+                    c.append(r, v);
+                    if (i.extra) {
+                        const e = document.createElement('em');
+                        e.textContent = i.extra;
+                        c.append(e);
+                    }
+                    if (i.variacao) {
+                        const e = document.createElement('em');
+                        e.className = i.tendencia || '';
+                        e.textContent = (i.tendencia === 'alta' ? '▲ ' : i.tendencia === 'baixa' ? '▼ ' : '') + i.variacao;
+                        c.append(e);
+                    }
+                    g.append(c);
+                });
+                return g;
+            }
+            case 'tabela': {
+                const caixa = document.createElement('div');
+                caixa.className = 'nz-tabela-caixa';
+                const t = document.createElement('table');
+                t.className = 'nz-tabela' + (b.tom ? ' tom-' + b.tom : '');
+                const cab = t.createTHead().insertRow();
+                (b.colunas || []).forEach((c) => { const th = document.createElement('th'); th.textContent = c; cab.append(th); });
+                const corpo = t.createTBody();
+                (b.linhas || []).forEach((l, i) => {
+                    const tr = corpo.insertRow();
+                    if (b.destaque === i) tr.className = 'destaque';
+                    l.forEach((v) => { const td = tr.insertCell(); td.textContent = v; });
+                });
+                caixa.append(t);
+                return caixa;
+            }
+            case 'link': {
+                const a = document.createElement('a');
+                a.className = 'nz-link';
+                a.href = base + b.url;
+                a.textContent = b.rotulo;
+                return a;
+            }
+            default:
+                return null;
+        }
+    };
+
+    const mostrarResposta = (r, animar) => {
+        const bolha = mensagem('ele');
+        (r.blocos || []).forEach((b, i) => {
+            const el = bloco(b, animar);
+            if (!el) return;
+            if (animar && !calmo) {
+                el.style.animation = 'nz-entrar .35s ' + (i * 0.09) + 's both';
+            }
+            bolha.append(el);
+        });
+        return bolha;
+    };
+
+    const mostrarPergunta = (texto) => {
+        const bolha = mensagem('eu');
+        bolha.textContent = texto;
+    };
+
+    const sugerir = (lista_) => {
+        chips.replaceChildren();
+        (lista_ || []).slice(0, 6).forEach((s, i) => {
+            const c = document.createElement('button');
+            c.type = 'button';
+            c.className = 'nz-chip';
+            c.textContent = s;
+            if (!calmo) c.style.animationDelay = (i * 0.05) + 's';
+            c.addEventListener('click', () => perguntar(s));
+            chips.append(c);
+        });
+    };
+
+    const boasVindas = () => {
+        const r = { blocos: [
+            { tipo: 'texto', texto: 'Oi, ' + nome + '! Eu sou o **Neozin** ⚡, o assistente da NeoCable.' },
+            { tipo: 'texto', texto: 'Pergunte do seu jeito sobre vendas, faturamento, clientes, cabos, descontos, preços ou como usar o sistema. Respondo com os números exatos do sistema.' },
+        ] };
+        mostrarResposta(r, true);
+        historico.push({ quem: 'ele', r });
+        salvar();
+        sugerir(sugestoesIniciais);
+    };
+
+    const restaurar = () => {
+        lista.replaceChildren();
+        historico.forEach((h) => (h.quem === 'eu' ? mostrarPergunta(h.texto) : mostrarResposta(h.r, false)));
+        const ultima = [...historico].reverse().find((h) => h.quem === 'ele');
+        sugerir(ultima && ultima.r.sugestoes && ultima.r.sugestoes.length ? ultima.r.sugestoes : sugestoesIniciais);
+        rolar();
+    };
+
+    const enviar = async (dados) => {
+        const corpo = new FormData();
+        corpo.append('_csrf_token', csrf());
+        Object.entries(dados).forEach(([k, v]) => corpo.append(k, v));
+        const resp = await fetch(raiz.dataset.url, { method: 'POST', body: corpo, credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        if (!resp.ok) throw new Error('http ' + resp.status);
+        return resp.json();
+    };
+
+    const perguntar = async (texto) => {
+        texto = String(texto || '').trim();
+        if (!texto || ocupado) return;
+        ocupado = true;
+        ultimaPergunta = texto;
+        entrada.value = '';
+        mostrarPergunta(texto);
+        historico.push({ quem: 'eu', texto });
+        chips.replaceChildren();
+
+        const pensando = mensagem('ele');
+        pensando.innerHTML = '<span class="nz-digitando" aria-label="Neozin está pensando"><i></i><i></i><i></i></span>';
+        pensando.closest('.nz-msg').querySelector('.neozin-robo').classList.add('pensando');
+        roboBotao.classList.add('pensando');
+        rolar();
+
+        const inicio = performance.now();
+        let r;
+        try {
+            r = await enviar({ pergunta: texto });
+        } catch (e) {
+            r = { blocos: [{ tipo: 'texto', texto: 'Ops, não consegui responder agora. Verifique a conexão e tente de novo.' }], sugestoes: [] };
+        }
+        const espera = Math.max(0, (calmo ? 0 : 550) - (performance.now() - inicio));
+        await new Promise((ok) => setTimeout(ok, espera));
+
+        pensando.closest('.nz-msg').remove();
+        roboBotao.classList.remove('pensando');
+        const bolha = mostrarResposta(r, true);
+        historico.push({ quem: 'ele', r });
+        salvar();
+        sugerir(r.sugestoes);
+        estado('feliz', 700);
+        ocupado = false;
+        // leva o inicio da resposta para a vista
+        lista.scrollTop += bolha.closest('.nz-msg').getBoundingClientRect().top - lista.getBoundingClientRect().top - 12;
+        if (r.acao === 'tutorial') setTimeout(() => { fechar(); tutorial.iniciar(); }, calmo ? 0 : 700);
+    };
+
+    const abrir = () => {
+        painel.hidden = false;
+        raiz.classList.add('aberto');
+        botao.setAttribute('aria-expanded', 'true');
+        const dica = raiz.querySelector('[data-neozin-dica]');
+        if (dica) dica.hidden = true;
+        if (!lista.childElementCount) {
+            if (historico.length) restaurar(); else boasVindas();
+        }
+        rolar();
+        setTimeout(() => entrada.focus(), 50);
+    };
+
+    const fechar = () => {
+        painel.hidden = true;
+        raiz.classList.remove('aberto');
+        botao.setAttribute('aria-expanded', 'false');
+    };
+
+    botao.addEventListener('click', () => (painel.hidden ? abrir() : fechar()));
+    raiz.querySelector('[data-neozin-fechar]').addEventListener('click', () => { fechar(); botao.focus(); });
+    raiz.querySelector('[data-neozin-limpar]').addEventListener('click', () => {
+        historico = [];
+        salvar();
+        lista.replaceChildren();
+        enviar({ reiniciar: '1' }).catch(() => {});
+        boasVindas();
+        entrada.focus();
+    });
+    raiz.querySelector('[data-neozin-tutorial]').addEventListener('click', () => { fechar(); tutorial.iniciar(); });
+    form.addEventListener('submit', (e) => { e.preventDefault(); perguntar(entrada.value); });
+    entrada.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp' && !entrada.value && ultimaPergunta) { entrada.value = ultimaPergunta; e.preventDefault(); }
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !painel.hidden && !document.querySelector('.tour-balao')) fechar();
+    });
+
+    // dica "Oi! Pergunte pra mim" uma vez por sessao
+    if (!sessionStorage.getItem('neozin-dica') && !document.querySelector('[data-tutorial-auto]')) {
+        const dica = raiz.querySelector('[data-neozin-dica]');
+        setTimeout(() => {
+            if (!painel.hidden) return;
+            dica.hidden = false;
+            estado('acenar', 2400);
+            sessionStorage.setItem('neozin-dica', '1');
+            setTimeout(() => { dica.hidden = true; }, 6000);
+        }, 1800);
+    }
+
+    // -----------------------------------------------------------------------
+    // Tutorial: foco luminoso no elemento + balao do Neozin explicando
+    // -----------------------------------------------------------------------
+    const PASSOS = [
+        { centro: true, titulo: 'Oi, ' + nome + '! Eu sou o Neozin ⚡', texto: 'Sou o assistente da **NeoCable Intelligence**. Vou te mostrar o sistema em poucos passos. Pode pular quando quiser e me chamar de novo depois.' },
+        { alvo: '.lateral', titulo: 'Menu', texto: 'Aqui ficam todas as telas que você pode abrir, separadas por módulo. O botão no topo do menu recolhe a barra para ganhar espaço.' },
+        { alvo: '.lateral a[href$="/comercial/dashboard"]', titulo: 'Dashboard gerencial', texto: 'Vendas e faturamento, evolução mês a mês, comparação com o ano anterior, mapa por estado e rankings. Tudo calculado dos dados reais importados.' },
+        { alvo: '.lateral a[href$="/comercial/vendas"]', titulo: 'Análise de vendas e de faturamento', texto: 'Filtre por período, cliente, grupo econômico, estado, produto e vendedor. No faturamento você vê também quanto dos pedidos já virou nota.' },
+        { alvo: '.lateral a[href$="/comercial/precos"]', titulo: 'Análise de preços', texto: 'Compara o preço vendido com a **tabela vigente no mês do pedido**, com o ICMS do item e o frete do cliente. Mostra descontos e acréscimos.' },
+        { alvo: '.lateral a[href$="/comercial/propostas"]', titulo: 'Propostas', texto: 'Monte propostas com a tabela vigente: ICMS, desconto, frete e preço target. No fim, gere o PDF para o cliente.' },
+        { alvo: '.lateral a[href$="/comercial/inteligencia"]', titulo: 'Inteligência Comercial', texto: 'Resumos prontos: o que caiu, o que cresceu e alertas, comparando períodos equivalentes.' },
+        { alvo: '.lateral a[href$="/comercial/importacao"]', titulo: 'Importação de dados', texto: 'Suba os relatórios do UNO (vendas e notas), a tabela de preços e o cadastro de produtos. Sempre com **prévia** antes de gravar; repetidos são ignorados.' },
+        { alvo: '.lateral a[href$="/comercial/pendencias"]', titulo: 'Central de pendências', texto: 'Tudo que precisa da sua atenção depois das importações: cliente fora do cadastro, ICMS não identificado, tabela do mês ausente…' },
+        { alvo: '.topo-preco', titulo: 'Pesquisa de preço', texto: 'Digite o código (ou aperte a tecla **/**) e veja na hora os preços da tabela vigente em todas as colunas de ICMS.' },
+        { alvo: '.faixa-mercado', titulo: 'Dólar e notícias', texto: 'Dólar comercial (compra e venda) e notícias de metais, setor elétrico e cabos, atualizando sozinhos.' },
+        { alvo: '.inicio-pulso', titulo: 'Pulso do mês', texto: 'Vendas, faturamento e metros de cabo do mês num relance. Clique em um cartão para abrir a análise.' },
+        { alvo: '.inicio-acoes', titulo: 'Atalhos', texto: 'Os caminhos mais usados ficam aqui na tela inicial.' },
+        { alvo: '.topo .acoes', titulo: 'Seu jeito', texto: 'Instale o sistema como **app**, use a tela cheia e troque entre o tema claro e o escuro.' },
+        { alvo: '[data-neozin-abrir]', titulo: 'E eu fico aqui!', texto: 'Me pergunte do seu jeito: **“maior cliente do mês”**, **“cabo mais vendido no ano”**, **“maior desconto”**, **“quanto faturamos em novembro”**… Respondo com os números exatos do sistema.' },
+        { centro: true, titulo: 'Pronto! 🎉', texto: 'Agora é com você. Para rever este tutorial, é só me pedir “tutorial” ou clicar na lâmpada do meu painel.' },
+    ];
+
+    const tutorial = (() => {
+        let passos = [];
+        let i = 0;
+        let veu;
+        let foco;
+        let balao;
+
+        const visivel = (el) => {
+            if (!el) return false;
+            const r = el.getBoundingClientRect();
+            const st = getComputedStyle(el);
+            return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && r.right > 0 && r.left < innerWidth;
+        };
+
+        const montar = () => {
+            veu = document.createElement('div');
+            veu.className = 'tour-veu';
+            foco = document.createElement('div');
+            foco.className = 'tour-foco';
+            balao = document.createElement('section');
+            balao.className = 'tour-balao';
+            balao.setAttribute('role', 'dialog');
+            balao.setAttribute('aria-modal', 'true');
+            balao.setAttribute('aria-labelledby', 'tour-titulo');
+            balao.innerHTML = '<span class="tour-seta" aria-hidden="true"></span><div class="tour-corpo"><div class="tour-cabeca"><span class="neozin-avatar"></span><div><small data-tour-passo></small><h3 id="tour-titulo" data-tour-titulo></h3></div></div><p class="tour-texto" data-tour-texto></p></div><div class="tour-progresso"><i data-tour-barra></i></div><div class="tour-botoes"><button type="button" class="tour-pular" data-tour-pular>Pular tutorial</button><button type="button" class="btn" data-tour-voltar>Voltar</button><button type="button" class="btn btn-primario" data-tour-proximo>Próximo</button></div>';
+            balao.querySelector('.neozin-avatar').append(robo('nz-pequeno acenar'));
+            document.body.append(veu, foco, balao);
+            balao.querySelector('[data-tour-pular]').addEventListener('click', () => terminar());
+            balao.querySelector('[data-tour-voltar]').addEventListener('click', () => ir(i - 1));
+            balao.querySelector('[data-tour-proximo]').addEventListener('click', () => (i >= passos.length - 1 ? terminar() : ir(i + 1)));
+            veu.addEventListener('click', () => balao.querySelector('[data-tour-proximo]').focus());
+            document.addEventListener('keydown', teclas);
+            addEventListener('resize', posicionar);
+            addEventListener('scroll', posicionar, true);
+        };
+
+        const teclas = (e) => {
+            if (!balao) return;
+            if (e.key === 'Escape') { e.preventDefault(); terminar(); }
+            if (e.key === 'ArrowRight') { e.preventDefault(); if (i < passos.length - 1) ir(i + 1); }
+            if (e.key === 'ArrowLeft') { e.preventDefault(); if (i > 0) ir(i - 1); }
+        };
+
+        const posicionar = () => {
+            if (!balao) return;
+            const p = passos[i];
+            const el = p.centro ? null : document.querySelector(p.alvo);
+            const bw = balao.offsetWidth;
+            const bh = balao.offsetHeight;
+            const seta = balao.querySelector('.tour-seta');
+            if (!el) {
+                foco.classList.add('centro');
+                veu.classList.add('escuro');
+                balao.dataset.lado = 'centro';
+                balao.style.left = Math.round((innerWidth - bw) / 2) + 'px';
+                balao.style.top = Math.round((innerHeight - bh) / 2) + 'px';
+                return;
+            }
+            veu.classList.remove('escuro');
+            foco.classList.remove('centro');
+            const r = el.getBoundingClientRect();
+            const folga = 6;
+            const alto = Math.min(r.height, innerHeight - 16);
+            foco.style.left = (r.left - folga) + 'px';
+            foco.style.top = (Math.max(8, r.top) - folga) + 'px';
+            foco.style.width = (r.width + folga * 2) + 'px';
+            foco.style.height = (alto + folga * 2) + 'px';
+
+            const margem = 18;
+            let lado;
+            let x;
+            let y;
+            if (r.width < innerWidth * 0.4 && r.left < innerWidth * 0.3 && r.right + margem + bw < innerWidth - 8) {
+                lado = 'direita';
+                x = r.right + margem;
+                y = Math.min(Math.max(8, r.top + Math.min(alto, 260) / 2 - bh / 2), innerHeight - bh - 8);
+            } else if (r.bottom + margem + bh < innerHeight - 8) {
+                lado = 'baixo';
+                y = r.bottom + margem;
+                x = Math.min(Math.max(8, r.left + r.width / 2 - bw / 2), innerWidth - bw - 8);
+            } else if (r.top - margem - bh > 8) {
+                lado = 'cima';
+                y = r.top - margem - bh;
+                x = Math.min(Math.max(8, r.left + r.width / 2 - bw / 2), innerWidth - bw - 8);
+            } else if (r.left - margem - bw > 8) {
+                lado = 'esquerda';
+                x = r.left - margem - bw;
+                y = Math.min(Math.max(8, r.top + r.height / 2 - bh / 2), innerHeight - bh - 8);
+            } else {
+                lado = 'centro';
+                x = (innerWidth - bw) / 2;
+                y = innerHeight - bh - 12;
+            }
+            balao.dataset.lado = lado;
+            balao.style.left = Math.round(x) + 'px';
+            balao.style.top = Math.round(y) + 'px';
+            seta.style.left = seta.style.top = '';
+            if (lado === 'baixo' || lado === 'cima') seta.style.left = Math.min(Math.max(16, r.left + r.width / 2 - x - 8), bw - 32) + 'px';
+            if (lado === 'direita' || lado === 'esquerda') seta.style.top = Math.min(Math.max(16, r.top + Math.min(alto, 260) / 2 - y - 8), bh - 32) + 'px';
+        };
+
+        const ir = (n) => {
+            if (n < 0 || n >= passos.length) return;
+            i = n;
+            const p = passos[i];
+            const el = p.centro ? null : document.querySelector(p.alvo);
+            if (el) {
+                const r = el.getBoundingClientRect();
+                if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: 'center', behavior: calmo ? 'auto' : 'smooth' });
+            }
+            balao.classList.remove('trocando');
+            void balao.offsetWidth;
+            balao.classList.add('trocando');
+            balao.querySelector('[data-tour-passo]').textContent = 'Passo ' + (i + 1) + ' de ' + passos.length;
+            balao.querySelector('[data-tour-titulo]').textContent = p.titulo;
+            const texto = balao.querySelector('[data-tour-texto]');
+            texto.replaceChildren();
+            comNegrito(texto, p.texto);
+            balao.querySelector('[data-tour-barra]').style.width = ((i + 1) / passos.length * 100) + '%';
+            balao.querySelector('[data-tour-voltar]').hidden = i === 0;
+            balao.querySelector('[data-tour-pular]').hidden = i === passos.length - 1;
+            balao.querySelector('[data-tour-proximo]').textContent = i === 0 ? 'Começar' : (i === passos.length - 1 ? 'Concluir' : 'Próximo');
+            const av = balao.querySelector('.neozin-robo');
+            av.classList.remove('acenar');
+            void av.getBoundingClientRect();
+            av.classList.add('acenar');
+            posicionar();
+            setTimeout(posicionar, calmo ? 0 : 380);
+            balao.querySelector('[data-tour-proximo]').focus({ preventScroll: true });
+        };
+
+        const terminar = () => {
+            if (!balao) return;
+            document.removeEventListener('keydown', teclas);
+            removeEventListener('resize', posicionar);
+            removeEventListener('scroll', posicionar, true);
+            veu.remove();
+            foco.remove();
+            balao.remove();
+            veu = foco = balao = null;
+            enviarVisto();
+            estado('acenar', 2200);
+        };
+
+        const enviarVisto = () => {
+            const corpo = new FormData();
+            corpo.append('_csrf_token', csrf());
+            fetch(raiz.dataset.url + '/tutorial-visto', { method: 'POST', body: corpo, credentials: 'same-origin' }).catch(() => {});
+        };
+
+        return {
+            iniciar() {
+                if (balao) return;
+                fechar();
+                passos = PASSOS.filter((p) => p.centro || visivel(document.querySelector(p.alvo)));
+                montar();
+                ir(0);
+            },
+        };
+    })();
+
+    const auto = document.querySelector('[data-tutorial-auto]');
+    if (auto) setTimeout(() => tutorial.iniciar(), calmo ? 200 : 900);
+})();

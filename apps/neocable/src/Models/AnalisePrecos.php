@@ -231,6 +231,15 @@ final class AnalisePrecos
                 FROM ($interna) x";
     }
 
+    /**
+     * As linhas da comparacao (um item por linha, com preco, preco_ref, pct,
+     * motivo...), para consultas de fora (assistente). Mesmas regras da tela.
+     */
+    public static function linhas(string $aba): string
+    {
+        return self::sql($aba);
+    }
+
     private static function tipoRegra(string $aba): string
     {
         return $aba === 'vendas' ? 'situacao_pedido' : 'nop';

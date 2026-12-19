@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
     perfil ENUM('gestor', 'usuario') NOT NULL DEFAULT 'usuario',
     ativo TINYINT(1) NOT NULL DEFAULT 1,
     ultimo_acesso_em DATETIME NULL,
+    tutorial_visto_em DATETIME NULL,
     criado_por INT UNSIGNED NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

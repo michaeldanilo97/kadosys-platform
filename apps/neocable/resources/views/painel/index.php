@@ -31,6 +31,7 @@ if ($usuario->pode('comercial.importar')) {
 ?>
 <div class="inicio">
 
+<?php if (!empty($tutorialAuto)): ?><div data-tutorial-auto hidden></div><?php endif; ?>
 <section class="inicio-hero">
     <?php require __DIR__ . '/../partes/cabos-fundo.php'; ?>
     <div class="inicio-hero-texto">

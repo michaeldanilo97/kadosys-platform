@@ -10,6 +10,7 @@ declare(strict_types=1);
 | (verificado no Router).
 */
 
+use Neo\Controllers\AssistenteController;
 use Neo\Controllers\AuthController;
 use Neo\Controllers\BiController;
 use Neo\Controllers\ClienteController;
@@ -49,6 +50,9 @@ $router->post('/instalacao', [InstalacaoController::class, 'instalar']);
 // Painel
 $router->get('/painel', [PainelController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/noticias', [PainelController::class, 'noticias'], [AuthMiddleware::class]);
+// Neozin (assistente) e tutorial
+$router->post('/assistente', [AssistenteController::class, 'perguntar'], [AuthMiddleware::class]);
+$router->post('/assistente/tutorial-visto', [AssistenteController::class, 'tutorialVisto'], [AuthMiddleware::class]);
 $router->get('/perfil', [PerfilController::class, 'mostrar'], [AuthMiddleware::class]);
 $router->post('/perfil/senha', [PerfilController::class, 'trocarSenha'], [AuthMiddleware::class]);
 

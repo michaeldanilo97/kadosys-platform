@@ -43,6 +43,7 @@ NEO_TESTE_DB=kadosys1_neo_teste NEO_TESTE_USUARIO=usuario NEO_TESTE_SENHA=senha 
 | Planilha Excel | `08_planilha_excel`: arquivo com abas FATURAMENTO e RELATÓRIO DE VENDAS, números e datas gravados como número no Excel (valor exato, sem arredondar), cabeçalhos "Nome do Cliente." e "Preço Sem IPI", NOP em texto |
 | Notícias do segmento | `09_noticias`: leitura do RSS (manchete, fonte, link, data), links não http ignorados, entidade externa não é lida |
 | Resumo semanal | `10_resumo_semanal`: semana fechada (seg-dom), vendas x semana anterior, quedas por família na mesma unidade, propostas da semana e em vigor, destinatários, cron desligado e sem repetir a semana |
+| Assistente Neozin | `11_assistente`: períodos em português (com erros de digitação), maior cliente e cabo mais vendido com valores exatos, continuação de pergunta, maior desconto nas duas leituras (% do pedido e venda x tabela vigente), permissões respeitadas, pergunta fora do assunto sem resposta inventada |
 
 ## Conferência com os arquivos reais
 
