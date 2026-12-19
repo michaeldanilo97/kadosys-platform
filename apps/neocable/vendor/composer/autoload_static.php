@@ -32,6 +32,7 @@ class ComposerStaticInit7cd6a7df4f1f3ac9d51cd2d7554cfc55
 
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
+        'Neo\\Controllers\\ApresentacaoController' => __DIR__ . '/../..' . '/src/Controllers/ApresentacaoController.php',
         'Neo\\Controllers\\AssistenteController' => __DIR__ . '/../..' . '/src/Controllers/AssistenteController.php',
         'Neo\\Controllers\\AuthController' => __DIR__ . '/../..' . '/src/Controllers/AuthController.php',
         'Neo\\Controllers\\BiController' => __DIR__ . '/../..' . '/src/Controllers/BiController.php',
@@ -75,6 +76,9 @@ class ComposerStaticInit7cd6a7df4f1f3ac9d51cd2d7554cfc55
         'Neo\\Core\\Noticias' => __DIR__ . '/../..' . '/src/Core/Noticias.php',
         'Neo\\Core\\Permissoes' => __DIR__ . '/../..' . '/src/Core/Permissoes.php',
         'Neo\\Core\\Planilha' => __DIR__ . '/../..' . '/src/Core/Planilha.php',
+        'Neo\\Core\\Pptx' => __DIR__ . '/../..' . '/src/Core/Pptx.php',
+        'Neo\\Core\\PptxGrafico' => __DIR__ . '/../..' . '/src/Core/PptxGrafico.php',
+        'Neo\\Core\\PptxSlide' => __DIR__ . '/../..' . '/src/Core/PptxSlide.php',
         'Neo\\Core\\PreviaImportacao' => __DIR__ . '/../..' . '/src/Core/PreviaImportacao.php',
         'Neo\\Core\\Regioes' => __DIR__ . '/../..' . '/src/Core/Regioes.php',
         'Neo\\Core\\Request' => __DIR__ . '/../..' . '/src/Core/Request.php',
@@ -83,6 +87,7 @@ class ComposerStaticInit7cd6a7df4f1f3ac9d51cd2d7554cfc55
         'Neo\\Core\\View' => __DIR__ . '/../..' . '/src/Core/View.php',
         'Neo\\Models\\Alteracao' => __DIR__ . '/../..' . '/src/Models/Alteracao.php',
         'Neo\\Models\\AnalisePrecos' => __DIR__ . '/../..' . '/src/Models/AnalisePrecos.php',
+        'Neo\\Models\\Apresentacao' => __DIR__ . '/../..' . '/src/Models/Apresentacao.php',
         'Neo\\Models\\Assistente' => __DIR__ . '/../..' . '/src/Models/Assistente.php',
         'Neo\\Models\\Cliente' => __DIR__ . '/../..' . '/src/Models/Cliente.php',
         'Neo\\Models\\Familia' => __DIR__ . '/../..' . '/src/Models/Familia.php',

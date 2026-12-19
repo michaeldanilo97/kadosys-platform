@@ -17,6 +17,30 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 249 - 2026-12-19
+
+NeoCable - Menu "Gerar apresentacao": PowerPoint para a diretoria.
+
+- Nova tela Comercial > Gerar apresentacao: periodo (atalhos: este mes,
+  mes passado, trimestre, este ano, ano passado, 12 meses ou datas livres),
+  assuntos escolhidos, base (vendas ou faturamento), top 5/8/10 e filtros
+  (UF, grupo economico, familia); titulo e "para quem" da capa.
+- Baixa um .pptx 16:9 com visual NeoCable: capa com corte do cabo, pauta,
+  resumo executivo (cartoes + destaques), evolucao mensal x ano anterior,
+  maiores clientes, grupos, cabos, familias (rosca), regioes e estados,
+  vendedores, quedas e crescimentos, preco praticado x tabela, pedidos x
+  faturamento e encerramento com notas sobre os numeros.
+- Graficos nativos do PowerPoint, editaveis ("Editar dados"). Numeros
+  exatos, sem IPI, com as mesmas regras do sistema; cada assunto so entra
+  se o usuario pode ver aqueles dados.
+- Nova permissao "Gerar apresentacoes em PowerPoint" (o gestor ja tem).
+  Gerado no proprio servidor, sem biblioteca nem servico externo.
+- Neozin explica o novo menu ("como gero uma apresentacao?") e o tutorial
+  ganhou o passo.
+- Testes: 12_apresentacao.
+
+---
+
 ## Ajuste 248 - 2026-12-19
 
 NeoCable - Neozin responde dolar, aluminio e noticias; sem pedidos usa notas.
