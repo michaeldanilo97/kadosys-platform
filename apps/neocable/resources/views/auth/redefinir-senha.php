@@ -4,7 +4,7 @@
 
 <?php if (!empty($erro)): ?><div class="alerta alerta-erro" role="alert"><?= View::e($erro) ?></div><?php endif; ?>
 
-<form method="post" action="<?= $base ?>/redefinir-senha/<?= View::e($token) ?>">
+<form data-auth-form method="post" action="<?= $base ?>/redefinir-senha/<?= View::e($token) ?>">
     <?= $csrf ?>
     <div class="campo">
         <label for="senha">Nova senha</label>
@@ -14,5 +14,5 @@
         <label for="senha_confirmacao">Confirme a nova senha</label>
         <input id="senha_confirmacao" name="senha_confirmacao" type="password" autocomplete="new-password" minlength="8" required>
     </div>
-    <button type="submit" class="btn btn-primario btn-bloco">Salvar nova senha</button>
+    <button type="submit" class="btn btn-primario btn-bloco btn-energia">Salvar nova senha</button>
 </form>

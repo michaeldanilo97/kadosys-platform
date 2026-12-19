@@ -791,3 +791,165 @@ document.addEventListener('DOMContentLoaded', () => {
         e.target.value = d.replace(/^(\d{5})(\d)/, '$1-$2');
     });
 });
+
+// Telas de acesso: fios energizados, titulo que digita, corte do cabo que
+// acompanha o mouse e detalhes do formulario (senha, Caps Lock, envio).
+document.addEventListener('DOMContentLoaded', () => {
+    if (!document.body.classList.contains('pagina-auth')) return;
+    const calmo = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Saudacao pela hora.
+    const saudacao = document.querySelector('[data-saudacao]');
+    if (saudacao) {
+        const h = new Date().getHours();
+        saudacao.textContent = h < 5 ? 'Boa madrugada' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+    }
+
+    // Fios: feixe de cabos em curva, com pulsos de energia correndo e desvio perto do mouse.
+    const canvas = document.querySelector('[data-auth-fios]');
+    if (canvas && canvas.getContext) {
+        const ctx = canvas.getContext('2d');
+        const cores = ['45,212,191', '56,189,248', '14,165,233', '251,191,36', '94,234,212'];
+        let w = 0, h = 0, fios = [], mouse = { x: -9999, y: -9999 }, t = 0, rodando = true;
+
+        const montar = () => {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            w = canvas.clientWidth; h = canvas.clientHeight;
+            canvas.width = w * dpr; canvas.height = h * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            const n = w < 700 ? 9 : 16;
+            fios = Array.from({ length: n }, (_, i) => ({
+                base: h * (0.58 + (i - n / 2) * 0.022),
+                amp: 40 + Math.random() * 70,
+                fase: Math.random() * Math.PI * 2,
+                vel: 0.15 + Math.random() * 0.25,
+                cor: cores[i % cores.length],
+                larg: i % 4 === 0 ? 2.2 : 1.1,
+                pulsos: Array.from({ length: 1 + (i % 3) }, () => ({ p: Math.random(), v: 0.0012 + Math.random() * 0.0022 })),
+            }));
+        };
+
+        const ponto = (f, x) => {
+            const k = x / w;
+            let y = f.base + Math.sin(k * 5.2 + f.fase + t * f.vel) * f.amp * (0.35 + k * 0.9) - k * h * 0.28;
+            const dx = x - mouse.x, dy = y - mouse.y, d2 = dx * dx + dy * dy;
+            if (d2 < 32000) y += (dy >= 0 ? 1 : -1) * (1 - d2 / 32000) * 38;
+            return y;
+        };
+
+        const desenhar = () => {
+            ctx.clearRect(0, 0, w, h);
+            ctx.globalCompositeOperation = 'lighter';
+            for (const f of fios) {
+                ctx.beginPath();
+                for (let x = -20; x <= w + 20; x += 14) {
+                    const y = ponto(f, x);
+                    x === -20 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                }
+                ctx.strokeStyle = 'rgba(' + f.cor + ',0.16)';
+                ctx.lineWidth = f.larg;
+                ctx.stroke();
+                for (const p of f.pulsos) {
+                    p.p = (p.p + p.v * (calmo ? 0 : 1)) % 1;
+                    const x = p.p * (w + 40) - 20, y = ponto(f, x);
+                    const g = ctx.createRadialGradient(x, y, 0, x, y, 26);
+                    g.addColorStop(0, 'rgba(' + f.cor + ',0.95)');
+                    g.addColorStop(0.25, 'rgba(' + f.cor + ',0.35)');
+                    g.addColorStop(1, 'rgba(' + f.cor + ',0)');
+                    ctx.fillStyle = g;
+                    ctx.beginPath(); ctx.arc(x, y, 26, 0, Math.PI * 2); ctx.fill();
+                    // rastro
+                    ctx.beginPath();
+                    for (let s = 0; s < 10; s++) {
+                        const xs = x - s * 9;
+                        s === 0 ? ctx.moveTo(xs, ponto(f, xs)) : ctx.lineTo(xs, ponto(f, xs));
+                    }
+                    ctx.strokeStyle = 'rgba(' + f.cor + ',0.55)';
+                    ctx.lineWidth = f.larg + 0.8;
+                    ctx.stroke();
+                }
+            }
+            ctx.globalCompositeOperation = 'source-over';
+        };
+
+        const quadro = () => {
+            if (!rodando) return;
+            t += 0.016;
+            desenhar();
+            requestAnimationFrame(quadro);
+        };
+
+        montar();
+        if (calmo) desenhar(); else requestAnimationFrame(quadro);
+        window.addEventListener('resize', () => { montar(); if (calmo) desenhar(); });
+        window.addEventListener('pointermove', (e) => { mouse = { x: e.clientX, y: e.clientY }; });
+        document.addEventListener('visibilitychange', () => {
+            const antes = rodando;
+            rodando = !document.hidden;
+            if (rodando && !antes && !calmo) requestAnimationFrame(quadro);
+        });
+    }
+
+    // Titulo: troca a palavra destacada digitando.
+    const em = document.querySelector('[data-palavras]');
+    if (em && !calmo) {
+        const palavras = JSON.parse(em.dataset.palavras || '[]');
+        let i = 0;
+        const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+        (async () => {
+            for (;;) {
+                await esperar(2600);
+                const atual = em.textContent;
+                for (let k = atual.length; k >= 0; k--) { em.textContent = atual.slice(0, k); await esperar(35); }
+                i = (i + 1) % palavras.length;
+                for (let k = 1; k <= palavras[i].length; k++) { em.textContent = palavras[i].slice(0, k); await esperar(60); }
+            }
+        })();
+    }
+
+    // Corte do cabo inclina com o mouse; cartao com luz que segue o cursor.
+    const corte = document.querySelector('[data-corte] svg');
+    const card = document.querySelector('[data-auth-card]');
+    window.addEventListener('pointermove', (e) => {
+        if (calmo) return;
+        if (corte) {
+            const r = corte.getBoundingClientRect();
+            const dx = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
+            const dy = (e.clientY - (r.top + r.height / 2)) / window.innerHeight;
+            corte.style.setProperty('--ry', (dx * 40).toFixed(1) + 'deg');
+            corte.style.setProperty('--rx', (-dy * 40).toFixed(1) + 'deg');
+        }
+        if (card) {
+            const r = card.getBoundingClientRect();
+            card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+            card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+        }
+    });
+
+    // Mostrar/ocultar senha e aviso de Caps Lock.
+    document.querySelectorAll('[data-ver-senha]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const input = btn.parentElement.querySelector('input');
+            const ver = input.type === 'password';
+            input.type = ver ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', String(ver));
+            btn.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha');
+            input.focus();
+        });
+    });
+    const caps = document.querySelector('[data-aviso-caps]');
+    document.querySelectorAll('.pagina-auth input[type="password"]').forEach((input) => {
+        const checar = (e) => { if (caps && e.getModifierState) caps.hidden = !e.getModifierState('CapsLock'); };
+        input.addEventListener('keydown', checar);
+        input.addEventListener('keyup', checar);
+        input.addEventListener('blur', () => { if (caps) caps.hidden = true; });
+    });
+
+    // Envio: corrente acelera na borda e o botao mostra a carga.
+    document.querySelectorAll('[data-auth-form]').forEach((form) => {
+        form.addEventListener('submit', () => {
+            card?.classList.add('enviando');
+            form.querySelector('.btn-energia')?.classList.add('carregando');
+        });
+    });
+});
