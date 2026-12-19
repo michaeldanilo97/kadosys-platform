@@ -907,19 +907,6 @@ document.addEventListener('DOMContentLoaded', () => {
         })();
     }
 
-    // Corte do cabo alterna entre os tipos (desenho e ficha juntos).
-    const tiposCorte = document.querySelectorAll('[data-corte-tipo]');
-    const fichasCorte = document.querySelectorAll('[data-corte-ficha]');
-    if (tiposCorte.length > 1) {
-        let atual = 0;
-        setInterval(() => {
-            if (document.hidden) return;
-            tiposCorte[atual].classList.remove('ativo'); fichasCorte[atual].classList.remove('ativo');
-            atual = (atual + 1) % tiposCorte.length;
-            tiposCorte[atual].classList.add('ativo'); fichasCorte[atual].classList.add('ativo');
-        }, calmo ? 6000 : 3800);
-    }
-
     // Corte do cabo inclina com o mouse; cartao com luz que segue o cursor.
     const corte = document.querySelector('[data-corte] svg');
     const card = document.querySelector('[data-auth-card]');
@@ -968,7 +955,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // Faixa do mercado: dolar comercial ao vivo (AwesomeAPI, a cada minuto) e
-// noticias do segmento rolando (servidor busca e guarda por 30 min).
+// noticias do segmento rolando (servidor busca e guarda por 10 min; a tela confere a cada 5).
 document.addEventListener('DOMContentLoaded', () => {
     const faixa = document.querySelector('[data-faixa-mercado]');
     if (!faixa) return;
@@ -976,6 +963,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Dolar
     const caixa = faixa.querySelector('[data-dolar]');
     const valor = faixa.querySelector('[data-dolar-valor]');
+    const venda = faixa.querySelector('[data-dolar-venda]');
     const variacao = faixa.querySelector('[data-dolar-var]');
     const hora = faixa.querySelector('[data-dolar-hora]');
     let anterior = null;
@@ -991,6 +979,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const d = (await r.json()).USDBRL;
             if (!d || !/^\d+(\.\d+)?$/.test(String(d.bid))) throw new Error('resposta inesperada');
             valor.textContent = 'R$ ' + br(d.bid, 4);
+            venda.textContent = /^\d+(\.\d+)?$/.test(String(d.ask)) ? 'R$ ' + br(d.ask, 4) : '—';
             if (anterior !== null && d.bid !== anterior) {
                 const cls = Number(d.bid) > Number(anterior) ? 'subiu' : 'caiu';
                 valor.classList.remove('subiu', 'caiu');
@@ -999,14 +988,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 setTimeout(() => valor.classList.remove(cls), 1500);
             }
             anterior = d.bid;
-            const pct = String(d.pctChange || '0');
-            const n = Number(pct);
-            variacao.textContent = (n > 0 ? '▲ +' : n < 0 ? '▼ ' : '') + pct.replace('.', ',') + '%';
+            const n = Number(d.pctChange || 0);
+            const pct = (isFinite(n) ? n : 0).toFixed(2).replace('-', '').replace('.', ',');
+            variacao.textContent = (n > 0 ? '▲ +' : n < 0 ? '▼ -' : '') + pct + '%';
             variacao.className = 'mercado-var ' + (n > 0 ? 'alta' : n < 0 ? 'baixa' : '');
             const quando = d.timestamp ? new Date(Number(d.timestamp) * 1000) : new Date();
             hora.textContent = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
             caixa.classList.remove('offline');
-            caixa.title = 'Dólar comercial (compra) R$ ' + br(d.bid, 4) + ' · variação no dia ' + pct.replace('.', ',') + '% · máx. R$ ' + br(d.high, 4) + ' · mín. R$ ' + br(d.low, 4) + ' · fonte AwesomeAPI, atualiza a cada minuto';
+            caixa.title = 'Dólar comercial · compra R$ ' + br(d.bid, 4) + ' · venda R$ ' + br(d.ask, 4) + ' · variação no dia ' + (n < 0 ? '-' : '') + pct + '% · máx. R$ ' + br(d.high, 4) + ' · mín. R$ ' + br(d.low, 4) + ' · fonte AwesomeAPI, atualiza a cada minuto';
         } catch (e) {
             caixa.classList.add('offline');
             caixa.title = 'Cotação do dólar indisponível agora; tentando de novo em 1 minuto.';
@@ -1042,21 +1031,32 @@ document.addEventListener('DOMContentLoaded', () => {
         a.append(tag, b, s);
         return a;
     };
+    let assinatura = '';
+    let ultimaBusca = 0;
+    let ultimoDesenho = 0;
+    const vazio = (texto) => {
+        fita.classList.remove('rolando');
+        const v = document.createElement('span');
+        v.className = 'noticia-vazia';
+        v.textContent = texto;
+        fita.replaceChildren(v);
+    };
     const noticias = async () => {
+        ultimaBusca = Date.now();
         try {
-            const r = await fetch(faixa.dataset.noticias, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            const r = await fetch(faixa.dataset.noticias, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
             if (!r.ok) throw new Error('HTTP ' + r.status);
             const j = await r.json();
             const itens = Array.isArray(j.itens) ? j.itens : [];
+            document.dispatchEvent(new CustomEvent('neo:noticias', { detail: { itens, atualizado: j.atualizado || null } }));
+            // so redesenha a fita se mudou (ou a cada 30 min, para o "ha X h"); assim ela nao "pula"
+            const nova = itens.map((n) => n.link).join('|');
+            if (nova === assinatura && Date.now() - ultimoDesenho < 30 * 60000) return;
+            assinatura = nova;
+            ultimoDesenho = Date.now();
+            if (!itens.length) { vazio('Sem notícias do segmento no momento.'); return; }
             fita.classList.remove('rolando');
             fita.replaceChildren();
-            if (!itens.length) {
-                const v = document.createElement('span');
-                v.className = 'noticia-vazia';
-                v.textContent = 'Sem notícias do segmento no momento.';
-                fita.append(v);
-                return;
-            }
             // duas copias seguidas: a animacao vai ate -50% e recomeca sem salto
             for (let c = 0; c < 2; c++) itens.forEach((n) => {
                 const el = item(n);
@@ -1069,15 +1069,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (metade > trilho.clientWidth) fita.classList.add('rolando');
             });
         } catch (e) {
-            fita.replaceChildren();
-            const v = document.createElement('span');
-            v.className = 'noticia-vazia';
-            v.textContent = 'Notícias indisponíveis agora.';
-            fita.append(v);
+            // mantem as noticias que ja estao na tela; so avisa se nao havia nenhuma
+            if (!assinatura) vazio('Notícias indisponíveis agora; tentando de novo em instantes.');
         }
     };
     noticias();
-    setInterval(noticias, 30 * 60000);
+    setInterval(() => { if (!document.hidden) noticias(); }, 5 * 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ultimaBusca > 4 * 60000) noticias(); });
 });
 
 // App instalavel (PWA): service worker, botao "Instalar app" e atalho de consulta de preco.
@@ -1113,4 +1111,81 @@ document.addEventListener('DOMContentLoaded', () => {
             entrada.focus();
         }
     }
+})();
+
+// Corte do cabo (login e tela inicial) alterna entre os tipos.
+document.addEventListener('DOMContentLoaded', () => {
+    // Corte do cabo alterna entre os tipos (desenho e ficha juntos).
+    const tiposCorte = document.querySelectorAll('[data-corte-tipo]');
+    const fichasCorte = document.querySelectorAll('[data-corte-ficha]');
+    if (tiposCorte.length > 1) {
+        let atual = 0;
+        setInterval(() => {
+            if (document.hidden) return;
+            tiposCorte[atual].classList.remove('ativo'); fichasCorte[atual].classList.remove('ativo');
+            atual = (atual + 1) % tiposCorte.length;
+            tiposCorte[atual].classList.add('ativo'); fichasCorte[atual].classList.add('ativo');
+        }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 6000 : 3800);
+    }
+});
+
+// Tela inicial: lista de noticias (mesma busca da faixa do cabecalho) e botao "Consultar preco".
+(() => {
+    const vistas = new Set();
+    let primeira = true;
+    document.addEventListener('neo:noticias', (e) => {
+        const lista = document.querySelector('[data-noticias-lista]');
+        if (!lista) return;
+        const itens = (e.detail.itens || []).slice().sort((a, b) => (b.data || 0) - (a.data || 0)).slice(0, 8);
+        const rel = (seg) => {
+            const m = Math.round((Date.now() / 1000 - seg) / 60);
+            if (!seg || m < 0) return '';
+            if (m < 60) return 'há ' + Math.max(m, 1) + ' min';
+            const h = Math.round(m / 60);
+            return h < 24 ? 'há ' + h + ' h' : 'há ' + Math.round(h / 24) + ' d';
+        };
+        lista.replaceChildren();
+        if (!itens.length) {
+            const li = document.createElement('li');
+            li.className = 'vazio-texto';
+            li.textContent = 'Sem notícias do segmento no momento.';
+            lista.append(li);
+        }
+        itens.forEach((n) => {
+            const li = document.createElement('li');
+            if (!primeira && !vistas.has(n.link)) li.className = 'nova';
+            vistas.add(n.link);
+            const a = document.createElement('a');
+            a.href = /^https?:\/\//i.test(n.link) ? n.link : '#';
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            const tag = document.createElement('span');
+            tag.className = 'noticia-tag ' + String(n.assunto || '').replace(/[^a-z]/g, '');
+            tag.textContent = n.rotulo || '';
+            const b = document.createElement('b');
+            b.textContent = n.titulo;
+            const s = document.createElement('small');
+            s.textContent = [n.fonte, rel(n.data)].filter(Boolean).join(' · ');
+            a.append(tag, b, s);
+            li.append(a);
+            lista.append(li);
+        });
+        primeira = false;
+        const quando = document.querySelector('[data-noticias-quando]');
+        if (quando && e.detail.atualizado) {
+            const h = new Date(e.detail.atualizado * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            quando.textContent = 'Atualizado às ' + h + ' · atualiza sozinho a cada poucos minutos';
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        const botao = e.target.closest('[data-focar-busca]');
+        if (!botao) return;
+        e.preventDefault();
+        const entrada = document.querySelector('[data-busca-entrada]:not([disabled])');
+        if (entrada) {
+            entrada.scrollIntoView({ block: 'center' });
+            entrada.focus();
+        }
+    });
 })();

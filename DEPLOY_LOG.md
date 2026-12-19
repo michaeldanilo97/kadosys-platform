@@ -17,6 +17,23 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 246 - 2026-12-19
+
+NeoCable - Tela inicial com tema de cabos, noticias sempre atualizadas e
+dolar com compra e venda.
+
+- Tela inicial: painel escuro com cabos energizados, saudacao, data, corte
+  do cabo alternando os tipos e atalhos (Consultar preco, Nova proposta,
+  Dashboard, Importar dados, conforme a permissao); "pulso do mes" (vendas,
+  faturado, cabo vendido em km, ultima importacao) com as mesmas regras do
+  painel; modulos como conectores; noticias do segmento ao lado.
+- Noticias: o servidor renova a cada 10 min (antes 30) e a tela confere a
+  cada 5 min e ao voltar para a aba; noticia nova aparece destacada; se uma
+  busca falhar, as noticias que ja estao na tela continuam.
+- Dolar: compra e venda (AwesomeAPI) e variacao com 2 casas. Tambem no
+  e-mail do resumo semanal.
+- Corrigido: o pontinho verde do login voltou a pulsar normalmente.
+
 ## Ajuste 245 - 2026-12-19
 
 NeoCable - Regras dos indicadores aparecem para marcar.

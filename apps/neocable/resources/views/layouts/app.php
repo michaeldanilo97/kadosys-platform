@@ -112,8 +112,11 @@ if ($podePreco) {
             </div>
         </header>
         <div class="faixa-mercado" data-faixa-mercado data-noticias="<?= $base ?>/noticias">
-            <div class="mercado-dolar" data-dolar title="Dólar comercial (compra), fonte AwesomeAPI. Atualiza a cada minuto.">
-                <span class="mercado-rotulo">USD</span><strong data-dolar-valor>—</strong><span class="mercado-var" data-dolar-var></span><small data-dolar-hora></small>
+            <div class="mercado-dolar" data-dolar title="Dólar comercial, fonte AwesomeAPI. Atualiza a cada minuto.">
+                <span class="mercado-rotulo">USD</span>
+                <span class="mercado-par"><em>Compra</em><strong data-dolar-valor>—</strong></span>
+                <span class="mercado-par"><em>Venda</em><strong data-dolar-venda>—</strong></span>
+                <span class="mercado-var" data-dolar-var></span><small data-dolar-hora></small>
             </div>
             <div class="noticias-trilho" data-noticias-trilho aria-label="Notícias do segmento">
                 <div class="noticias-fita" data-noticias-fita><span class="noticia-vazia">Carregando notícias do segmento…</span></div>
