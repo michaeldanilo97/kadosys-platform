@@ -15,7 +15,7 @@ $base = $config['base_path'] ?? '';
     <section class="cartao">
         <h2><?= View::e($titulo) ?></h2>
         <?php if ($regras[$tipo] === []): ?>
-            <p class="vazio-texto">Nenhum valor ainda: importe um relatório de <?= $tipo === 'nop' ? 'notas' : 'venda' ?>.</p>
+            <p class="vazio-texto">Nenhum<?= $tipo === 'nop' ? 'a nota importada' : ' pedido importado' ?> ainda. <a href="<?= $base ?>/comercial/importacao">Importe o relatório de <?= $tipo === 'nop' ? 'notas' : 'vendas' ?></a>; as situações e NOPs aparecem aqui para você marcar.</p>
         <?php else: ?>
             <form method="post" action="<?= $base ?>/comercial/regras">
                 <?= $csrf ?><input type="hidden" name="tipo" value="<?= $tipo ?>">

@@ -55,6 +55,12 @@ final class Indicadores
     }
 
     /** Alguma situacao (vendas) / NOP (faturamento) marcada como "conta"? */
+    /** Ja existe algum pedido (vendas) ou nota (faturamento) gravado? */
+    public static function temDocumentos(string $base): bool
+    {
+        return (bool) Database::connection()->query('SELECT EXISTS (SELECT 1 FROM ' . ($base === 'faturamento' ? 'notas' : 'pedidos') . ')')->fetchColumn();
+    }
+
     public static function temRegra(string $base): bool
     {
         $stmt = Database::connection()->prepare('SELECT COUNT(*) FROM regras_indicadores WHERE tipo = ? AND conta_nos_indicadores = 1');
