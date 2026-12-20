@@ -17,6 +17,33 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 251 - 2026-12-20
+
+**NeoCable: metas, perfil com foto, bate-papo, tarefas, calendário e "manter conectado"**
+
+- **Comercial > Metas**: cadastro mensal em R$ por grupo econômico e por
+  família de cabos, separado para vendas (pedidos) e faturamento (notas).
+  Acompanhamento meta × realizado no mês ou acumulado no ano (% atingido,
+  falta, superou, metas batidas), valores exatos. Copiar metas de outro mês.
+  Novas permissões: `comercial.metas` (ver) e `comercial.metas.editar`.
+- **Meu perfil** (clique no seu nome no topo): foto, setor, cargo, telefone,
+  ramal, "sobre mim", próximos lembretes e troca de senha.
+- **Menu Equipe**:
+  - Bate-papo: canal Geral, conversas diretas e equipes; @menção (avisa a
+    pessoa), #cliente/#proposta/#tarefa/#produto/#grupo viram cartões
+    (cada um só vê o que tem permissão), comandos /neozin (resposta só para
+    você), /lembrar, /tarefa; reações, "digitando…", ✓✓ lido, emojis e
+    "transformar mensagem em tarefa".
+  - Tarefas: responsável, prazo, prioridade, arquivos (até 20 MB),
+    comentários, lembrete; aviso na tela para quem recebe.
+  - Calendário: lembretes e prazos de tarefas de cada usuário; aviso na hora.
+  - Pessoas: quem está online, setor e contato de trabalho.
+- **Login**: opção "Manter conectado neste aparelho" (30 dias). Trocar a
+  senha ou sair desconecta o aparelho.
+- Banco: migração `010_metas_equipe.sql` aplicada sozinha no primeiro acesso.
+
+---
+
 ## Ajuste 250 - 2026-12-20
 
 **NeoCable: tela de carregamento no login (dois cabos se conectando)**

@@ -1786,3 +1786,445 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     atualizar();
 })();
+
+// ===== Equipe e metas: ajudantes de formulario ==================================
+document.addEventListener('DOMContentLoaded', () => {
+    // envia o formulario ao escolher (mes, pessoa, foto)
+    document.querySelectorAll('[data-enviar-ao-mudar]').forEach((campo) => {
+        campo.addEventListener('change', () => { if (campo.value !== '') (campo.form.requestSubmit ? campo.form.requestSubmit() : campo.form.submit()); });
+    });
+
+    // abrir/fechar blocos (nova tarefa, nova equipe)
+    document.querySelectorAll('[data-abrir]').forEach((b) => b.addEventListener('click', () => {
+        const alvo = document.querySelector(b.dataset.abrir);
+        if (!alvo) return;
+        alvo.hidden = false;
+        alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        alvo.querySelector('input:not([type=hidden]), textarea, select')?.focus({ preventScroll: true });
+    }));
+    document.querySelectorAll('[data-fechar]').forEach((b) => b.addEventListener('click', () => {
+        const alvo = document.querySelector(b.dataset.fechar);
+        if (alvo) alvo.hidden = true;
+    }));
+
+    // filtro de linhas/cartoes enquanto digita (sem acento, sem maiusculas)
+    const normal = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    document.querySelectorAll('[data-filtrar-linhas]').forEach((campo) => {
+        campo.addEventListener('input', () => {
+            const termo = normal(campo.value.trim());
+            document.querySelectorAll(campo.dataset.filtrarLinhas).forEach((el) => { el.hidden = termo !== '' && !normal(el.textContent).includes(termo); });
+        });
+    });
+
+    // total das metas do mes, em centavos inteiros (BigInt: sem arredondamento)
+    const totalMeta = document.querySelector('[data-meta-total]');
+    if (totalMeta) {
+        const centavos = (txt) => {
+            let t = txt.trim().replace(/\s|R\$/g, '');
+            if (t === '') return 0n;
+            if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+            if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+            const [i, f = ''] = t.split('.');
+            return BigInt(i) * 100n + BigInt((f + '00').slice(0, 2));
+        };
+        const fmt = (c) => {
+            const i = (c / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return 'R$ ' + i + ',' + (c % 100n).toString().padStart(2, '0');
+        };
+        const somar = () => {
+            let soma = 0n; let n = 0; let invalido = false;
+            document.querySelectorAll('[data-meta-valor]').forEach((inp) => {
+                const c = centavos(inp.value);
+                inp.classList.toggle('invalido', c === null);
+                if (c === null) invalido = true; else if (inp.value.trim() !== '') { soma += c; n++; }
+            });
+            totalMeta.textContent = invalido ? 'confira os valores marcados' : fmt(soma) + ' · ' + n + ' com meta';
+        };
+        document.querySelectorAll('[data-meta-valor]').forEach((inp) => inp.addEventListener('input', somar));
+        somar();
+    }
+
+    // nomes dos arquivos escolhidos (comentario da tarefa)
+    document.querySelectorAll('[data-mostrar-arquivos]').forEach((inp) => {
+        const alvo = inp.closest('form')?.querySelector('[data-arquivos-escolhidos]');
+        inp.addEventListener('change', () => { if (alvo) alvo.textContent = [...inp.files].map((f) => f.name).join(', '); });
+    });
+
+    // nova equipe: marcar todos de um setor
+    document.querySelectorAll('[data-marcar-setor]').forEach((b) => b.addEventListener('click', () => {
+        const caixas = [...document.querySelectorAll('.pessoa-check')].filter((l) => l.dataset.setor === b.dataset.marcarSetor).map((l) => l.querySelector('input'));
+        const marcar = caixas.some((c) => !c.checked);
+        caixas.forEach((c) => { c.checked = marcar; });
+        b.classList.toggle('ativo', marcar);
+    }));
+});
+
+// ===== Pulso: contadores do menu, lembretes na hora e tarefas recebidas ========
+document.addEventListener('DOMContentLoaded', () => {
+    const avisos = document.querySelector('[data-avisos]');
+    if (!avisos) return;
+    const base = avisos.dataset.base || '';
+    const tituloOriginal = document.title;
+
+    const aviso = (tipo, titulo, texto, link, fixo) => {
+        const el = document.createElement('div');
+        el.className = 'aviso aviso-' + tipo;
+        el.setAttribute('role', 'status');
+        const ic = document.createElement('span'); ic.className = 'aviso-ic'; ic.textContent = tipo === 'lembrete' ? '⏰' : tipo === 'tarefa' ? '📋' : '💬';
+        const corpo = document.createElement('div');
+        const h = document.createElement('strong'); h.textContent = titulo;
+        const p = document.createElement('p'); p.textContent = texto;
+        corpo.append(h, p);
+        if (link) { const a = document.createElement('a'); a.href = link; a.textContent = 'Abrir'; corpo.append(a); }
+        const x = document.createElement('button'); x.type = 'button'; x.className = 'aviso-fechar'; x.setAttribute('aria-label', 'Fechar'); x.textContent = '×';
+        x.addEventListener('click', () => el.remove());
+        el.append(ic, corpo, x);
+        avisos.append(el);
+        if (!fixo) setTimeout(() => el.classList.add('saindo'), 12000);
+        setTimeout(() => { if (!fixo) el.remove(); }, 12600);
+        // aviso do sistema operacional, se o usuario ja permitiu
+        if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+            try { new Notification(titulo, { body: texto, icon: base + '/assets/img/app/icone-192.png' }); } catch (e) { /* sem suporte */ }
+        }
+    };
+
+    const badge = (chave, n) => {
+        document.querySelectorAll('[data-badge="' + chave + '"]').forEach((b) => { b.hidden = n <= 0; b.textContent = n > 99 ? '99+' : String(n); });
+    };
+
+    let ultimoChat = null;
+    const pulsar = async () => {
+        try {
+            const r = await fetch(avisos.dataset.pulso, { headers: { Accept: 'application/json', 'X-Neo-Pulso': '1' }, credentials: 'same-origin' });
+            if (!r.ok) return;
+            const d = await r.json();
+            badge('chat', d.chat); badge('tarefas', d.tarefas);
+            document.title = (d.chat > 0 ? '(' + d.chat + ') ' : '') + tituloOriginal;
+            const naConversa = !!document.querySelector('[data-chat]');
+            if (ultimoChat !== null && d.chat > ultimoChat && !naConversa) aviso('chat', 'Mensagem nova', 'Você tem ' + d.chat + ' mensagem(ns) não lida(s) no bate-papo.', base + '/equipe/chat');
+            ultimoChat = d.chat;
+            (d.lembretes || []).forEach((l) => aviso('lembrete', 'Lembrete · ' + l.hora, l.titulo + (l.notas ? ' — ' + l.notas : ''), l.tarefa_id ? base + '/equipe/tarefas/' + l.tarefa_id : base + '/equipe/calendario', true));
+            (d.mencoes || []).forEach((m) => { if (naConversa && Number(document.querySelector('[data-chat]').dataset.atual) === m.conversa) return; aviso('chat', (m.de ? m.de.split(' ')[0] : 'Alguém') + ' mencionou você', 'Você foi citado ' + m.onde + '.', base + '/equipe/chat?c=' + m.conversa, true); });
+            (d.novas_tarefas || []).forEach((t) => aviso('tarefa', 'Nova tarefa' + (t.de ? ' de ' + t.de.split(' ')[0] : ''), t.titulo, base + '/equipe/tarefas/' + t.id, true));
+        } catch (e) { /* sem rede: tenta no proximo */ }
+    };
+    pulsar();
+    setInterval(() => { if (!document.hidden) pulsar(); }, 20000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pulsar(); });
+});
+
+// ===== Bate-papo =================================================================
+// Mensagens montadas com textContent (nada de HTML vindo do servidor). @mencoes e
+// #referencias chegam ja resolvidas com as permissoes de quem esta lendo.
+document.addEventListener('DOMContentLoaded', () => {
+    const chat = document.querySelector('[data-chat]');
+    if (!chat) return;
+    const base = chat.dataset.base || '';
+    const atual = Number(chat.dataset.atual || 0);
+    const direta = chat.dataset.tipo === 'direta';
+    const caixa = chat.querySelector('[data-chat-mensagens]');
+    const form = chat.querySelector('[data-chat-form]');
+    const lista = chat.querySelector('[data-chat-conversas]');
+    if (!caixa || !atual || !form) return;
+    const pessoas = JSON.parse(chat.dataset.pessoas || '[]');
+    const emojis = JSON.parse(chat.dataset.emojis || '[]');
+    const csrf = () => (form.querySelector('[name="_csrf_token"]') || {}).value || '';
+    const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+    const json = { Accept: 'application/json' };
+    const post = (url, dados) => { const f = new FormData(); f.append('_csrf_token', csrf()); Object.entries(dados || {}).forEach(([k, v]) => f.append(k, v)); return fetch(url, { method: 'POST', body: f, headers: json, credentials: 'same-origin' }); };
+    let ultimo = 0; let primeiro = 0; let ultimoDia = ''; let ultimoAutor = ''; let lidoOutro = 0;
+    const hoje = new Date().toISOString().slice(0, 10);
+    const diaTexto = (d) => d === hoje ? 'Hoje' : d.split('-').reverse().join('/');
+    const perto = () => caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 140;
+    const ICONES = { cliente: '🏢', proposta: '📄', tarefa: '📋', produto: '🔌', grupo: '🕸️' };
+
+    const avatar = (m) => {
+        const s = el('span', 'avatar avatar-sm' + (m.foto ? ' com-foto' : ''));
+        if (m.foto) { const i = el('img'); i.src = m.foto; i.alt = ''; s.append(i); } else s.textContent = m.iniciais;
+        return s;
+    };
+    // texto com links http(s) clicaveis
+    const textoComLinks = (alvo, t) => {
+        const re = /https?:\/\/[^\s<>"']+/g; let pos = 0; let m;
+        while ((m = re.exec(t))) {
+            if (m.index > pos) alvo.append(document.createTextNode(t.slice(pos, m.index)));
+            const a = el('a', null, m[0]); a.href = m[0]; a.target = '_blank'; a.rel = 'noopener noreferrer'; alvo.append(a);
+            pos = m.index + m[0].length;
+        }
+        if (pos < t.length) alvo.append(document.createTextNode(t.slice(pos)));
+    };
+    const montarPartes = (p, partes) => {
+        const cartoes = [];
+        partes.forEach((x) => {
+            if (x.t === 'texto') textoComLinks(p, x.v);
+            else if (x.t === 'mencao') p.append(el('span', 'chat-mencao' + (x.eu ? ' eu' : ''), '@' + x.nome));
+            else if (x.t === 'ref') {
+                const chipTxt = (ICONES[x.tipo] || '#') + ' ' + x.titulo;
+                if (x.bloqueado) { p.append(el('span', 'chat-ref-chip bloqueado', chipTxt)); return; }
+                const a = el('a', 'chat-ref-chip', chipTxt); a.href = x.url; p.append(a);
+                const c = el('a', 'chat-cartao cartao-' + x.tipo); c.href = x.url;
+                c.append(el('span', 'chat-cartao-ic', ICONES[x.tipo] || '#'));
+                const d = el('span', 'chat-cartao-txt'); d.append(el('small', null, ({ cliente: 'Cliente', proposta: 'Proposta', tarefa: 'Tarefa', produto: 'Produto', grupo: 'Grupo econômico' })[x.tipo] || ''), el('strong', null, x.titulo));
+                if (x.sub) d.append(el('span', null, x.sub));
+                c.append(d, el('span', 'chat-cartao-seta', '→'));
+                cartoes.push(c);
+            }
+        });
+        return cartoes;
+    };
+
+    const acoes = (m, bolha) => {
+        const bar = el('div', 'chat-acoes');
+        emojis.slice(0, 6).forEach((e) => {
+            const b = el('button', 'chat-acao-emoji', e); b.type = 'button'; b.title = 'Reagir ' + e;
+            b.addEventListener('click', () => reagir(m.id, e)); bar.append(b);
+        });
+        const tarefa = el('button', 'chat-acao', '📋'); tarefa.type = 'button'; tarefa.title = 'Transformar em tarefa';
+        tarefa.addEventListener('click', () => {
+            const txt = bolha.querySelector('p').textContent.trim();
+            const u = new URL(base + '/equipe/tarefas', location.href);
+            u.searchParams.set('nova', '1'); u.searchParams.set('titulo', txt.slice(0, 150));
+            u.searchParams.set('descricao', txt + '\n\n— ' + m.nome + ', no bate-papo (' + diaTexto(m.dia) + ' ' + m.hora + ')');
+            location.href = u.toString();
+        });
+        const copiar = el('button', 'chat-acao', '⧉'); copiar.type = 'button'; copiar.title = 'Copiar texto';
+        copiar.addEventListener('click', () => navigator.clipboard?.writeText(bolha.querySelector('p').textContent));
+        bar.append(tarefa, copiar);
+        return bar;
+    };
+
+    const adicionar = (msgs, rolar) => {
+        caixa.querySelector('.chat-carregando')?.remove();
+        msgs.forEach((m) => {
+            if (m.id <= ultimo) return;
+            if (!primeiro) primeiro = m.id;
+            if (m.dia !== ultimoDia) { caixa.append(el('div', 'chat-dia', diaTexto(m.dia))); ultimoDia = m.dia; ultimoAutor = ''; }
+            const seguido = ultimoAutor === m.nome;
+            const linha = el('div', 'chat-msg' + (m.meu ? ' minha' : '') + (seguido ? ' seguida' : '') + (m.partes.some((x) => x.t === 'mencao' && x.eu) ? ' me-citou' : ''));
+            linha.dataset.id = m.id;
+            if (!m.meu) linha.append(seguido ? el('span', 'avatar-vazio') : avatar(m));
+            const col = el('div', 'chat-coluna');
+            const bolha = el('div', 'chat-bolha');
+            if (!m.meu && !seguido) bolha.append(el('strong', null, m.nome));
+            const p = el('p');
+            const cartoes = montarPartes(p, m.partes);
+            bolha.append(p);
+            cartoes.forEach((c) => bolha.append(c));
+            const h = el('small', 'chat-hora', m.hora);
+            if (m.meu && direta) h.append(el('span', 'chat-visto', ' ✓✓'));
+            bolha.append(h);
+            col.append(bolha, el('div', 'chat-reacoes'));
+            linha.append(col, acoes(m, bolha));
+            caixa.append(linha);
+            ultimo = m.id; ultimoAutor = m.nome;
+        });
+        if (rolar) caixa.scrollTop = caixa.scrollHeight;
+    };
+
+    const pintarReacoes = (mapa) => {
+        caixa.querySelectorAll('.chat-msg').forEach((linha) => {
+            const alvo = linha.querySelector('.chat-reacoes');
+            const itens = mapa[linha.dataset.id] || [];
+            const chave = JSON.stringify(itens);
+            if (alvo.dataset.chave === chave) return;
+            alvo.dataset.chave = chave; alvo.textContent = '';
+            itens.forEach((r) => {
+                const b = el('button', 'chat-reacao' + (r.eu ? ' minha' : ''), r.e + ' ' + r.n); b.type = 'button'; b.title = r.nomes;
+                b.addEventListener('click', () => reagir(Number(linha.dataset.id), r.e)); alvo.append(b);
+            });
+        });
+    };
+    const pintarVistos = () => {
+        if (!direta) return;
+        caixa.querySelectorAll('.chat-msg.minha').forEach((l) => l.classList.toggle('lida', Number(l.dataset.id) <= lidoOutro));
+    };
+    const digitandoBox = chat.querySelector('[data-chat-digitando]');
+    const pintarDigitando = (nomes) => {
+        if (!digitandoBox) return;
+        digitandoBox.hidden = !nomes.length;
+        digitandoBox.querySelector('[data-chat-digitando-texto]').textContent = nomes.length === 1 ? nomes[0] + ' está digitando…' : nomes.join(', ') + ' estão digitando…';
+    };
+
+    let buscando = false;
+    const buscar = async (primeira) => {
+        if (buscando) return; buscando = true;
+        try {
+            const rolar = primeira || perto();
+            const r = await fetch(base + '/equipe/chat/' + atual + '/mensagens?depois=' + ultimo + '&desde=' + primeiro, { headers: { ...json, 'X-Neo-Pulso': '1' }, credentials: 'same-origin' });
+            if (r.ok) {
+                const d = await r.json();
+                if (primeira && d.mensagens.length === 0) { const c = caixa.querySelector('.chat-carregando'); if (c) c.textContent = 'Nenhuma mensagem ainda. Diga olá! 👋'; }
+                adicionar(d.mensagens, rolar);
+                pintarReacoes(d.reacoes || {});
+                lidoOutro = d.lido_outro || 0; pintarVistos();
+                pintarDigitando(d.digitando || []);
+            }
+        } catch (e) { /* tenta de novo */ }
+        buscando = false;
+    };
+    const reagir = async (id, emoji) => { await post(base + '/equipe/chat/' + atual + '/mensagens/' + id + '/reagir', { emoji }); buscar(false); };
+
+    const atualizarLista = async () => {
+        try {
+            const r = await fetch(base + '/equipe/chat/conversas', { headers: { ...json, 'X-Neo-Pulso': '1' }, credentials: 'same-origin' });
+            if (!r.ok || !lista) return;
+            const d = await r.json();
+            d.conversas.forEach((c) => {
+                const a = lista.querySelector('[data-conversa="' + c.id + '"]');
+                if (!a) return;
+                let b = a.querySelector('.menu-badge');
+                if (c.nao_lidas > 0 && c.id !== atual) { if (!b) { b = el('span', 'menu-badge'); a.append(b); } b.textContent = c.nao_lidas; } else b?.remove();
+                const s = a.querySelector('.chat-resumo small');
+                if (s && c.ultima) s.textContent = (c.ultima_de ? c.ultima_de.split(' ')[0] + ': ' : '') + c.ultima.replace(/@\{u:\d+\}/g, '@…').replace(/#\{(\w+):\d+\}/g, '#$1');
+            });
+        } catch (e) { /* ignora */ }
+    };
+
+    // resposta "so para voce" (comandos e Neozin)
+    const efemera = (e) => {
+        const box = el('div', 'chat-efemera');
+        const topo = el('div', 'chat-efemera-topo');
+        topo.append(el('span', null, e.tipo === 'neozin' ? '⚡ Neozin · só você vê' : 'Só você vê isto'));
+        const x = el('button', 'aviso-fechar', '×'); x.type = 'button'; x.addEventListener('click', () => box.remove()); topo.append(x);
+        box.append(topo);
+        const negrito = (alvo, t) => t.split(/(\*\*[^*]+\*\*)/).forEach((pedaco) => alvo.append(pedaco.startsWith('**') ? el('strong', null, pedaco.slice(2, -2)) : document.createTextNode(pedaco)));
+        if (e.tipo === 'neozin') {
+            box.append(el('p', 'chat-efemera-pergunta', '“' + e.pergunta + '”'));
+            (e.blocos || []).forEach((b) => {
+                if (b.tipo === 'texto' || b.tipo === 'aviso') { const p = el('p', b.tipo === 'aviso' ? 'chat-efemera-aviso' : null); negrito(p, b.texto || ''); box.append(p); }
+                else if (b.tipo === 'numeros') { const g = el('div', 'chat-efemera-numeros'); (b.itens || []).forEach((n) => { const c = el('div'); c.append(el('small', null, n.rotulo), el('strong', null, n.valor)); if (n.extra) c.append(el('span', null, n.extra)); if (n.variacao) c.append(el('span', 'var', n.variacao)); g.append(c); }); box.append(g); }
+                else if (b.tipo === 'tabela') { const w = el('div', 'nz-tabela-caixa'); const t = el('table', 'nz-tabela'); const th = el('tr'); (b.colunas || []).forEach((c) => th.append(el('th', null, c))); const thead = el('thead'); thead.append(th); t.append(thead); const tb = el('tbody'); (b.linhas || []).forEach((l) => { const tr = el('tr'); l.forEach((c) => tr.append(el('td', null, c))); tb.append(tr); }); t.append(tb); w.append(t); box.append(w); }
+                else if (b.tipo === 'link') { const a = el('a', 'nz-link', b.rotulo + ' →'); a.href = /^https?:/.test(b.url) ? b.url : base + b.url; if (b.externo) { a.target = '_blank'; a.rel = 'noopener'; } box.append(a); }
+            });
+        } else box.append(...(e.texto || '').split('\n').map((l) => el('p', null, l)));
+        caixa.append(box);
+        caixa.scrollTop = caixa.scrollHeight;
+    };
+
+    buscar(true);
+    setInterval(() => buscar(false), document.hidden ? 8000 : 3000);
+    setInterval(() => { if (!document.hidden) atualizarLista(); }, 10000);
+
+    // ---- campo de mensagem: @pessoas, #referencias, /comandos, emojis ----
+    const campo = form.querySelector('textarea');
+    const sug = form.querySelector('[data-chat-sugestoes]');
+    const tokens = new Map(); // rotulo visivel -> codigo
+    const ajustar = () => { campo.style.height = 'auto'; campo.style.height = Math.min(campo.scrollHeight, 160) + 'px'; };
+    const normal = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const COMANDOS = [
+        { rotulo: '/neozin', sub: 'Pergunte ao Neozin (resposta só para você)', inserir: '/neozin ' },
+        { rotulo: '/lembrar', sub: 'Lembrete no seu calendário: /lembrar amanhã 9h revisar proposta', inserir: '/lembrar ' },
+        { rotulo: '/tarefa', sub: 'Cria tarefa: /tarefa @pessoa título até 23/12 17h', inserir: '/tarefa ' },
+        { rotulo: '/ajuda', sub: 'Mostra tudo o que o bate-papo faz', inserir: '/ajuda' },
+    ];
+    let itens = []; let sel = 0; let gatilho = null; let timerRef = null;
+
+    const fecharSug = () => { sug.hidden = true; itens = []; gatilho = null; };
+    const mostrar = (lista2) => {
+        itens = lista2; sel = 0; sug.textContent = '';
+        if (!itens.length) { fecharSug(); return; }
+        itens.forEach((it, i) => {
+            const b = el('button', 'chat-sug' + (i === 0 ? ' ativa' : '')); b.type = 'button'; b.setAttribute('role', 'option');
+            const ic = it.pessoa ? avatar(it.pessoa) : el('span', 'chat-sug-ic', it.ic || '#');
+            const t = el('span', 'chat-sug-txt'); t.append(el('strong', null, it.rotulo)); if (it.sub) t.append(el('small', null, it.sub));
+            b.append(ic, t);
+            b.addEventListener('mousedown', (e) => { e.preventDefault(); escolher(i); });
+            sug.append(b);
+        });
+        sug.hidden = false;
+    };
+    const marcar = () => sug.querySelectorAll('.chat-sug').forEach((b, i) => b.classList.toggle('ativa', i === sel));
+    const escolher = (i) => {
+        const it = itens[i]; if (!it || !gatilho) return;
+        const antes = campo.value.slice(0, gatilho.inicio); const depois = campo.value.slice(campo.selectionStart);
+        const inserir = it.inserir;
+        if (it.token) tokens.set(inserir.trim(), it.token);
+        campo.value = antes + inserir + (inserir.endsWith(' ') ? '' : ' ') + depois.replace(/^\s+/, '');
+        const pos = (antes + inserir).length + (inserir.endsWith(' ') ? 0 : 1);
+        campo.setSelectionRange(pos, pos); campo.focus(); fecharSug(); ajustar();
+    };
+    const analisar = () => {
+        const ate = campo.value.slice(0, campo.selectionStart);
+        let m = ate.match(/(^|\s)@([\p{L}\d.]{0,30})$/u);
+        if (m) {
+            gatilho = { tipo: '@', inicio: ate.length - m[2].length - 1 };
+            const q = normal(m[2]);
+            mostrar(pessoas.filter((p) => normal(p.nome).includes(q) || normal(p.setor).includes(q)).slice(0, 7)
+                .map((p) => ({ pessoa: p, rotulo: p.nome, sub: p.setor, inserir: '@' + p.nome + ' ', token: '@{u:' + p.id + '}' })));
+            return;
+        }
+        m = ate.match(/(^|\s)#([^\s#@]{1,40}(?: [^\s#@]{1,40}){0,2})$/u);
+        if (m) {
+            gatilho = { tipo: '#', inicio: ate.length - m[2].length - 1 };
+            clearTimeout(timerRef);
+            const q = m[2];
+            timerRef = setTimeout(async () => {
+                try {
+                    const r = await fetch(base + '/equipe/chat/referencias?q=' + encodeURIComponent(q), { headers: json, credentials: 'same-origin' });
+                    const d = await r.json();
+                    if (gatilho && gatilho.tipo === '#') mostrar((d.itens || []).map((x) => ({ ic: ICONES[x.tipo], rotulo: x.rotulo, sub: x.tipo_rotulo + (x.sub ? ' · ' + x.sub : ''), inserir: '#' + x.rotulo + ' ', token: x.token })));
+                } catch (e) { fecharSug(); }
+            }, 220);
+            return;
+        }
+        m = ate.match(/^\/(\w*)$/);
+        if (m) {
+            gatilho = { tipo: '/', inicio: 0 };
+            mostrar(COMANDOS.filter((c) => c.rotulo.startsWith('/' + m[1])).map((c) => ({ ic: '⚡', ...c })));
+            return;
+        }
+        fecharSug();
+    };
+    campo.addEventListener('input', () => { ajustar(); analisar(); avisarDigitando(); });
+    campo.addEventListener('click', analisar);
+    campo.addEventListener('blur', () => setTimeout(fecharSug, 150));
+    campo.addEventListener('keydown', (e) => {
+        if (!sug.hidden && itens.length) {
+            if (e.key === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % itens.length; marcar(); return; }
+            if (e.key === 'ArrowUp') { e.preventDefault(); sel = (sel - 1 + itens.length) % itens.length; marcar(); return; }
+            if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); escolher(sel); return; }
+            if (e.key === 'Escape') { e.preventDefault(); fecharSug(); return; }
+        }
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+    });
+
+    let ultimoAviso = 0;
+    const avisarDigitando = () => {
+        const agora = Date.now();
+        if (agora - ultimoAviso < 3000 || campo.value.trim() === '') return;
+        ultimoAviso = agora;
+        post(base + '/equipe/chat/' + atual + '/digitando').catch(() => {});
+    };
+
+    // emojis no campo
+    const painelEmoji = form.querySelector('[data-chat-emojis]');
+    const botaoEmoji = form.querySelector('[data-chat-emoji]');
+    ['😀', '😂', '😉', '😍', '🤔', '😅', '👍', '👏', '🙏', '💪', '🎉', '🔥', '✅', '❌', '⚡', '🔌', '📦', '🚚', '💰', '📈', '📉', '⏰', '👀', '❤️'].forEach((e) => {
+        const b = el('button', null, e); b.type = 'button';
+        b.addEventListener('click', () => { const i = campo.selectionStart; campo.value = campo.value.slice(0, i) + e + campo.value.slice(campo.selectionEnd); campo.setSelectionRange(i + e.length, i + e.length); campo.focus(); painelEmoji.hidden = true; });
+        painelEmoji?.append(b);
+    });
+    botaoEmoji?.addEventListener('click', () => { painelEmoji.hidden = !painelEmoji.hidden; });
+
+    let enviando = false;
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        let texto = campo.value.trim();
+        if (texto === '' || enviando) return;
+        // rotulos escolhidos (@Fulano, #Cliente 900) viram codigos
+        [...tokens.keys()].sort((a, b) => b.length - a.length).forEach((rot) => { texto = texto.split(rot).join(tokens.get(rot)); });
+        enviando = true;
+        try {
+            const r = await post(base + '/equipe/chat/' + atual + '/mensagens', { texto });
+            const d = await r.json().catch(() => ({}));
+            if (r.ok && d.ok) {
+                campo.value = ''; tokens.clear(); ajustar();
+                if (d.efemera) efemera(d.efemera);
+                await buscar(true);
+            } else alert(d.erro || 'Não foi possível enviar. Recarregue a página.');
+        } catch (err) { alert('Sem conexão. Tente de novo.'); }
+        enviando = false;
+        campo.focus();
+    });
+    campo.focus();
+});
