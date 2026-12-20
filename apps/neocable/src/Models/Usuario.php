@@ -28,6 +28,9 @@ final class Usuario
         public readonly bool $ativo,
         public readonly ?string $ultimoAcessoEm,
         public readonly ?string $createdAt,
+        public readonly ?string $foto = null,
+        public readonly ?string $ramal = null,
+        public readonly ?string $sobre = null,
     ) {
     }
 
@@ -163,10 +166,73 @@ final class Usuario
         return $valor === '' ? null : $valor;
     }
 
+    /** Primeiro nome (para saudacoes e bate-papo). */
+    public function primeiroNome(): string
+    {
+        return preg_split('/\s+/', trim($this->nome))[0] ?? $this->nome;
+    }
+
+    /** Iniciais (ate 2 letras) para o avatar sem foto. */
+    public static function iniciais(string $nome): string
+    {
+        return mb_strtoupper(implode('', array_map(static fn ($p) => mb_substr($p, 0, 1), array_slice(preg_split('/\s+/', trim($nome)) ?: [], 0, 2))));
+    }
+
+    /**
+     * Perfil editado pelo proprio usuario (nome, login, e-mail e perfil
+     * continuam com o gestor).
+     * @param array{setor:string, cargo:string, telefone:string, ramal:string, sobre:string} $d
+     */
+    public static function atualizarPerfil(int $id, array $d): void
+    {
+        Database::connection()->prepare('UPDATE usuarios SET setor = ?, cargo = ?, telefone = ?, ramal = ?, sobre = ? WHERE id = ?')
+            ->execute([self::opcional($d['setor']), self::opcional($d['cargo']), self::opcional($d['telefone']), self::opcional($d['ramal']), self::opcional($d['sobre']), $id]);
+    }
+
+    /** Troca a foto; devolve o arquivo anterior (para apagar). */
+    public static function definirFoto(int $id, ?string $arquivo): ?string
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT foto_arquivo FROM usuarios WHERE id = ?');
+        $stmt->execute([$id]);
+        $anterior = $stmt->fetchColumn();
+        $pdo->prepare('UPDATE usuarios SET foto_arquivo = ? WHERE id = ?')->execute([$arquivo, $id]);
+
+        return is_string($anterior) ? $anterior : null;
+    }
+
+    /** Marca o usuario como presente agora (pulso da tela). */
+    public static function marcarVisto(int $id): void
+    {
+        Database::connection()->prepare('UPDATE usuarios SET visto_em = NOW() WHERE id = ?')->execute([$id]);
+    }
+
+    /**
+     * Equipe (usuarios ativos) com presenca: online = pulso no ultimo minuto e meio.
+     * @return array<int, array{id:int, nome:string, setor:?string, cargo:?string, telefone:?string, ramal:?string, sobre:?string, foto_arquivo:?string, online:bool, visto_em:?string}>
+     */
+    public static function equipe(): array
+    {
+        $rows = Database::connection()->query(
+            'SELECT id, nome, setor, cargo, telefone, ramal, sobre, foto_arquivo, visto_em,
+                    (visto_em IS NOT NULL AND visto_em >= NOW() - INTERVAL 90 SECOND) AS online
+             FROM usuarios WHERE ativo = 1 ORDER BY nome'
+        )->fetchAll();
+
+        foreach ($rows as &$r) {
+            $r['id'] = (int) $r['id'];
+            $r['online'] = (bool) $r['online'];
+        }
+
+        return $rows;
+    }
+
     public static function trocarSenha(int $id, string $senha): void
     {
         Database::connection()->prepare('UPDATE usuarios SET senha_hash = ? WHERE id = ?')
             ->execute([password_hash($senha, PASSWORD_DEFAULT), $id]);
+        // senha nova: os aparelhos com "manter conectado" precisam entrar de novo
+        \Neo\Core\Auth::esquecerAparelhos($id);
     }
 
     /** O usuario ja viu (ou pulou) o tutorial do Neozin? */
@@ -266,6 +332,7 @@ final class Usuario
             (int) $r['id'], (string) $r['nome'], (string) $r['login'], (string) $r['email'],
             $r['setor'], $r['cargo'], $r['telefone'], (string) $r['senha_hash'],
             (string) $r['perfil'], (bool) $r['ativo'], $r['ultimo_acesso_em'], $r['created_at'],
+            $r['foto_arquivo'] ?? null, $r['ramal'] ?? null, $r['sobre'] ?? null,
         );
     }
 }

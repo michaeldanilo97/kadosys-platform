@@ -47,7 +47,7 @@ if ($podePreco) {
                     <?php if (!empty($modulo['em_desenvolvimento'])): ?><span class="selo-dev">Em desenvolvimento</span><?php endif; ?>
                 </h4>
                 <?php foreach ($modulo['itens'] as $chave => $item): ?>
-                    <?= $link($chave, $item['url'], $item['icone'], $item['rotulo'], !Menu::entregue($item) ? '<span class="fase" title="Previsto para a Fase ' . $item['fase'] . '">F' . $item['fase'] . '</span>' : '') ?>
+                    <?= $link($chave, $item['url'], $item['icone'], $item['rotulo'], !Menu::entregue($item) ? '<span class="fase" title="Previsto para a Fase ' . $item['fase'] . '">F' . $item['fase'] . '</span>' : (in_array($chave, ['chat', 'tarefas'], true) ? '<span class="menu-badge" data-badge="' . $chave . '" hidden></span>' : '')) ?>
                 <?php endforeach; ?>
             </nav>
         <?php endforeach; ?>
@@ -62,7 +62,7 @@ if ($podePreco) {
         <?php endif; ?>
 
         <div class="menu-grupo rodape-menu">
-            <?= $link('perfil', '/perfil', 'chave', 'Minha conta') ?>
+            <?= $link('perfil', '/perfil', 'usuarios', 'Meu perfil') ?>
             <form method="post" action="<?= $base ?>/logout">
                 <?= $csrf ?>
                 <button type="submit" class="btn-texto menu-sair"><?= Icone::svg('sair') ?><span>Sair</span></button>
@@ -102,13 +102,13 @@ if ($podePreco) {
                 <button type="button" class="botao-icone" data-tema-alternar aria-label="Alternar tema claro/escuro" title="Alternar tema">
                     <span class="so-escuro"><?= Icone::svg('sol') ?></span><span class="so-claro"><?= Icone::svg('lua') ?></span>
                 </button>
-                <div class="usuario-topo">
-                    <span class="avatar" aria-hidden="true"><?= View::e($iniciais) ?></span>
+                <a class="usuario-topo" href="<?= $base ?>/perfil" title="Meu perfil">
+                    <?= \Neo\Core\Avatar::html($base, $usuario->nome, $usuario->foto) ?>
                     <div>
                         <?= View::e($usuario->nome) ?>
                         <small><?= View::e($usuario->ehGestor() ? 'Gestor' : 'Usuário') ?><?= $usuario->cargo ? ' · ' . View::e($usuario->cargo) : '' ?></small>
                     </div>
-                </div>
+                </a>
             </div>
         </header>
         <div class="faixa-mercado" data-faixa-mercado data-noticias="<?= $base ?>/noticias">
@@ -132,6 +132,7 @@ if ($podePreco) {
     </div>
 </div>
 <div class="veu" data-menu-fechar></div>
+<div class="avisos" data-avisos data-pulso="<?= $base ?>/equipe/pulso" data-base="<?= $base ?>" aria-live="polite"></div>
 <?php require __DIR__ . '/../partes/neozin.php'; ?>
 <?php
 // logo apos o login: os cabos terminam de se conectar e a tela some sozinha

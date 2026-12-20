@@ -35,6 +35,7 @@ final class AuthController extends Controller
             'erro' => Session::flash('login_erro'),
             'sucesso' => Session::flash('login_sucesso'),
             'identificador' => Session::flash('login_identificador') ?? '',
+            'manterConectado' => (bool) Session::flash('login_manter'),
         ], 'auth');
     }
 
@@ -68,7 +69,7 @@ final class AuthController extends Controller
 
         Usuario::registrarTentativa($chave, $this->ip(), true);
         Usuario::registrarAcesso($usuario->id);
-        (new Auth($this->config))->login($usuario);
+        (new Auth($this->config))->login($usuario, (string) $this->request->input('manter_conectado', '') === '1');
         LogOperacao::registrar($usuario->id, 'login', null, [], $this->ip());
         // tela de carregamento (cabos se conectando) na primeira pagina apos entrar
         Session::flash('entrada', (string) (preg_split('/\s+/', trim($usuario->nome))[0] ?? ''));
@@ -175,6 +176,7 @@ final class AuthController extends Controller
     {
         Session::flash('login_erro', $mensagem);
         Session::flash('login_identificador', $identificador);
+        Session::flash('login_manter', (string) $this->request->input('manter_conectado', '') === '1');
         $this->redirect('/login');
     }
 }

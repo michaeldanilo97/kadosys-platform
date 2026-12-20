@@ -29,6 +29,7 @@ final class Permissoes
             'comercial.tabelas.ver' => 'Consultar tabelas de preços',
             'comercial.precos' => 'Ver a análise comercial de preços',
             'comercial.inteligencia' => 'Ver a Inteligência Comercial (resumos)',
+            'comercial.metas' => 'Ver as metas e o acompanhamento meta × realizado (os números exigem também o dashboard ou a análise da base)',
             'comercial.apresentacao' => 'Gerar apresentações em PowerPoint (só com os dados que já pode ver)',
             'comercial.pendencias.ver' => 'Consultar a Central de Pendências',
             'comercial.importacoes.ver' => 'Consultar o histórico de importações',
@@ -41,6 +42,7 @@ final class Permissoes
             'comercial.tabelas.importar' => 'Importar tabelas de preços',
             'comercial.pendencias.tratar' => 'Tratar pendências (analisar, resolver, descartar)',
             'comercial.propostas' => 'Montar propostas comerciais (pesquisa de preço, propostas e PDF)',
+            'comercial.metas.editar' => 'Cadastrar e alterar metas de vendas e faturamento',
         ],
     ];
 

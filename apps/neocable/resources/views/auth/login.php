@@ -22,6 +22,7 @@
         </div>
         <small class="aviso-caps" data-aviso-caps hidden>Caps Lock ligado</small>
     </div>
+    <label class="check manter-conectado"><input type="checkbox" name="manter_conectado" value="1"<?= !empty($manterConectado) ? ' checked' : '' ?>> <span>Manter conectado neste aparelho <small>(30 dias; não use em computador compartilhado)</small></span></label>
     <button type="submit" class="btn btn-primario btn-bloco btn-energia"><span>Entrar</span></button>
 </form>
 <a class="link-auth" href="<?= $base ?>/esqueci-senha">Esqueci minha senha</a>

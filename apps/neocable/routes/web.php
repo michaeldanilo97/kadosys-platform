@@ -14,6 +14,11 @@ use Neo\Controllers\ApresentacaoController;
 use Neo\Controllers\AssistenteController;
 use Neo\Controllers\AuthController;
 use Neo\Controllers\BiController;
+use Neo\Controllers\CalendarioController;
+use Neo\Controllers\ChatController;
+use Neo\Controllers\EquipeController;
+use Neo\Controllers\MetaController;
+use Neo\Controllers\TarefaController;
 use Neo\Controllers\ClienteController;
 use Neo\Controllers\FamiliaController;
 use Neo\Controllers\GrupoController;
@@ -56,6 +61,40 @@ $router->post('/assistente', [AssistenteController::class, 'perguntar'], [AuthMi
 $router->post('/assistente/tutorial-visto', [AssistenteController::class, 'tutorialVisto'], [AuthMiddleware::class]);
 $router->get('/perfil', [PerfilController::class, 'mostrar'], [AuthMiddleware::class]);
 $router->post('/perfil/senha', [PerfilController::class, 'trocarSenha'], [AuthMiddleware::class]);
+$router->post('/perfil', [PerfilController::class, 'salvar'], [AuthMiddleware::class]);
+$router->post('/perfil/foto', [PerfilController::class, 'enviarFoto'], [AuthMiddleware::class]);
+$router->post('/perfil/foto/remover', [PerfilController::class, 'removerFoto'], [AuthMiddleware::class]);
+
+// --- Equipe: bate-papo, tarefas, calendario e pessoas (todo usuario logado) ---
+$logado = [AuthMiddleware::class];
+$router->get('/equipe/pulso', [EquipeController::class, 'pulso'], $logado);
+$router->get('/equipe/pessoas', [EquipeController::class, 'pessoas'], $logado);
+$router->get('/equipe/chat', [ChatController::class, 'index'], $logado);
+$router->get('/equipe/chat/conversas', [ChatController::class, 'lista'], $logado);
+$router->post('/equipe/chat/direta', [ChatController::class, 'direta'], $logado);
+$router->post('/equipe/chat/equipes', [ChatController::class, 'criarEquipe'], $logado);
+$router->get('/equipe/chat/{id}/mensagens', [ChatController::class, 'mensagens'], $logado);
+$router->post('/equipe/chat/{id}/mensagens', [ChatController::class, 'enviar'], $logado);
+$router->get('/equipe/chat/referencias', [ChatController::class, 'referencias'], $logado);
+$router->post('/equipe/chat/{id}/mensagens/{mensagem}/reagir', [ChatController::class, 'reagir'], $logado);
+$router->post('/equipe/chat/{id}/digitando', [ChatController::class, 'digitando'], $logado);
+$router->post('/equipe/chat/{id}/membros', [ChatController::class, 'adicionarMembros'], $logado);
+$router->post('/equipe/chat/{id}/sair', [ChatController::class, 'sair'], $logado);
+$router->get('/equipe/tarefas', [TarefaController::class, 'index'], $logado);
+$router->post('/equipe/tarefas', [TarefaController::class, 'criar'], $logado);
+$router->get('/equipe/tarefas/{id}', [TarefaController::class, 'ver'], $logado);
+$router->post('/equipe/tarefas/{id}', [TarefaController::class, 'atualizar'], $logado);
+$router->post('/equipe/tarefas/{id}/situacao', [TarefaController::class, 'situacao'], $logado);
+$router->post('/equipe/tarefas/{id}/comentarios', [TarefaController::class, 'comentar'], $logado);
+$router->post('/equipe/tarefas/{id}/lembrete', [TarefaController::class, 'lembrete'], $logado);
+$router->post('/equipe/tarefas/{id}/excluir', [TarefaController::class, 'excluir'], $logado);
+$router->get('/equipe/tarefas/{id}/anexos/{anexo}', [TarefaController::class, 'baixar'], $logado);
+$router->post('/equipe/tarefas/{id}/anexos/{anexo}/excluir', [TarefaController::class, 'excluirAnexo'], $logado);
+$router->get('/equipe/calendario', [CalendarioController::class, 'index'], $logado);
+$router->post('/equipe/calendario/lembretes', [CalendarioController::class, 'criar'], $logado);
+$router->post('/equipe/calendario/lembretes/{id}', [CalendarioController::class, 'atualizar'], $logado);
+$router->post('/equipe/calendario/lembretes/{id}/feito', [CalendarioController::class, 'feito'], $logado);
+$router->post('/equipe/calendario/lembretes/{id}/excluir', [CalendarioController::class, 'excluir'], $logado);
 
 // Comercial: cada pagina com a permissao do item do menu (paginas das
 // proximas fases ainda mostram "em construcao").
@@ -129,6 +168,12 @@ $router->post('/comercial/tabelas/importar/{token}', [TabelaPrecoController::cla
 $router->post('/comercial/tabelas/importar/{token}/cancelar', [TabelaPrecoController::class, 'cancelar'], $ver('tabelas.importar'));
 $router->get('/comercial/tabelas/comparar', [TabelaPrecoController::class, 'comparar'], $ver('tabelas.ver'));
 $router->get('/comercial/tabelas/{id}', [TabelaPrecoController::class, 'ver'], $ver('tabelas.ver'));
+
+// --- Metas de vendas e faturamento --------------------------------------
+$router->get('/comercial/metas', [MetaController::class, 'index'], $ver('metas'));
+$router->get('/comercial/metas/cadastro', [MetaController::class, 'cadastro'], $ver('metas.editar'));
+$router->post('/comercial/metas/cadastro', [MetaController::class, 'salvar'], $ver('metas.editar'));
+$router->post('/comercial/metas/copiar', [MetaController::class, 'copiar'], $ver('metas.editar'));
 
 // --- Fase 6: Inteligencia Comercial ------------------------------------
 $router->get('/comercial/apresentacao', [ApresentacaoController::class, 'index'], $ver('apresentacao'));

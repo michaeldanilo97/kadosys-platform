@@ -21,6 +21,7 @@ final class Menu
                 'dashboard' => ['rotulo' => 'Dashboard gerencial', 'url' => '/comercial/dashboard', 'perm' => 'comercial.dashboard', 'icone' => 'grafico', 'fase' => 5, 'descricao' => 'Indicadores de vendas e faturamento, evolução mensal, comparação anual e mapa por estado.'],
                 'vendas' => ['rotulo' => 'Análise de vendas', 'url' => '/comercial/vendas', 'perm' => 'comercial.vendas', 'icone' => 'carrinho', 'fase' => 5, 'descricao' => 'Pedidos emitidos por período, cliente, grupo, estado, produto e vendedor.'],
                 'faturamento' => ['rotulo' => 'Análise de faturamento', 'url' => '/comercial/faturamento', 'perm' => 'comercial.faturamento', 'icone' => 'nota', 'fase' => 5, 'descricao' => 'Notas fiscais faturadas e diferença entre pedidos emitidos e faturados.'],
+                'metas' => ['rotulo' => 'Metas', 'url' => '/comercial/metas', 'perm' => 'comercial.metas', 'icone' => 'trofeu', 'fase' => 7, 'descricao' => 'Metas mensais em R$ de vendas e de faturamento por grupo econômico e por família de cabos, com meta × realizado.'],
                 'precos' => ['rotulo' => 'Análise de preços', 'url' => '/comercial/precos', 'perm' => 'comercial.precos', 'icone' => 'balanca', 'fase' => 4, 'descricao' => 'Tabela x Venda, Tabela x Faturamento e Venda x Faturamento, com ICMS identificado e frete do cliente.'],
                 'propostas' => ['rotulo' => 'Propostas', 'url' => '/comercial/propostas', 'perm' => 'comercial.propostas', 'icone' => 'proposta', 'fase' => 7, 'descricao' => 'Monte propostas com a tabela vigente: ICMS, desconto, frete, preço target, quantidade e PDF.'],
                 'inteligencia' => ['rotulo' => 'Inteligência Comercial', 'url' => '/comercial/inteligencia', 'perm' => 'comercial.inteligencia', 'icone' => 'lampada', 'fase' => 6, 'descricao' => 'Resumos gerenciais calculados dos dados reais: quedas, crescimentos e alertas.'],
@@ -32,6 +33,15 @@ final class Menu
                 'importacao' => ['rotulo' => 'Importação de dados', 'url' => '/comercial/importacao', 'perm' => 'comercial.importar', 'icone' => 'upload', 'fase' => 3, 'descricao' => 'Relatórios de Venda e de Notas do UNO, com validação, prévia e controle de duplicidade.'],
                 'pendencias' => ['rotulo' => 'Central de pendências', 'url' => '/comercial/pendencias', 'perm' => 'comercial.pendencias.ver', 'icone' => 'alerta', 'fase' => 3, 'descricao' => 'ICMS não identificado, cliente ou produto não cadastrado, divergências de reimportação e outros.'],
                 'historico' => ['rotulo' => 'Histórico de importações', 'url' => '/comercial/importacoes', 'perm' => 'comercial.importacoes.ver', 'icone' => 'relogio', 'fase' => 3, 'descricao' => 'Todas as importações com novos, duplicados ignorados, atualizados e pendências.'],
+            ],
+        ],
+        'equipe' => [
+            'titulo' => 'Equipe',
+            'itens' => [
+                'chat' => ['rotulo' => 'Bate-papo', 'url' => '/equipe/chat', 'perm' => null, 'icone' => 'chat', 'fase' => 7, 'descricao' => 'Converse com a equipe: canal geral, equipes e conversas diretas.'],
+                'tarefas' => ['rotulo' => 'Tarefas', 'url' => '/equipe/tarefas', 'perm' => null, 'icone' => 'tarefa', 'fase' => 7, 'descricao' => 'Crie e acompanhe tarefas com responsável, prazo, prioridade, arquivos e lembretes.'],
+                'calendario' => ['rotulo' => 'Calendário', 'url' => '/equipe/calendario', 'perm' => null, 'icone' => 'calendario', 'fase' => 7, 'descricao' => 'Seus lembretes e os prazos das suas tarefas, mês a mês.'],
+                'pessoas' => ['rotulo' => 'Pessoas', 'url' => '/equipe/pessoas', 'perm' => null, 'icone' => 'usuarios', 'fase' => 7, 'descricao' => 'Quem é quem: foto, setor, cargo, ramal e quem está online.'],
             ],
         ],
         'logistica' => [
