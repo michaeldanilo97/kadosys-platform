@@ -35,7 +35,25 @@ final class EquipeController extends Controller
             'lembretes' => array_map(static fn ($l) => $l + ['hora' => date('d/m H:i', (int) strtotime($l['quando']))], Lembrete::vencidosParaAvisar($usuario->id)),
             'novas_tarefas' => Tarefa::novasParaAvisar($usuario->id),
             'mencoes' => Chat::mencoesParaAvisar($usuario->id),
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        ] + $this->marketing($usuario), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         exit;
+    }
+
+    /** Avisos do marketing: novidades na vitrine, cliente abriu o link, pedidos. */
+    private function marketing(Usuario $usuario): array
+    {
+        $saida = [];
+
+        if ($usuario->pode('marketing.vitrine')) {
+            $saida['vitrine'] = \Neo\Models\MktMaterial::novosDesde(\Neo\Models\MktMaterial::ultimaVisita($usuario->id)) + \Neo\Models\MktCampanha::naoLidas($usuario->id);
+            $saida['mkt_aberturas'] = \Neo\Models\MktLink::aberturasParaAvisar($usuario->id);
+            $saida['mkt_pedidos_meus'] = \Neo\Models\MktPedido::paraAvisar($usuario->id);
+        }
+
+        if ($usuario->pode('marketing.gerenciar')) {
+            $saida['mkt_pedidos'] = \Neo\Models\MktPedido::novos();
+        }
+
+        return $saida;
     }
 }

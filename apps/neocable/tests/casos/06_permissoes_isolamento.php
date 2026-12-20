@@ -29,7 +29,7 @@ function rotasDaAplicacao(): array
 }
 
 Teste::caso('permissões: toda rota interna exige login e permissão no backend', function (): void {
-    $publicas = ['/', '/login', '/logout', '/esqueci-senha', '/redefinir-senha/{token}', '/instalacao'];
+    $publicas = ['/', '/login', '/logout', '/esqueci-senha', '/redefinir-senha/{token}', '/instalacao', '/m/{token}', '/m/{token}/arquivo', '/m/{token}/previa'];
     $rotas = rotasDaAplicacao();
     Teste::verdade(count($rotas) > 50, 'rotas carregadas (' . count($rotas) . ')');
 
@@ -41,7 +41,7 @@ Teste::caso('permissões: toda rota interna exige login e permissão no backend'
         Teste::verdade(in_array(AuthMiddleware::class, $mw, true), "$metodo $caminho exige login");
 
         // /logistica: so login (modulo "em desenvolvimento", sem dados)
-        if (preg_match('#^/(comercial|usuarios|log)(/|$)#', $caminho)) {
+        if (preg_match('#^/(comercial|usuarios|log|marketing)(/|$)#', $caminho)) {
             $perm = array_values(array_filter($mw, static fn ($m) => is_string($m) && ($m === 'gestor' || str_starts_with($m, 'perm:'))));
             Teste::verdade($perm !== [], "$metodo $caminho exige permissão");
 

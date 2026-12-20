@@ -48,6 +48,18 @@ if ($usuario->pode('comercial.importar')) {
     </div>
     <div class="inicio-hero-corte"><?php require __DIR__ . '/../partes/corte-cabo.php'; ?></div>
 </section>
+<?php if (!empty($campanhasMkt)): ?>
+    <section class="inicio-campanhas" aria-label="Campanhas do marketing">
+        <?php foreach ($campanhasMkt as $c): ?>
+            <a class="inicio-campanha" href="<?= $base ?>/comercial/vitrine/campanhas/<?= $c['id'] ?>" style="--c: <?= View::e($c['cor']) ?>">
+                <?php if ($c['banner_arquivo'] !== null): ?><img src="<?= $base ?>/comercial/vitrine/campanhas/<?= $c['id'] ?>/banner" alt="" loading="lazy"><?php endif; ?>
+                <span class="mkt-slide-veu"></span>
+                <span class="inicio-campanha-texto"><small><?= Icone::svg('megafone') ?> Campanha do marketing<?= !$c['lida'] ? ' · <b>nova</b>' : '' ?></small><strong><?= View::e($c['titulo']) ?></strong><?php if ($c['slogan']): ?><em><?= View::e($c['slogan']) ?></em><?php endif; ?></span>
+                <span class="inicio-campanha-prazo"><?= View::e(\Neo\Models\MktCampanha::prazoTexto($c)) ?> →</span>
+            </a>
+        <?php endforeach; ?>
+    </section>
+<?php endif; ?>
 
 <?php if ($mes !== null || $ultimaImportacao !== null): ?>
     <section class="inicio-pulso" aria-label="Pulso do mês">

@@ -17,6 +17,47 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 252 - 2026-12-20
+
+**NeoCable: módulo de Marketing (estúdio do marketing + vitrine do comercial)**
+
+Dois lados interligados, com telas e acessos diferentes:
+
+- **Comercial > Materiais e campanhas** (permissão `marketing.vitrine`):
+  vitrine com banners das campanhas no ar, catálogos, fichas técnicas,
+  banners, apresentações, vídeos, posts e certificados; filtros por tipo e
+  família de cabos, busca instantânea, favoritos e selo "Novo".
+  - **Enviar ao cliente** gera um **link rastreável** com texto pronto para
+    WhatsApp ou e-mail. O vendedor recebe aviso na tela quando o cliente
+    abre (prévias automáticas do WhatsApp/robôs não contam; do visitante só
+    se guarda o horário). O link sempre mostra a versão mais nova.
+  - Meus envios (quem abriu, quantas vezes, desativar link), briefing da
+    campanha com argumentos de venda, e **Pedir material** ao marketing
+    (acompanha o andamento e é avisado).
+  - Banner da campanha na tela inicial; na proposta aparecem os materiais
+    dos cabos dela para enviar junto; `#material` no bate-papo.
+- **Menu Marketing** (permissão `marketing.gerenciar`):
+  - Estúdio: biblioteca com versões, validade (sai da vitrine sozinho),
+    rascunho/publicado/arquivado, "solte o arquivo para publicar" e mensagem
+    pronta com {cliente}, {vendedor}, {material}, {link}; prévia ao vivo de
+    como o comercial vê e de como chega no WhatsApp.
+  - Campanhas: período, cor, banner, briefing, argumentos, cabos; prontidão
+    do time (quem já viu) e resultado nas vendas dos cabos da campanha
+    contra o mesmo número de dias anterior (valores exatos).
+  - Criador de artes: post, story, banner, capa LinkedIn com a identidade
+    NeoCable, desenhado no navegador; baixa PNG ou salva na biblioteca.
+  - Pedidos do comercial em quadro (arrastar entre etapas) e Desempenho
+    (envios, aberturas, downloads, ranking da equipe).
+- Arquivos até 60 MB ficam em `storage/marketing` (sem acesso direto).
+  Para arquivos grandes, o PHP do servidor precisa de `upload_max_filesize`
+  e `post_max_size` acima de 60M.
+- Banco: migração `011_marketing.sql` aplicada sozinha no primeiro acesso.
+- Depois do deploy: em **Usuários**, dar `marketing.vitrine` ao comercial e
+  `marketing.gerenciar` a quem é do marketing.
+- Testes: `15_marketing` (81 testes, 0 falhas).
+
+---
+
 ## Ajuste 251 - 2026-12-20
 
 **NeoCable: metas, perfil com foto, bate-papo, tarefas, calendário e "manter conectado"**

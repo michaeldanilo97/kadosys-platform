@@ -22,6 +22,7 @@ final class Menu
                 'vendas' => ['rotulo' => 'Análise de vendas', 'url' => '/comercial/vendas', 'perm' => 'comercial.vendas', 'icone' => 'carrinho', 'fase' => 5, 'descricao' => 'Pedidos emitidos por período, cliente, grupo, estado, produto e vendedor.'],
                 'faturamento' => ['rotulo' => 'Análise de faturamento', 'url' => '/comercial/faturamento', 'perm' => 'comercial.faturamento', 'icone' => 'nota', 'fase' => 5, 'descricao' => 'Notas fiscais faturadas e diferença entre pedidos emitidos e faturados.'],
                 'metas' => ['rotulo' => 'Metas', 'url' => '/comercial/metas', 'perm' => 'comercial.metas', 'icone' => 'trofeu', 'fase' => 7, 'descricao' => 'Metas mensais em R$ de vendas e de faturamento por grupo econômico e por família de cabos, com meta × realizado.'],
+                'vitrine' => ['rotulo' => 'Materiais e campanhas', 'url' => '/comercial/vitrine', 'perm' => 'marketing.vitrine', 'icone' => 'vitrine', 'fase' => 7, 'descricao' => 'Catálogos, banners, fichas e campanhas do marketing, prontos para enviar ao cliente por link rastreável.'],
                 'precos' => ['rotulo' => 'Análise de preços', 'url' => '/comercial/precos', 'perm' => 'comercial.precos', 'icone' => 'balanca', 'fase' => 4, 'descricao' => 'Tabela x Venda, Tabela x Faturamento e Venda x Faturamento, com ICMS identificado e frete do cliente.'],
                 'propostas' => ['rotulo' => 'Propostas', 'url' => '/comercial/propostas', 'perm' => 'comercial.propostas', 'icone' => 'proposta', 'fase' => 7, 'descricao' => 'Monte propostas com a tabela vigente: ICMS, desconto, frete, preço target, quantidade e PDF.'],
                 'inteligencia' => ['rotulo' => 'Inteligência Comercial', 'url' => '/comercial/inteligencia', 'perm' => 'comercial.inteligencia', 'icone' => 'lampada', 'fase' => 6, 'descricao' => 'Resumos gerenciais calculados dos dados reais: quedas, crescimentos e alertas.'],
@@ -33,6 +34,16 @@ final class Menu
                 'importacao' => ['rotulo' => 'Importação de dados', 'url' => '/comercial/importacao', 'perm' => 'comercial.importar', 'icone' => 'upload', 'fase' => 3, 'descricao' => 'Relatórios de Venda e de Notas do UNO, com validação, prévia e controle de duplicidade.'],
                 'pendencias' => ['rotulo' => 'Central de pendências', 'url' => '/comercial/pendencias', 'perm' => 'comercial.pendencias.ver', 'icone' => 'alerta', 'fase' => 3, 'descricao' => 'ICMS não identificado, cliente ou produto não cadastrado, divergências de reimportação e outros.'],
                 'historico' => ['rotulo' => 'Histórico de importações', 'url' => '/comercial/importacoes', 'perm' => 'comercial.importacoes.ver', 'icone' => 'relogio', 'fase' => 3, 'descricao' => 'Todas as importações com novos, duplicados ignorados, atualizados e pendências.'],
+            ],
+        ],
+        'marketing' => [
+            'titulo' => 'Marketing',
+            'itens' => [
+                'estudio' => ['rotulo' => 'Estúdio', 'url' => '/marketing/estudio', 'perm' => 'marketing.gerenciar', 'icone' => 'pincel', 'fase' => 7, 'descricao' => 'Biblioteca de materiais: publique catálogos, banners, fichas e vídeos, com versões e validade.'],
+                'mkt_campanhas' => ['rotulo' => 'Campanhas', 'url' => '/marketing/campanhas', 'perm' => 'marketing.gerenciar', 'icone' => 'megafone', 'fase' => 7, 'descricao' => 'Campanhas com briefing para o comercial, prontidão do time e resultado nas vendas.'],
+                'mkt_criador' => ['rotulo' => 'Criador de artes', 'url' => '/marketing/criador', 'perm' => 'marketing.gerenciar', 'icone' => 'estrela', 'fase' => 7, 'descricao' => 'Monte posts, stories e banners com a identidade NeoCable em segundos.'],
+                'mkt_pedidos' => ['rotulo' => 'Pedidos do comercial', 'url' => '/marketing/pedidos', 'perm' => 'marketing.gerenciar', 'icone' => 'tarefa', 'fase' => 7, 'descricao' => 'Quadro com os materiais que o comercial pediu: novo, em produção e entregue.'],
+                'mkt_desempenho' => ['rotulo' => 'Desempenho', 'url' => '/marketing/desempenho', 'perm' => 'marketing.gerenciar', 'icone' => 'grafico', 'fase' => 7, 'descricao' => 'Uso dos materiais, envios a clientes, taxa de abertura e quem mais usa.'],
             ],
         ],
         'equipe' => [

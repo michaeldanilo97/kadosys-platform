@@ -82,7 +82,7 @@ $pessoasJson = array_map(static fn ($p) => ['id' => $p['id'], 'nome' => $p['nome
                 <textarea name="texto" rows="1" maxlength="4000" placeholder="Mensagem para <?= View::e($atualDados['nome']) ?>" aria-label="Mensagem" required autocomplete="off"></textarea>
                 <button class="btn btn-primario" type="submit" aria-label="Enviar"><?= Icone::svg('enviar') ?></button>
             </form>
-            <div class="chat-dicas"><span><kbd>@</kbd> mencionar</span><span><kbd>#</kbd> citar cliente, proposta, tarefa, produto ou grupo</span><span><kbd>/</kbd> comandos (Neozin, lembrete, tarefa)</span><span><kbd>Enter</kbd> envia · <kbd>Shift</kbd>+<kbd>Enter</kbd> nova linha</span></div>
+            <div class="chat-dicas"><span><kbd>@</kbd> mencionar</span><span><kbd>#</kbd> citar cliente, proposta, tarefa, produto, grupo ou material</span><span><kbd>/</kbd> comandos (Neozin, lembrete, tarefa)</span><span><kbd>Enter</kbd> envia · <kbd>Shift</kbd>+<kbd>Enter</kbd> nova linha</span></div>
         <?php else: ?>
             <div class="vazio"><div class="ic"><?= Icone::svg('chat') ?></div><h2>Escolha uma conversa</h2></div>
         <?php endif; ?>

@@ -17,7 +17,10 @@ use Neo\Controllers\BiController;
 use Neo\Controllers\CalendarioController;
 use Neo\Controllers\ChatController;
 use Neo\Controllers\EquipeController;
+use Neo\Controllers\LinkPublicoController;
+use Neo\Controllers\MarketingController;
 use Neo\Controllers\MetaController;
+use Neo\Controllers\VitrineController;
 use Neo\Controllers\TarefaController;
 use Neo\Controllers\ClienteController;
 use Neo\Controllers\FamiliaController;
@@ -169,6 +172,22 @@ $router->post('/comercial/tabelas/importar/{token}/cancelar', [TabelaPrecoContro
 $router->get('/comercial/tabelas/comparar', [TabelaPrecoController::class, 'comparar'], $ver('tabelas.ver'));
 $router->get('/comercial/tabelas/{id}', [TabelaPrecoController::class, 'ver'], $ver('tabelas.ver'));
 
+// --- Marketing: vitrine do comercial ------------------------------------
+$vitrine = [AuthMiddleware::class, 'perm:marketing.vitrine'];
+$router->get('/comercial/vitrine', [VitrineController::class, 'index'], $vitrine);
+$router->get('/comercial/vitrine/envios', [VitrineController::class, 'envios'], $vitrine);
+$router->post('/comercial/vitrine/envios/{id}/desativar', [VitrineController::class, 'desativarEnvio'], $vitrine);
+$router->get('/comercial/vitrine/pedidos', [VitrineController::class, 'pedidos'], $vitrine);
+$router->post('/comercial/vitrine/pedidos', [VitrineController::class, 'pedir'], $vitrine);
+$router->get('/comercial/vitrine/clientes', [VitrineController::class, 'clientes'], $vitrine);
+$router->get('/comercial/vitrine/campanhas/{id}', [VitrineController::class, 'campanha'], [AuthMiddleware::class, 'perm:marketing.vitrine|marketing.gerenciar']);
+$router->get('/comercial/vitrine/campanhas/{id}/banner', [VitrineController::class, 'banner'], [AuthMiddleware::class, 'perm:marketing.vitrine|marketing.gerenciar']);
+$router->get('/comercial/vitrine/{id}', [VitrineController::class, 'material'], [AuthMiddleware::class, 'perm:marketing.vitrine|marketing.gerenciar']);
+$router->get('/comercial/vitrine/{id}/arquivo', [VitrineController::class, 'arquivo'], [AuthMiddleware::class, 'perm:marketing.vitrine|marketing.gerenciar']);
+$router->get('/comercial/vitrine/{id}/previa', [VitrineController::class, 'previa'], [AuthMiddleware::class, 'perm:marketing.vitrine|marketing.gerenciar']);
+$router->post('/comercial/vitrine/{id}/compartilhar', [VitrineController::class, 'compartilhar'], $vitrine);
+$router->post('/comercial/vitrine/{id}/favorito', [VitrineController::class, 'favorito'], [AuthMiddleware::class, 'perm:marketing.vitrine|marketing.gerenciar']);
+
 // --- Metas de vendas e faturamento --------------------------------------
 $router->get('/comercial/metas', [MetaController::class, 'index'], $ver('metas'));
 $router->get('/comercial/metas/cadastro', [MetaController::class, 'cadastro'], $ver('metas.editar'));
@@ -218,3 +237,33 @@ $router->get('/comercial/propostas/{id}/editar', [PropostaController::class, 'ed
 $router->post('/comercial/propostas/{id}', [PropostaController::class, 'atualizar'], $ver('propostas'));
 $router->post('/comercial/propostas/{id}/excluir', [PropostaController::class, 'excluir'], $ver('propostas'));
 $router->get('/comercial/propostas/{id}/imprimir', [PropostaController::class, 'imprimir'], $ver('propostas'));
+
+// --- Marketing: estudio (marketing.gerenciar) ----------------------------
+$mkt = [AuthMiddleware::class, 'perm:marketing.gerenciar'];
+$router->get('/marketing', [MarketingController::class, 'estudio'], $mkt);
+$router->get('/marketing/estudio', [MarketingController::class, 'estudio'], $mkt);
+$router->get('/marketing/materiais/novo', [MarketingController::class, 'novoMaterial'], $mkt);
+$router->post('/marketing/materiais', [MarketingController::class, 'criarMaterial'], $mkt);
+$router->get('/marketing/materiais/{id}', [MarketingController::class, 'editarMaterial'], $mkt);
+$router->post('/marketing/materiais/{id}', [MarketingController::class, 'atualizarMaterial'], $mkt);
+$router->post('/marketing/materiais/{id}/situacao', [MarketingController::class, 'situacaoMaterial'], $mkt);
+$router->post('/marketing/materiais/{id}/excluir', [MarketingController::class, 'excluirMaterial'], $mkt);
+$router->get('/marketing/materiais/{id}/arquivo', [MarketingController::class, 'arquivo'], $mkt);
+$router->get('/marketing/materiais/{id}/versoes/{versao}', [MarketingController::class, 'arquivoVersao'], $mkt);
+$router->get('/marketing/campanhas', [MarketingController::class, 'campanhas'], $mkt);
+$router->get('/marketing/campanhas/nova', [MarketingController::class, 'novaCampanha'], $mkt);
+$router->post('/marketing/campanhas', [MarketingController::class, 'salvarCampanha'], $mkt);
+$router->get('/marketing/campanhas/{id}', [MarketingController::class, 'editarCampanha'], $mkt);
+$router->post('/marketing/campanhas/{id}', [MarketingController::class, 'atualizarCampanha'], $mkt);
+$router->post('/marketing/campanhas/{id}/excluir', [MarketingController::class, 'excluirCampanha'], $mkt);
+$router->get('/marketing/campanhas/{id}/banner', [MarketingController::class, 'bannerCampanha'], $mkt);
+$router->get('/marketing/criador', [MarketingController::class, 'criador'], $mkt);
+$router->get('/marketing/pedidos', [MarketingController::class, 'pedidos'], $mkt);
+$router->post('/marketing/pedidos/{id}', [MarketingController::class, 'moverPedido'], $mkt);
+$router->post('/marketing/pedidos/{id}/excluir', [MarketingController::class, 'excluirPedido'], $mkt);
+$router->get('/marketing/desempenho', [MarketingController::class, 'desempenho'], $mkt);
+
+// Link do material enviado ao cliente (publico, sem login).
+$router->get('/m/{token}', [LinkPublicoController::class, 'ver']);
+$router->get('/m/{token}/arquivo', [LinkPublicoController::class, 'arquivo']);
+$router->get('/m/{token}/previa', [LinkPublicoController::class, 'previa']);

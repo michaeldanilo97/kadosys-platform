@@ -39,6 +39,7 @@ final class PainelController extends Controller
             'modulos' => Menu::doUsuario($usuario),
             'mes' => $mes,
             'ultimaImportacao' => $ultimaImportacao,
+            'campanhasMkt' => $usuario->pode('marketing.vitrine') ? \Neo\Models\MktCampanha::ativas($usuario->id, true) : [],
             'tutorialAuto' => !\Neo\Models\Usuario::viuTutorial($usuario->id),
         ]);
     }
