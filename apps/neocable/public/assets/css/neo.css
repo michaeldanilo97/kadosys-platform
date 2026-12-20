@@ -1511,3 +1511,68 @@ a.pulso-card:hover { text-decoration: none; transform: translateY(-3px); border-
     .apres-hero { grid-template-columns: 1fr; }
     .apres-miniaturas { display: none; }
 }
+
+/* ===== Tela de carregamento do login: dois cabos se conectando ===== */
+.conexao { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; color: #E6EDF7;
+    background: radial-gradient(900px 500px at 50% 40%, rgba(14, 165, 233, 0.18), transparent 65%), radial-gradient(600px 400px at 50% 70%, rgba(45, 212, 191, 0.10), transparent 70%), #070B14; }
+.conexao[hidden] { display: none; }
+.conexao-centro { display: grid; justify-items: center; gap: 0.6rem; text-align: center; }
+.conexao-svg { width: min(560px, 88vw); height: auto; overflow: visible; }
+@media (max-width: 600px) { .conexao { overflow: hidden; } .conexao-svg { width: 150vw; max-width: none; margin-inline: -25vw; } }
+.conexao .cx-move { transform-box: view-box; }
+.conexao .cx-capa { fill: #0F172A; stroke: rgba(45, 212, 191, 0.55); stroke-width: 1.5; }
+.conexao .cx-capa-brilho { fill: rgba(255, 255, 255, 0.07); }
+.conexao .cx-faixa { fill: rgba(45, 212, 191, 0.35); }
+.conexao .cx-isolacao { fill: #1E293B; stroke: rgba(148, 163, 184, 0.5); stroke-width: 1; }
+.conexao .cx-fio { fill: none; stroke: #F59E0B; stroke-width: 3.2; stroke-linecap: round; }
+.conexao .cx-fio:nth-child(odd) { stroke: #FBBF24; }
+.conexao .cx-faisca { transform-box: fill-box; transform-origin: center; opacity: 0; }
+.conexao .cx-raio { stroke: #FDE68A; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 10 18; }
+.conexao .cx-luva { fill: url(#cx-luva); stroke: rgba(255, 255, 255, 0.35); stroke-width: 1; transform-box: fill-box; transform-origin: center; transform: scaleX(0); opacity: 0; }
+.conexao .cx-energia { stroke: #5EEAD4; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 140 900; stroke-dashoffset: 140; opacity: 0; filter: drop-shadow(0 0 6px #2DD4BF); }
+.conexao-texto { margin: 0.4rem 0 0; font-size: 1.15rem; letter-spacing: 0.02em; display: grid; }
+.conexao-texto > span { grid-area: 1 / 1; }
+.conexao-texto strong { color: #5EEAD4; font-weight: 700; }
+.conexao .cx-t-conectado { opacity: 0; }
+.conexao-sub { color: #64748B; font-size: 0.78rem; letter-spacing: 0.18em; text-transform: uppercase; }
+.cx-pontos i { font-style: normal; animation: cx-ponto 1.2s infinite; opacity: 0.2; }
+.cx-pontos i:nth-child(2) { animation-delay: 0.2s; }
+.cx-pontos i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes cx-ponto { 40% { opacity: 1; } }
+
+/* fase 1 (tela de login, ao enviar): os cabos chegam e ficam "procurando" o encaixe */
+.conexao-conectando { animation: cx-surge 0.25s ease-out; }
+.conexao-conectando .cx-move { animation: cx-chega 0.9s cubic-bezier(.2, .8, .2, 1) both, cx-procura 0.9s 0.9s ease-in-out infinite alternate; }
+.conexao-conectando .cx-faisca { animation: cx-tremula 0.9s 0.9s steps(2) infinite; }
+@keyframes cx-surge { from { opacity: 0; } }
+@keyframes cx-chega { from { transform: translateX(-190px); } to { transform: translateX(-30px); } }
+@keyframes cx-procura { from { transform: translateX(-30px); } to { transform: translateX(-20px); } }
+@keyframes cx-tremula { 0%, 70% { opacity: 0; transform: scale(0.25); } 85% { opacity: 0.7; transform: scale(0.35); } }
+
+/* fase 2 (primeira tela apos o login): encaixe, faisca, luva, energia e some (so CSS, sem depender de JS) */
+.conexao-entrada { animation: cx-some 0.45s 2s ease-in forwards; }
+.conexao-entrada .cx-move { animation: cx-encaixa 0.35s cubic-bezier(.6, 0, .9, .5) both; }
+.conexao-entrada .cx-faisca { animation: cx-faisca 0.55s 0.3s ease-out both; }
+.conexao-entrada .cx-luva { animation: cx-luva 0.3s 0.5s cubic-bezier(.2, .9, .3, 1.2) forwards; }
+.conexao-entrada .cx-energia { animation: cx-energia 0.8s 0.75s ease-in-out forwards; }
+.conexao-entrada .cx-capa { animation: cx-acende 0.6s 0.85s ease-out forwards; }
+.conexao-entrada .cx-t-conectando { animation: cx-sai 0.2s 0.35s forwards; }
+.conexao-entrada .cx-t-conectado { animation: cx-entra 0.35s 0.5s ease-out forwards; }
+@keyframes cx-encaixa { from { transform: translateX(-30px); } to { transform: translateX(0); } }
+@keyframes cx-faisca { 0% { opacity: 0; transform: scale(0.2); } 30% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes cx-luva { to { transform: scaleX(1); opacity: 1; } }
+@keyframes cx-energia { 0% { opacity: 1; stroke-dashoffset: 140; } 100% { opacity: 1; stroke-dashoffset: -620; } }
+@keyframes cx-acende { to { stroke: #5EEAD4; stroke-width: 2.5; filter: drop-shadow(0 0 8px rgba(45, 212, 191, 0.7)); } }
+@keyframes cx-sai { to { opacity: 0; } }
+@keyframes cx-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes cx-some { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .conexao-conectando .cx-move, .conexao-conectando .cx-faisca, .cx-pontos i { animation: none; }
+    .conexao-conectando .cx-move { transform: translateX(-30px); }
+    .conexao-entrada .cx-move, .conexao-entrada .cx-faisca, .conexao-entrada .cx-energia, .conexao-entrada .cx-capa { animation: none; }
+    .conexao-entrada .cx-luva { animation: cx-luva 0.01s forwards; }
+    .conexao-entrada .cx-t-conectando { animation: cx-sai 0.01s forwards; }
+    .conexao-entrada .cx-t-conectado { animation: cx-entra 0.01s forwards; }
+    .conexao-entrada { animation: cx-some 0.3s 0.8s forwards; }
+}

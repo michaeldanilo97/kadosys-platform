@@ -133,5 +133,14 @@ if ($podePreco) {
 </div>
 <div class="veu" data-menu-fechar></div>
 <?php require __DIR__ . '/../partes/neozin.php'; ?>
+<?php
+// logo apos o login: os cabos terminam de se conectar e a tela some sozinha
+$nomeConexao = \Neo\Core\Session::flash('entrada');
+if ($nomeConexao !== null) {
+    $faseConexao = 'entrada';
+    $nomeConexao = (string) $nomeConexao;
+    require __DIR__ . '/../partes/conexao.php';
+}
+?>
 </body>
 </html>

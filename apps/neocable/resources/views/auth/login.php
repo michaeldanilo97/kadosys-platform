@@ -6,7 +6,7 @@
 <?php if (!empty($erro)): ?><div class="alerta alerta-erro" role="alert"><?= View::e($erro) ?></div><?php endif; ?>
 <?php if (!empty($sucesso)): ?><div class="alerta alerta-ok" role="status"><?= View::e($sucesso) ?></div><?php endif; ?>
 
-<form method="post" action="<?= $base ?>/login" novalidate data-auth-form>
+<form method="post" action="<?= $base ?>/login" novalidate data-auth-form data-conectar>
     <?= $csrf ?>
     <div class="campo">
         <label for="identificador">Usuário ou e-mail</label>
