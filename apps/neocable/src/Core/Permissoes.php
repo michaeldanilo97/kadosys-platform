@@ -12,6 +12,8 @@ namespace Neo\Core;
  * rota (Router -> PermissaoMiddleware) e o menu so mostra o que o
  * usuario pode abrir - esconder o botao nao e a protecao.
  *
+ * O setor do usuario limita o que vale (ver Setores).
+ *
  * Gerenciar usuarios, permissoes e configuracoes e exclusivo do gestor
  * (nao aparece aqui para ser liberado).
  */
@@ -47,6 +49,10 @@ final class Permissoes
         'Marketing' => [
             'marketing.vitrine' => 'Ver a vitrine de marketing (campanhas, catálogos, banners), baixar, enviar ao cliente por link rastreável e pedir materiais',
             'marketing.gerenciar' => 'Estúdio de marketing: publicar campanhas e materiais, atender pedidos do comercial e ver o desempenho',
+            'marketing.tv' => 'Controlar as TVs da empresa: slides, imagens, vídeos, textos e agenda de exibição',
+        ],
+        'Equipe' => [
+            'equipe.avisos' => 'Criar avisos para setores ou pessoas (aparecem na tela de quem recebe e pedem confirmação)',
         ],
     ];
 

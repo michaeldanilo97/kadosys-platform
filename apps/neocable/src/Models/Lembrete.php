@@ -29,8 +29,8 @@ final class Lembrete
     public static function atualizar(int $id, int $usuarioId, string $titulo, string $quando, ?string $notas): void
     {
         // mudou a hora: avisa de novo
-        Database::connection()->prepare('UPDATE lembretes SET titulo = ?, notas = ?, avisado_em = IF(quando = ?, avisado_em, NULL), quando = ? WHERE id = ? AND usuario_id = ?')
-            ->execute([$titulo, $notas, $quando, $quando, $id, $usuarioId]);
+        Database::connection()->prepare('UPDATE lembretes SET titulo = ?, notas = ?, avisado_em = IF(quando = ?, avisado_em, NULL), email_em = IF(quando = ?, email_em, NULL), quando = ? WHERE id = ? AND usuario_id = ?')
+            ->execute([$titulo, $notas, $quando, $quando, $quando, $id, $usuarioId]);
     }
 
     public static function marcarFeito(int $id, int $usuarioId, bool $feito): void

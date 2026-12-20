@@ -39,8 +39,8 @@ final class Tarefa
     public static function criar(array $d, int $criadorId, ?string $lembrete = null): int
     {
         return Database::transacao(static function (\PDO $pdo) use ($d, $criadorId, $lembrete): int {
-            $pdo->prepare('INSERT INTO tarefas (titulo, descricao, criado_por, responsavel_id, prazo, prioridade, avisada) VALUES (?, ?, ?, ?, ?, ?, ?)')
-                ->execute([$d['titulo'], $d['descricao'], $criadorId, $d['responsavel_id'], $d['prazo'], $d['prioridade'], (int) ($d['responsavel_id'] === $criadorId)]);
+            $pdo->prepare('INSERT INTO tarefas (titulo, descricao, criado_por, responsavel_id, prazo, prioridade, avisada, email_em) VALUES (?, ?, ?, ?, ?, ?, ?, IF(? = 1, NOW(), NULL))')
+                ->execute([$d['titulo'], $d['descricao'], $criadorId, $d['responsavel_id'], $d['prazo'], $d['prioridade'], (int) ($d['responsavel_id'] === $criadorId), (int) ($d['responsavel_id'] === $criadorId)]);
             $id = (int) $pdo->lastInsertId();
 
             if ($lembrete !== null) {
@@ -54,9 +54,16 @@ final class Tarefa
     /** @param array{titulo:string, descricao:?string, responsavel_id:int, prazo:?string, prioridade:string} $d */
     public static function atualizar(int $id, array $d): void
     {
-        // novo responsavel: avisa ele
-        Database::connection()->prepare('UPDATE tarefas SET avisada = IF(responsavel_id <=> ?, avisada, 0), titulo = ?, descricao = ?, responsavel_id = ?, prazo = ?, prioridade = ? WHERE id = ?')
-            ->execute([$d['responsavel_id'], $d['titulo'], $d['descricao'], $d['responsavel_id'], $d['prazo'], $d['prioridade'], $id]);
+        // novo responsavel: avisa ele de novo (tela e e-mail); novo prazo: o alerta de prazo volta a valer.
+        // As colunas de controle vem antes das que mudam, porque o MySQL aplica o SET da esquerda para a direita.
+        Database::connection()->prepare('UPDATE tarefas SET
+                avisada = IF(responsavel_id <=> ?, avisada, 0),
+                email_em = IF(responsavel_id <=> ?, email_em, NULL),
+                prazo_avisado = IF(prazo <=> ? AND responsavel_id <=> ?, prazo_avisado, 0),
+                prazo_email_em = IF(prazo <=> ? AND responsavel_id <=> ?, prazo_email_em, NULL),
+                titulo = ?, descricao = ?, responsavel_id = ?, prazo = ?, prioridade = ? WHERE id = ?')
+            ->execute([$d['responsavel_id'], $d['responsavel_id'], $d['prazo'], $d['responsavel_id'], $d['prazo'], $d['responsavel_id'],
+                $d['titulo'], $d['descricao'], $d['responsavel_id'], $d['prazo'], $d['prioridade'], $id]);
     }
 
     public static function mudarSituacao(int $id, string $situacao): void
@@ -165,6 +172,29 @@ final class Tarefa
             }
 
             return array_map(static fn ($l) => ['id' => (int) $l['id'], 'titulo' => (string) $l['titulo'], 'de' => (string) $l['de']], $linhas);
+        });
+    }
+
+    /**
+     * Tarefas do responsavel com prazo nas proximas 24 h (ou ja vencido) ainda
+     * nao avisadas na tela: marca e devolve (aparece uma vez).
+     * @return array<int, array{id:int, titulo:string, prazo:string, atrasada:bool}>
+     */
+    public static function prazosParaAvisar(int $usuarioId): array
+    {
+        return Database::transacao(static function (\PDO $pdo) use ($usuarioId): array {
+            $stmt = $pdo->prepare("SELECT id, titulo, prazo, prazo < NOW() AS atrasada FROM tarefas
+                WHERE responsavel_id = ? AND prazo_avisado = 0 AND prazo IS NOT NULL AND prazo <= NOW() + INTERVAL 1 DAY
+                AND situacao IN ('aberta', 'andamento') ORDER BY prazo LIMIT 5 FOR UPDATE");
+            $stmt->execute([$usuarioId]);
+            $linhas = $stmt->fetchAll();
+
+            if ($linhas !== []) {
+                $pdo->exec('UPDATE tarefas SET prazo_avisado = 1 WHERE id IN (' . implode(',', array_map(static fn ($l) => (int) $l['id'], $linhas)) . ')');
+            }
+
+            return array_map(static fn ($l) => ['id' => (int) $l['id'], 'titulo' => (string) $l['titulo'], 'prazo' => date('d/m H:i', (int) strtotime($l['prazo'])),
+                'atrasada' => (bool) $l['atrasada']], $linhas);
         });
     }
 

@@ -48,6 +48,8 @@ NEO_TESTE_DB=kadosys1_neo_teste NEO_TESTE_USUARIO=usuario NEO_TESTE_SENHA=senha 
 | Metas | `13_metas`: meta × realizado exato por família e por grupo econômico (no mês e acumulado no ano), % / falta / diferença em DECIMAL, vendido sem meta, validação, remoção com campo vazio, cópia sem sobrescrever |
 | Equipe | `14_equipe`: quem vê e quem altera tarefas, lembrete do responsável, avisos uma vez só, conversa direta privada, não lidas, menções (só para quem vê a conversa), reações, recibo de leitura, #referências bloqueadas sem permissão, datas do /lembrar |
 | Marketing | `15_marketing`: vitrine só com publicado e dentro da validade, nova versão no mesmo link, material interno não sai, robôs não contam abertura, aviso ao vendedor uma vez, pedidos avisam quem pediu, resultado da campanha exato contra o período anterior, prontidão do time, #material bloqueado sem permissão, vídeo só YouTube/Vimeo privado |
+| Setores, avisos, e-mails e arquivos | `16_setores_avisos`: o setor limita o que vale mesmo marcado no usuário (também nas consultas), avisos chegam ao setor e às pessoas escolhidas e nunca ao autor, e-mails de aviso/tarefa/prazo/lembrete saem uma vez e respeitam o perfil, alerta de prazo uma vez, arquivos liberados por setor (vitrine só se marcado para o comercial, sem setor não vê nada) |
+| TVs | `17_tv`: agenda do slide (período, dias, horário que cruza a meia-noite, TVs), link secreto e conexão por código de uso único, indicador de metas exato e só de quem pode ver, avisos marcados para a TV |
 
 ## Conferência com os arquivos reais
 

@@ -205,7 +205,7 @@ final class ChatReferencias
         }
 
         if (self::pode($u, 'material')) {
-            $s = $pdo->prepare("SELECT id, titulo, tipo FROM mkt_materiais WHERE titulo LIKE ? AND situacao = 'publicado' AND (validade IS NULL OR validade >= CURDATE()) ORDER BY publicado_em DESC LIMIT 3");
+            $s = $pdo->prepare("SELECT id, titulo, tipo FROM mkt_materiais WHERE titulo LIKE ? AND situacao = 'publicado' AND (validade IS NULL OR validade >= CURDATE()) AND para_comercial = 1 ORDER BY publicado_em DESC LIMIT 3");
             $s->execute([$like]);
             foreach ($s->fetchAll() as $x) {
                 $add('material', (int) $x['id'], (string) $x['titulo'], MktMaterial::TIPOS[$x['tipo']][0] ?? 'Material');

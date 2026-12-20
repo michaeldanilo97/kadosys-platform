@@ -35,7 +35,21 @@ final class EquipeController extends Controller
             'lembretes' => array_map(static fn ($l) => $l + ['hora' => date('d/m H:i', (int) strtotime($l['quando']))], Lembrete::vencidosParaAvisar($usuario->id)),
             'novas_tarefas' => Tarefa::novasParaAvisar($usuario->id),
             'mencoes' => Chat::mencoesParaAvisar($usuario->id),
+            'prazos' => Tarefa::prazosParaAvisar($usuario->id),
+            'avisos' => \Neo\Models\Aviso::pendentes($usuario->id),
         ] + $this->marketing($usuario), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+
+        // e-mails que dependem da hora (no maximo 1x por minuto; o cron tambem roda)
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        }
+
+        try {
+            \Neo\Core\Agendador::rodar($this->urlAbsoluta(''));
+        } catch (\Throwable $e) {
+            error_log('[neo agendador] ' . $e->getMessage());
+        }
+
         exit;
     }
 

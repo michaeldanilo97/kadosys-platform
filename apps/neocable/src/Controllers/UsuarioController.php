@@ -47,7 +47,7 @@ final class UsuarioController extends Controller
     public function editar(string $id): void
     {
         $editado = $this->buscar($id);
-        $this->pagina('usuarios.form', 'Editar usuário', 'usuarios', ['editado' => $editado, 'permissoesMarcadas' => $editado->permissoes()]);
+        $this->pagina('usuarios.form', 'Editar usuário', 'usuarios', ['editado' => $editado, 'permissoesMarcadas' => $editado->permissoesMarcadas()]);
     }
 
     public function atualizar(string $id): void
@@ -75,7 +75,7 @@ final class UsuarioController extends Controller
             $this->redirect('/usuarios/' . $editado->id);
         }
 
-        $antes = $editado->cadastro() + ['permissoes' => $editado->permissoes()];
+        $antes = $editado->cadastro() + ['permissoes' => $editado->permissoesMarcadas()];
         Usuario::atualizar($editado->id, $dados);
         Usuario::definirPermissoes($editado->id, $dados['perfil'] === 'usuario' ? $dados['permissoes'] : [], $gestor->id);
 
@@ -90,6 +90,55 @@ final class UsuarioController extends Controller
         ], $this->ip());
         $this->sucesso('Usuário atualizado.');
         $this->redirect('/usuarios');
+    }
+
+    /** Matriz setor x permissao: o que cada setor pode receber e o pacote que ja vem marcado. */
+    public function setores(): void
+    {
+        $contagem = [];
+
+        foreach (Usuario::todos() as $u) {
+            if ($u->ativo && !$u->ehGestor() && $u->setor !== null) {
+                $contagem[$u->setor] = ($contagem[$u->setor] ?? 0) + 1;
+            }
+        }
+
+        $this->pagina('usuarios.setores', 'Setores e acessos', 'usuarios', ['setoresConfig' => \Neo\Core\Setores::config(), 'contagem' => $contagem]);
+    }
+
+    public function salvarSetores(): void
+    {
+        $gestor = $this->usuario();
+
+        if ($this->request->input('restaurar') === '1') {
+            $config = \Neo\Core\Setores::padrao();
+        } else {
+            $entrada = $this->request->input('acesso', []);
+            $config = [];
+
+            foreach (\Neo\Core\Setores::LISTA as $i => $setor) {
+                $config[$setor] = ['permitidas' => [], 'pacote' => []];
+                $linha = is_array($entrada) && isset($entrada[$i]) && is_array($entrada[$i]) ? $entrada[$i] : [];
+
+                foreach (Permissoes::chaves() as $chave) {
+                    $nivel = (string) ($linha[$chave] ?? '0');
+
+                    if ($nivel === '1' || $nivel === '2') {
+                        $config[$setor]['permitidas'][] = $chave;
+                    }
+
+                    if ($nivel === '2') {
+                        $config[$setor]['pacote'][] = $chave;
+                    }
+                }
+            }
+        }
+
+        $antes = \Neo\Core\Setores::config();
+        \Neo\Core\Setores::salvar($config);
+        LogOperacao::registrar($gestor->id, 'setores_acessos', null, ['antes' => $antes, 'depois' => \Neo\Core\Setores::config()], $this->ip());
+        $this->sucesso($this->request->input('restaurar') === '1' ? 'Acessos dos setores voltaram ao padrão.' : 'Acessos dos setores salvos. Já valem para todos os usuários.');
+        $this->redirect('/usuarios/setores');
     }
 
     public function log(): void
@@ -118,12 +167,17 @@ final class UsuarioController extends Controller
             'ativo' => (string) $this->request->input('ativo', '1') === '1',
             'senha' => (string) $this->request->input('senha', ''),
             'senha_confirmacao' => (string) $this->request->input('senha_confirmacao', ''),
-            'permissoes' => is_array($permissoes) ? array_values(array_filter(array_map('strval', $permissoes), [Permissoes::class, 'existe'])) : [],
+            'permissoes' => \Neo\Core\Setores::filtrar(trim((string) $this->request->input('setor', '')) ?: null,
+                is_array($permissoes) ? array_values(array_filter(array_map('strval', $permissoes), [Permissoes::class, 'existe'])) : []),
         ];
     }
 
     private function validar(array $dados, ?Usuario $editado): ?string
     {
+        if ($dados['perfil'] === 'usuario' && $dados['setor'] === '') {
+            return 'Escolha o setor do usuário: é ele que define os acessos.';
+        }
+
         return self::validarCadastro($dados, $editado);
     }
 
@@ -159,7 +213,11 @@ final class UsuarioController extends Controller
             return 'Informe um e-mail válido.';
         }
 
-        foreach (['setor' => 80, 'cargo' => 80, 'telefone' => 30] as $campo => $limite) {
+        if ($dados['setor'] !== '' && !\Neo\Core\Setores::existe($dados['setor'])) {
+            return 'Setor inválido: escolha um da lista.';
+        }
+
+        foreach (['cargo' => 80, 'telefone' => 30] as $campo => $limite) {
             if (mb_strlen($dados[$campo]) > $limite) {
                 return ucfirst($campo) . ': até ' . $limite . ' caracteres.';
             }

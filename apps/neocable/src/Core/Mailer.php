@@ -13,6 +13,9 @@ namespace Neo\Core;
  */
 final class Mailer
 {
+    /** Testes: quando for um array, os e-mails sao guardados aqui em vez de enviados. */
+    public static ?array $capturados = null;
+
     /**
      * @return bool true se o servidor aceitou a mensagem pra entrega
      *              (nao garante que o destinatario vai recebe-la de
@@ -20,6 +23,12 @@ final class Mailer
      */
     public static function enviar(string $paraEmail, string $paraNome, string $assunto, string $corpoHtml): bool
     {
+        if (self::$capturados !== null) {
+            self::$capturados[] = ['para' => $paraEmail, 'nome' => $paraNome, 'assunto' => $assunto, 'html' => $corpoHtml];
+
+            return true;
+        }
+
         $config = require dirname(__DIR__, 2) . '/config/mail.php';
 
         if ($config['from_email'] === '') {

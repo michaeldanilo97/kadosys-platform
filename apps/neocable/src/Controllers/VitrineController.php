@@ -274,7 +274,7 @@ final class VitrineController extends Controller
     {
         $s = Database::connection()->query("SELECT DISTINCT f.id, COALESCE(f.nome_exibicao, TRIM(CONCAT(f.subgrupo_02, ' ', f.secao))) AS nome
             FROM mkt_material_familias mf JOIN familias f ON f.id = mf.familia_id JOIN mkt_materiais m ON m.id = mf.material_id
-            WHERE m.situacao = 'publicado' AND (m.validade IS NULL OR m.validade >= CURDATE()) ORDER BY nome");
+            WHERE m.situacao = 'publicado' AND (m.validade IS NULL OR m.validade >= CURDATE()) AND m.para_comercial = 1 ORDER BY nome");
 
         return array_column($s->fetchAll(), 'nome', 'id');
     }

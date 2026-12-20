@@ -59,7 +59,7 @@ final class MarketingController extends Controller
 
         $this->pagina('marketing.material-form', $m === null ? 'Novo material' : 'Editar material', 'estudio', [
             'm' => $m,
-            'form' => $this->dadosDevolvidos() ?: ($m === null ? ['campanha_id' => $campanha ?: null, 'situacao' => 'publicado', 'compartilhavel' => '1', 'tipo' => (string) $this->request->input('tipo', '')] : $m + ['familias' => $familias]),
+            'form' => $this->dadosDevolvidos() ?: ($m === null ? ['campanha_id' => $campanha ?: null, 'situacao' => 'publicado', 'compartilhavel' => '1', 'para_comercial' => '1', 'tipo' => (string) $this->request->input('tipo', '')] : $m + ['familias' => $familias, 'setores' => MktMaterial::setoresDe($m['id'])]),
             'familias' => Meta::alvos('familia'),
             'campanhas' => MktCampanha::lista(),
             'versoes' => $m !== null ? MktMaterial::versoes($m['id']) : [],
@@ -83,8 +83,9 @@ final class MarketingController extends Controller
 
         $arquivo = $this->capa($arquivo);
         $id = MktMaterial::criar($d, $arquivo, $usuario->id);
-        LogOperacao::registrar($usuario->id, 'mkt_material_criado', $d['titulo'], ['id' => $id, 'situacao' => $d['situacao']], $this->ip());
-        $this->sucesso($d['situacao'] === 'publicado' ? 'Material publicado: já aparece na vitrine do comercial.' : 'Material salvo como rascunho.');
+        LogOperacao::registrar($usuario->id, 'mkt_material_criado', $d['titulo'], ['id' => $id, 'situacao' => $d['situacao'], 'setores' => $d['setores'], 'comercial' => $d['para_comercial']], $this->ip());
+        $avisados = $this->avisarSetores($id, $d);
+        $this->sucesso($d['situacao'] === 'publicado' ? $this->textoPublicado($d) . $avisados : 'Material salvo como rascunho.');
         $this->redirect('/marketing/materiais/' . $id);
     }
 
@@ -119,7 +120,13 @@ final class MarketingController extends Controller
             $this->sucesso('Material atualizado.');
         }
 
-        LogOperacao::registrar($usuario->id, 'mkt_material_alterado', $d['titulo'], ['id' => $m['id']], $this->ip());
+        LogOperacao::registrar($usuario->id, 'mkt_material_alterado', $d['titulo'], ['id' => $m['id'], 'setores' => $d['setores'], 'comercial' => $d['para_comercial']], $this->ip());
+        $avisados = $this->avisarSetores($m['id'], $d);
+
+        if ($avisados !== '') {
+            $this->sucesso('Material atualizado.' . $avisados);
+        }
+
         $this->redirect($voltar);
     }
 
@@ -399,6 +406,9 @@ final class MarketingController extends Controller
             'campanha_id' => $txt('campanha_id', 10), 'link_externo' => $txt('link_externo', 500), 'validade' => $txt('validade', 10),
             'compartilhavel' => $this->request->input('compartilhavel') === '1' ? '1' : '0', 'destaque' => $this->request->input('destaque') === '1' ? '1' : '0',
             'situacao' => $txt('situacao', 12), 'familias' => is_array($fam) ? array_values(array_filter($fam, 'is_string')) : [],
+            // o envio rapido do estudio nao tem esses campos: vai para a vitrine, como antes
+            'para_comercial' => $this->request->input('para_comercial', '1') === '1' ? '1' : '0',
+            'setores' => array_values(array_filter((array) $this->request->input('setores', []), static fn ($s) => is_string($s) && \Neo\Core\Setores::existe($s))),
         ];
 
         if ($form['titulo'] === '') {
@@ -424,12 +434,38 @@ final class MarketingController extends Controller
             'campanha_id' => $campanha['id'] ?? null, 'link_externo' => $form['link_externo'] ?: null, 'validade' => $form['validade'] ?: null,
             'compartilhavel' => $form['compartilhavel'] === '1', 'destaque' => $form['destaque'] === '1',
             'situacao' => isset(MktMaterial::SITUACOES[$form['situacao']]) ? $form['situacao'] : 'rascunho', 'familias' => $form['familias'],
+            'para_comercial' => $form['para_comercial'] === '1', 'setores' => $form['setores'],
         ];
+    }
+
+    private function textoPublicado(array $d): string
+    {
+        $onde = array_merge($d['para_comercial'] ? ['vitrine do comercial'] : [], $d['setores'] !== [] ? ['Arquivos de ' . implode(', ', $d['setores'])] : []);
+
+        return $onde === [] ? 'Material publicado, mas sem público: marque a vitrine ou algum setor.' : 'Material publicado: já aparece em ' . implode(' e em ', $onde) . '.';
+    }
+
+    /** "Avisar os setores": aviso informativo para quem e dos setores marcados. */
+    private function avisarSetores(int $id, array $d): string
+    {
+        if ($this->request->input('avisar_setores') !== '1' || $d['setores'] === [] || $d['situacao'] !== 'publicado') {
+            return '';
+        }
+
+        $usuario = $this->usuario();
+        $avisoId = \Neo\Models\Aviso::criar([
+            'titulo' => 'Arquivo novo: ' . $d['titulo'],
+            'mensagem' => ($d['descricao'] !== null ? mb_substr($d['descricao'], 0, 600) . "\n\n" : '') . 'Já está disponível para baixar na tela Arquivos.',
+            'nivel' => 'info', 'link' => '/equipe/arquivos?destaque=' . $id, 'para_todos' => false, 'enviar_email' => false, 'na_tv' => false,
+            'inicio' => date('Y-m-d H:i:s'), 'fim' => null,
+        ], $d['setores'], [], $usuario->id);
+
+        return ' Aviso enviado para ' . count(\Neo\Models\Aviso::destinatarios($avisoId)) . ' pessoa(s).';
     }
 
     private function formDe(array $d): array
     {
-        return ['compartilhavel' => $d['compartilhavel'] ? '1' : '0', 'destaque' => $d['destaque'] ? '1' : '0', 'campanha_id' => (string) $d['campanha_id']] + $d;
+        return ['compartilhavel' => $d['compartilhavel'] ? '1' : '0', 'destaque' => $d['destaque'] ? '1' : '0', 'para_comercial' => $d['para_comercial'] ? '1' : '0', 'campanha_id' => (string) $d['campanha_id']] + $d;
     }
 
     private function salvarArquivo(array $f, string $voltar, array $d): array
