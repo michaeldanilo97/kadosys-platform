@@ -50,6 +50,7 @@ NEO_TESTE_DB=kadosys1_neo_teste NEO_TESTE_USUARIO=usuario NEO_TESTE_SENHA=senha 
 | Marketing | `15_marketing`: vitrine só com publicado e dentro da validade, nova versão no mesmo link, material interno não sai, robôs não contam abertura, aviso ao vendedor uma vez, pedidos avisam quem pediu, resultado da campanha exato contra o período anterior, prontidão do time, #material bloqueado sem permissão, vídeo só YouTube/Vimeo privado |
 | Setores, avisos, e-mails e arquivos | `16_setores_avisos`: o setor limita o que vale mesmo marcado no usuário (também nas consultas), avisos chegam ao setor e às pessoas escolhidas e nunca ao autor, e-mails de aviso/tarefa/prazo/lembrete saem uma vez e respeitam o perfil, alerta de prazo uma vez, arquivos liberados por setor (vitrine só se marcado para o comercial, sem setor não vê nada) |
 | TVs | `17_tv`: agenda do slide (período, dias, horário que cruza a meia-noite, TVs), link secreto e conexão por código de uso único, indicador de metas exato e só de quem pode ver, avisos marcados para a TV |
+| Guia de aplicação | `18_guia`: sugestão pela família sem chutar o que não reconhece, vínculo só depois de salvo e só com aplicação válida, busca por código e família, cada passo das cenas aponta para peças que existem no desenho, quiz com uma resposta certa |
 
 ## Conferência com os arquivos reais
 

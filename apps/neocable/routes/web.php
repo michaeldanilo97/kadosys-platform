@@ -26,6 +26,7 @@ use Neo\Controllers\TarefaController;
 use Neo\Controllers\ClienteController;
 use Neo\Controllers\FamiliaController;
 use Neo\Controllers\GrupoController;
+use Neo\Controllers\GuiaController;
 use Neo\Controllers\ImportacaoController;
 use Neo\Controllers\InteligenciaController;
 use Neo\Controllers\PendenciaController;
@@ -138,6 +139,13 @@ $router->get('/comercial/clientes/{id}/editar', [ClienteController::class, 'edit
 $router->post('/comercial/clientes/{id}', [ClienteController::class, 'atualizar'], $ver('clientes.editar'));
 $router->post('/comercial/clientes/{id}/excluir', [ClienteController::class, 'excluir'], $ver('clientes.editar'));
 
+$router->get('/comercial/guia', [GuiaController::class, 'index'], $ver('produtos.ver'));
+$router->get('/comercial/guia/busca', [GuiaController::class, 'busca'], $ver('produtos.ver'));
+$router->get('/comercial/guia/desafio', [GuiaController::class, 'desafio'], $ver('produtos.ver'));
+$router->get('/comercial/guia/familias', [GuiaController::class, 'familias'], $ver('produtos.editar'));
+$router->post('/comercial/guia/familias', [GuiaController::class, 'salvarFamilias'], $ver('produtos.editar'));
+$router->get('/comercial/guia/{cena}', [GuiaController::class, 'cena'], $ver('produtos.ver'));
+$router->get('/comercial/guia/{cena}/miniatura', [GuiaController::class, 'miniatura'], $ver('produtos.ver'));
 $router->get('/comercial/produtos', [ProdutoController::class, 'index'], $ver('produtos.ver'));
 $router->get('/comercial/produtos/novo', [ProdutoController::class, 'novo'], $ver('produtos.editar'));
 $router->post('/comercial/produtos', [ProdutoController::class, 'criar'], $ver('produtos.editar'));

@@ -17,6 +17,28 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 254 - 2026-12-20
+
+**NeoCable: Guia de aplicação dos cabos (Comercial › Guia de aplicação).**
+
+Migracao `013_guia_cabos.sql` roda sozinha no primeiro acesso.
+
+- O vendedor digita o código UNO, parte da descrição ou a família e vê em qual aplicação o cabo entra, com botão "Ver na prática".
+- 5 cenas animadas e interativas, como um jogo, passo a passo, com missões (clicar na peça certa), escolhas e quiz no final com estrelas:
+  - Ramal de ligação (multiplexado: duplex, triplex, quadruplex, leitura da descrição 2x1x10+10)
+  - Rede convencional com cabo nu (CA, CAA, CAL, ACAR, isoladores, vão longo)
+  - Rede compacta (cabo coberto 15/25/35 kV, espaçador, mensageiro; coberto não é isolado)
+  - Energia solar (cabo flexível solar no lado CC até o inversor)
+  - Baixa tensão isolada (flexível e singelo em quadros e alimentadores)
+- **Desafio do vendedor**: 10 perguntas contra o relógio, com pontos, sequência e recorde.
+- Quem vê: quem tem "Produtos (ver)". Quem tem "Produtos (editar)" liga cada família a uma aplicação em **Guia › Vincular famílias** (o botão "Preencher sugestões" sugere pelo nome; só vale depois de salvar) e pode deixar uma observação para o vendedor.
+- **Depois do deploy:** abra Comercial › Guia de aplicação › Vincular famílias, confira as sugestões e salve. Até lá a busca mostra o produto sem a aplicação.
+- Os textos são orientação geral; confira com a engenharia. A especificação de cada produto continua vindo da descrição cadastrada.
+
+Testes: 94 casos, 0 falhas.
+
+---
+
 ## Ajuste 253 - 2026-12-20
 
 **NeoCable: setores com acessos, avisos, e-mails de tarefas, TVs da empresa e arquivos por setor.**
