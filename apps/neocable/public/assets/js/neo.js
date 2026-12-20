@@ -1870,7 +1870,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const el = document.createElement('div');
         el.className = 'aviso aviso-' + tipo;
         el.setAttribute('role', 'status');
-        const ic = document.createElement('span'); ic.className = 'aviso-ic'; ic.textContent = tipo === 'lembrete' ? '⏰' : tipo === 'tarefa' ? '📋' : '💬';
+        const ic = document.createElement('span'); ic.className = 'aviso-ic'; ic.textContent = { lembrete: '⏰', tarefa: '📋', mkt: '👀', pedido: '🎨' }[tipo] || '💬';
         const corpo = document.createElement('div');
         const h = document.createElement('strong'); h.textContent = titulo;
         const p = document.createElement('p'); p.textContent = texto;
@@ -1905,6 +1905,10 @@ document.addEventListener('DOMContentLoaded', () => {
             ultimoChat = d.chat;
             (d.lembretes || []).forEach((l) => aviso('lembrete', 'Lembrete · ' + l.hora, l.titulo + (l.notas ? ' — ' + l.notas : ''), l.tarefa_id ? base + '/equipe/tarefas/' + l.tarefa_id : base + '/equipe/calendario', true));
             (d.mencoes || []).forEach((m) => { if (naConversa && Number(document.querySelector('[data-chat]').dataset.atual) === m.conversa) return; aviso('chat', (m.de ? m.de.split(' ')[0] : 'Alguém') + ' mencionou você', 'Você foi citado ' + m.onde + '.', base + '/equipe/chat?c=' + m.conversa, true); });
+            if ('vitrine' in d) badge('vitrine', d.vitrine);
+            if ('mkt_pedidos' in d) badge('mkt_pedidos', d.mkt_pedidos);
+            (d.mkt_aberturas || []).forEach((x) => aviso('mkt', x.para + ' abriu o material', '“' + x.titulo + '”' + (x.vezes > 1 ? ' · ' + x.vezes + 'ª vez' : ' · agora há pouco'), base + '/comercial/vitrine/envios', true));
+            (d.mkt_pedidos_meus || []).forEach((x) => aviso('pedido', 'Marketing: ' + x.situacao, x.titulo, x.material_id ? base + '/comercial/vitrine/' + x.material_id : base + '/comercial/vitrine/pedidos', true));
             (d.novas_tarefas || []).forEach((t) => aviso('tarefa', 'Nova tarefa' + (t.de ? ' de ' + t.de.split(' ')[0] : ''), t.titulo, base + '/equipe/tarefas/' + t.id, true));
         } catch (e) { /* sem rede: tenta no proximo */ }
     };
@@ -1936,7 +1940,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const hoje = new Date().toISOString().slice(0, 10);
     const diaTexto = (d) => d === hoje ? 'Hoje' : d.split('-').reverse().join('/');
     const perto = () => caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 140;
-    const ICONES = { cliente: '🏢', proposta: '📄', tarefa: '📋', produto: '🔌', grupo: '🕸️' };
+    const ICONES = { cliente: '🏢', proposta: '📄', tarefa: '📋', produto: '🔌', grupo: '🕸️', material: '📘' };
 
     const avatar = (m) => {
         const s = el('span', 'avatar avatar-sm' + (m.foto ? ' com-foto' : ''));
@@ -1964,7 +1968,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const a = el('a', 'chat-ref-chip', chipTxt); a.href = x.url; p.append(a);
                 const c = el('a', 'chat-cartao cartao-' + x.tipo); c.href = x.url;
                 c.append(el('span', 'chat-cartao-ic', ICONES[x.tipo] || '#'));
-                const d = el('span', 'chat-cartao-txt'); d.append(el('small', null, ({ cliente: 'Cliente', proposta: 'Proposta', tarefa: 'Tarefa', produto: 'Produto', grupo: 'Grupo econômico' })[x.tipo] || ''), el('strong', null, x.titulo));
+                const d = el('span', 'chat-cartao-txt'); d.append(el('small', null, ({ cliente: 'Cliente', proposta: 'Proposta', tarefa: 'Tarefa', produto: 'Produto', grupo: 'Grupo econômico', material: 'Material de marketing' })[x.tipo] || ''), el('strong', null, x.titulo));
                 if (x.sub) d.append(el('span', null, x.sub));
                 c.append(d, el('span', 'chat-cartao-seta', '→'));
                 cartoes.push(c);
@@ -2227,4 +2231,314 @@ document.addEventListener('DOMContentLoaded', () => {
         campo.focus();
     });
     campo.focus();
+});
+
+// ===== Marketing =================================================================
+document.addEventListener('DOMContentLoaded', () => {
+    const csrfDe = (raiz) => (raiz.querySelector('[name="_csrf_token"]') || document.querySelector('[name="_csrf_token"]') || {}).value || '';
+    const copiar = async (texto, botao) => {
+        try { await navigator.clipboard.writeText(texto); } catch (e) {
+            const t = document.createElement('textarea'); t.value = texto; document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
+        }
+        if (botao) { const antes = botao.innerHTML; botao.classList.add('copiado'); botao.textContent = '✓ Copiado'; setTimeout(() => { botao.innerHTML = antes; botao.classList.remove('copiado'); }, 1600); }
+    };
+
+    document.querySelectorAll('[data-copiar-texto]').forEach((b) => b.addEventListener('click', () => { const alvo = document.querySelector(b.dataset.copiarTexto); if (alvo) copiar(alvo.innerText.trim(), b); }));
+    document.querySelectorAll('[data-copiar-valor]').forEach((b) => b.addEventListener('click', () => copiar(b.dataset.copiarValor, null)));
+
+    // filtro instantaneo dos cartoes (sem recarregar)
+    document.querySelectorAll('[data-filtrar-cartoes]').forEach((campo) => {
+        const normal = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        campo.addEventListener('input', () => {
+            const q = normal(campo.value.trim());
+            document.querySelectorAll(campo.dataset.filtrarCartoes).forEach((c) => { c.hidden = q !== '' && !normal(c.dataset.filtroTexto || c.textContent).includes(q); });
+        });
+    });
+
+    // carrossel das campanhas
+    document.querySelectorAll('[data-carrossel]').forEach((palco) => {
+        const slides = [...palco.querySelectorAll('[data-slide]')];
+        const pontos = [...palco.querySelectorAll('[data-ir]')];
+        if (slides.length < 2) return;
+        let i = 0; let parado = false;
+        const ir = (n) => { i = (n + slides.length) % slides.length; slides.forEach((s, k) => s.classList.toggle('ativo', k === i)); pontos.forEach((p, k) => p.classList.toggle('ativo', k === i)); };
+        pontos.forEach((p) => p.addEventListener('click', () => ir(Number(p.dataset.ir))));
+        palco.addEventListener('mouseenter', () => { parado = true; }); palco.addEventListener('mouseleave', () => { parado = false; });
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { if (!parado && !document.hidden) ir(i + 1); }, 6500);
+    });
+
+    // favorito (estrela)
+    document.querySelectorAll('[data-mkt-favorito]').forEach((b) => b.addEventListener('click', async () => {
+        const f = new FormData(); f.append('_csrf_token', csrfDe(document));
+        const r = await fetch(b.dataset.mktFavorito, { method: 'POST', body: f, headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+        const d = await r.json().catch(() => null);
+        if (d && d.ok) { b.classList.toggle('ativo', d.favorito); b.setAttribute('aria-pressed', d.favorito ? 'true' : 'false'); }
+    }));
+
+    // enviar ao cliente: link rastreavel + WhatsApp / e-mail
+    const dlg = document.querySelector('[data-mkt-dialogo]');
+    if (dlg) {
+        const base = dlg.dataset.base || '';
+        const gerar = dlg.querySelector('[data-mkt-gerar]');
+        const pronto = dlg.querySelector('[data-mkt-pronto]');
+        const para = dlg.querySelector('[data-mkt-para]');
+        const clienteId = dlg.querySelector('[data-mkt-cliente]');
+        const sug = dlg.querySelector('[data-mkt-sugestoes]');
+        const url = dlg.querySelector('[data-mkt-url]');
+        const texto = dlg.querySelector('[data-mkt-texto]');
+        const zap = dlg.querySelector('[data-mkt-whatsapp]');
+        const email = dlg.querySelector('[data-mkt-email]');
+        let material = null; let assunto = '';
+        const atualizarCanais = () => {
+            zap.href = 'https://wa.me/?text=' + encodeURIComponent(texto.value);
+            email.href = 'mailto:?subject=' + encodeURIComponent(assunto) + '&body=' + encodeURIComponent(texto.value);
+        };
+        texto.addEventListener('input', atualizarCanais);
+        document.querySelectorAll('[data-mkt-enviar]').forEach((b) => b.addEventListener('click', () => {
+            material = b.dataset.mktEnviar;
+            dlg.querySelector('[data-mkt-titulo]').textContent = b.dataset.titulo || 'Enviar material';
+            gerar.hidden = false; pronto.hidden = true; para.value = b.dataset.para || ''; clienteId.value = ''; sug.hidden = true;
+            dlg.showModal(); para.focus();
+        }));
+        dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+        let t = null;
+        if (dlg.dataset.clientes === '1') {
+            para.addEventListener('input', () => {
+                clienteId.value = ''; clearTimeout(t);
+                const q = para.value.trim();
+                if (q.length < 2) { sug.hidden = true; return; }
+                t = setTimeout(async () => {
+                    const r = await fetch(base + '/comercial/vitrine/clientes?q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                    const d = await r.json().catch(() => ({ itens: [] }));
+                    sug.textContent = '';
+                    d.itens.forEach((c) => {
+                        const o = document.createElement('button'); o.type = 'button'; o.textContent = c.rotulo + (c.uf ? ' · ' + c.uf : '');
+                        o.addEventListener('click', () => { para.value = c.rotulo; clienteId.value = c.id; sug.hidden = true; });
+                        sug.append(o);
+                    });
+                    sug.hidden = d.itens.length === 0;
+                }, 220);
+            });
+        }
+        gerar.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const botao = gerar.querySelector('button[type=submit]'); botao.disabled = true;
+            const f = new FormData(gerar);
+            try {
+                const r = await fetch(base + '/comercial/vitrine/' + material + '/compartilhar', { method: 'POST', body: f, headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                const d = await r.json();
+                if (!d.ok) throw new Error(d.erro || 'Falhou');
+                url.value = d.url; texto.value = d.texto; assunto = d.assunto;
+                dlg.querySelector('[data-mkt-previa]').href = d.url;
+                atualizarCanais();
+                gerar.hidden = true; pronto.hidden = false;
+            } catch (err) { alert(err.message || 'Não foi possível gerar o link.'); }
+            botao.disabled = false;
+        });
+        dlg.querySelectorAll('[data-mkt-copiar]').forEach((b) => b.addEventListener('click', () => copiar(b.dataset.mktCopiar === 'url' ? url.value : texto.value, b)));
+    }
+
+    // estudio: soltar arquivo para publicar
+    const soltar = document.querySelector('[data-mkt-soltar]');
+    if (soltar) {
+        const alvo = soltar.querySelector('[data-mkt-soltar-alvo]');
+        const input = soltar.querySelector('[data-mkt-soltar-arquivo]');
+        const form = soltar.querySelector('[data-mkt-soltar-form]');
+        const tipoPorExt = { pdf: 'catalogo', jpg: 'banner', jpeg: 'banner', png: 'banner', webp: 'banner', gif: 'post', pptx: 'apresentacao', docx: 'ficha', xlsx: 'outro', mp4: 'video', zip: 'outro' };
+        const usar = (arquivo) => {
+            if (!arquivo) return;
+            const dt = new DataTransfer(); dt.items.add(arquivo); input.files = dt.files;
+            const ext = arquivo.name.split('.').pop().toLowerCase();
+            soltar.querySelector('[data-mkt-soltar-nome]').textContent = '📎 ' + arquivo.name + ' · ' + (arquivo.size / 1048576).toFixed(1).replace('.', ',') + ' MB';
+            soltar.querySelector('[data-mkt-soltar-titulo]').value = arquivo.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+            soltar.querySelector('[data-mkt-soltar-tipo]').value = tipoPorExt[ext] || 'outro';
+            alvo.hidden = true; form.hidden = false; soltar.querySelector('[data-mkt-soltar-titulo]').select();
+        };
+        alvo.addEventListener('click', () => input.click());
+        alvo.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+        input.addEventListener('change', () => usar(input.files[0]));
+        ['dragenter', 'dragover'].forEach((ev) => document.addEventListener(ev, (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); soltar.classList.add('arrastando'); } }));
+        ['dragleave', 'drop'].forEach((ev) => soltar.addEventListener(ev, () => soltar.classList.remove('arrastando')));
+        document.addEventListener('drop', (e) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); soltar.classList.remove('arrastando'); usar(e.dataTransfer.files[0]); soltar.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
+        soltar.querySelector('[data-mkt-soltar-cancelar]').addEventListener('click', () => { input.value = ''; form.hidden = true; alvo.hidden = false; });
+    }
+
+    // editor de material: previa ao vivo (vitrine + WhatsApp)
+    const editor = document.querySelector('[data-mkt-editor]');
+    if (editor) {
+        const tipos = { catalogo: ['Catálogo', '📘', '#0EA5E9'], banner: ['Banner', '🖼️', '#F59E0B'], ficha: ['Ficha técnica', '📐', '#14B8A6'], apresentacao: ['Apresentação', '📊', '#8B5CF6'], video: ['Vídeo', '🎬', '#EF4444'], post: ['Post para redes', '📱', '#EC4899'], certificado: ['Certificado / homologação', '🏅', '#22C55E'], outro: ['Outro', '📎', '#64748B'] };
+        const q = (s) => editor.querySelector(s);
+        const nomeVendedor = (q('.mkt-zap-og small')?.textContent.match(/por (\S+)/) || [])[1] || 'Vendedor';
+        const img = q('[data-mkt-previa-img]'); const arte = q('[data-mkt-previa-arte]'); const zapImg = q('[data-mkt-zap-img]');
+        const pintar = () => {
+            const tipo = editor.querySelector('[name=tipo]:checked')?.value || 'outro';
+            const [rot, ic, cor] = tipos[tipo];
+            const titulo = q('[data-mkt-campo=titulo]').value.trim() || 'Título do material';
+            q('[data-mkt-previa-card]').style.setProperty('--tipo', cor);
+            q('[data-mkt-previa-tipo]').textContent = ic + ' ' + rot;
+            q('[data-mkt-previa-ic]').textContent = ic;
+            q('[data-mkt-previa-titulo]').textContent = titulo;
+            q('[data-mkt-zap-titulo]').textContent = titulo;
+            const msg = q('[data-mkt-campo=mensagem]').value.trim() || 'Olá{cliente_virgula}! Segue o material "{material}" da NeoCable:\n{link}';
+            q('[data-mkt-zap-texto]').textContent = msg.replaceAll('{cliente_virgula}', ', Distribuidora Exemplo').replaceAll('{cliente}', 'Distribuidora Exemplo').replaceAll('{vendedor}', nomeVendedor).replaceAll('{material}', titulo).replaceAll('{link}', location.origin + '/m/…');
+            zapImg.style.backgroundImage = img.hidden ? '' : 'url("' + img.src + '")';
+            zapImg.textContent = img.hidden ? ic : '';
+        };
+        const mostrarImagem = (arquivo) => {
+            if (!arquivo || !arquivo.type.startsWith('image/')) return;
+            img.src = URL.createObjectURL(arquivo); img.hidden = false; arte.hidden = true; img.onload = pintar;
+        };
+        editor.querySelector('[data-mkt-arquivo]')?.addEventListener('change', (e) => mostrarImagem(e.target.files[0]));
+        editor.querySelector('[data-mkt-capa]')?.addEventListener('change', (e) => mostrarImagem(e.target.files[0]));
+        editor.addEventListener('input', pintar); editor.addEventListener('change', pintar);
+        pintar();
+    }
+
+    // editor de campanha: previa do banner
+    const campEd = document.querySelector('[data-mkt-campanha-editor]');
+    if (campEd) {
+        const q = (s) => campEd.querySelector(s);
+        const pv = q('[data-mkt-c-previa]'); const im = q('[data-mkt-c-img]');
+        const pintar = () => {
+            q('[data-mkt-c-titulo]').textContent = q('[data-mkt-c=titulo]').value || 'Nome da campanha';
+            q('[data-mkt-c-slogan]').textContent = q('[data-mkt-c=slogan]').value;
+            const cor = campEd.querySelector('[name=cor]:checked'); if (cor) pv.style.setProperty('--c', cor.value);
+            const fim = q('[data-mkt-c=fim]').value;
+            if (fim) { const dias = Math.round((new Date(fim + 'T00:00') - new Date(new Date().toDateString())) / 86400000); q('[data-mkt-c-prazo]').textContent = dias < 0 ? 'Encerrada' : dias === 0 ? 'Último dia' : 'Termina em ' + dias + ' dia' + (dias > 1 ? 's' : ''); }
+        };
+        q('[data-mkt-c-banner]')?.addEventListener('change', (e) => { const a = e.target.files[0]; if (a) { im.src = URL.createObjectURL(a); im.hidden = false; } });
+        campEd.addEventListener('input', pintar); campEd.addEventListener('change', pintar); pintar();
+    }
+
+    // quadro de pedidos: arrastar para outra coluna
+    const quadro = document.querySelector('[data-mkt-quadro]');
+    if (quadro) {
+        let arrastado = null;
+        quadro.querySelectorAll('[data-pedido]').forEach((c) => {
+            c.addEventListener('dragstart', (e) => { arrastado = c; c.classList.add('arrastando'); e.dataTransfer.effectAllowed = 'move'; });
+            c.addEventListener('dragend', () => { c.classList.remove('arrastando'); quadro.querySelectorAll('.alvo').forEach((x) => x.classList.remove('alvo')); });
+        });
+        quadro.querySelectorAll('[data-coluna]').forEach((col) => {
+            col.addEventListener('dragover', (e) => { if (arrastado) { e.preventDefault(); col.classList.add('alvo'); } });
+            col.addEventListener('dragleave', () => col.classList.remove('alvo'));
+            col.addEventListener('drop', (e) => {
+                e.preventDefault(); col.classList.remove('alvo');
+                if (!arrastado || arrastado.closest('[data-coluna]') === col) return;
+                const form = arrastado.querySelector('[data-mkt-pedido-form]');
+                form.querySelector('[name=situacao]').value = col.dataset.coluna;
+                col.append(arrastado); form.submit();
+            });
+        });
+    }
+});
+
+// ===== Criador de artes (canvas, tudo no navegador) ==============================
+document.addEventListener('DOMContentLoaded', () => {
+    const raiz = document.querySelector('[data-mkt-criador]');
+    if (!raiz) return;
+    const cv = raiz.querySelector('[data-cr-canvas]');
+    const ctx = cv.getContext('2d');
+    const logo = new Image(); logo.src = raiz.dataset.logo; logo.onload = () => desenhar();
+    let foto = null;
+    const val = (n) => (raiz.querySelector('[name="' + n + '"]:checked') || raiz.querySelector('[name="' + n + '"]') || {}).value || '';
+    const misturar = (hex, alvo, t) => { const a = parseInt(hex.slice(1), 16); const b = parseInt(alvo.slice(1), 16); const c = (s) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); return 'rgb(' + c(16) + ',' + c(8) + ',' + c(0) + ')'; };
+    const quebrar = (texto, max) => {
+        const linhas = [];
+        texto.split('\n').forEach((par) => {
+            let atual = '';
+            par.split(/\s+/).filter(Boolean).forEach((p) => { const teste = atual ? atual + ' ' + p : p; if (ctx.measureText(teste).width > max && atual) { linhas.push(atual); atual = p; } else atual = teste; });
+            if (atual) linhas.push(atual);
+        });
+        return linhas;
+    };
+    const pilula = (x, y, texto, tam, fundo, cor) => {
+        ctx.font = '700 ' + tam + 'px Inter, system-ui, sans-serif';
+        const w = ctx.measureText(texto).width + tam * 1.6; const h = tam * 2;
+        ctx.fillStyle = fundo; ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
+        ctx.fillStyle = cor; ctx.textBaseline = 'middle'; ctx.fillText(texto, x + tam * 0.8, y + h / 2 + 1);
+        return h;
+    };
+    const cabos = (W, H, cor, s) => {
+        // cabos estilizados atravessando a arte, com fios de cobre expostos
+        ctx.save(); ctx.lineCap = 'round';
+        const caminhos = [[-0.1, 0.78, 0.35, 0.55, 0.65, 1.02, 1.1, 0.7], [-0.1, 0.92, 0.3, 0.75, 0.75, 1.1, 1.1, 0.86]];
+        caminhos.forEach((c, i) => {
+            const g = ctx.createLinearGradient(0, 0, W, 0);
+            g.addColorStop(0, i === 0 ? cor : '#F59E0B'); g.addColorStop(1, i === 0 ? misturar(cor, '#FFFFFF', 0.35) : '#92400E');
+            ctx.strokeStyle = g; ctx.lineWidth = (i === 0 ? 34 : 22) * s; ctx.shadowColor = i === 0 ? cor : '#F59E0B'; ctx.shadowBlur = 30 * s;
+            ctx.globalAlpha = i === 0 ? 0.9 : 0.75;
+            ctx.beginPath(); ctx.moveTo(c[0] * W, c[1] * H); ctx.bezierCurveTo(c[2] * W, c[3] * H, c[4] * W, c[5] * H, c[6] * W, c[7] * H); ctx.stroke();
+        });
+        ctx.restore();
+    };
+    const desenhar = () => {
+        const fmt = raiz.querySelector('[name=formato]:checked');
+        const W = Number(fmt.dataset.w); const H = Number(fmt.dataset.h);
+        if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+        const modelo = val('modelo'); const cor = val('cor') || '#0D9488';
+        const s = Math.min(W, H) / 1080; const largo = W / H > 1.6;
+        const escuro = modelo === 'energia' || modelo === 'foto';
+        const texto = escuro ? '#FFFFFF' : '#0F172A'; const apoio = escuro ? 'rgba(255,255,255,.82)' : '#334155';
+        ctx.clearRect(0, 0, W, H);
+        // fundo
+        if (modelo === 'energia') {
+            const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#04111A'); g.addColorStop(0.55, misturar(cor, '#04111A', 0.55)); g.addColorStop(1, cor);
+            ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+            const r = ctx.createRadialGradient(W * 0.85, H * 0.1, 0, W * 0.85, H * 0.1, Math.max(W, H) * 0.7); r.addColorStop(0, 'rgba(255,255,255,.16)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = r; ctx.fillRect(0, 0, W, H);
+        } else if (modelo === 'cobre') {
+            const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#FFF7ED'); g.addColorStop(1, '#FDE7C7'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        } else { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H); }
+        if (foto) {
+            const area = modelo === 'foto' ? [0, 0, W, H] : largo ? [W * 0.55, 0, W * 0.45, H] : [0, H * 0.52, W, H * 0.48];
+            const [ax, ay, aw, ah] = area; const k = Math.max(aw / foto.width, ah / foto.height);
+            ctx.save(); ctx.beginPath(); ctx.rect(ax, ay, aw, ah); ctx.clip();
+            ctx.drawImage(foto, ax + (aw - foto.width * k) / 2, ay + (ah - foto.height * k) / 2, foto.width * k, foto.height * k); ctx.restore();
+            if (modelo === 'foto') { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(4,17,26,.15)'); g.addColorStop(0.45, 'rgba(4,17,26,.35)'); g.addColorStop(1, 'rgba(4,17,26,.92)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+        }
+        if (modelo !== 'foto' && modelo !== 'minimo') cabos(W, H, cor, s);
+        if (modelo === 'minimo') { ctx.fillStyle = cor; ctx.fillRect(0, 0, 18 * s, H); }
+        // marca
+        const m = (largo ? 60 : 72) * s;
+        if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, m, m, 64 * s, 64 * s);
+        ctx.fillStyle = texto; ctx.font = '800 ' + 34 * s + 'px Inter, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText('NeoCable', m + 80 * s, m + 33 * s);
+        // textos
+        const larguraTexto = largo ? W * (foto && modelo !== 'foto' ? 0.48 : 0.62) : W - m * 2;
+        let y = largo ? H * 0.34 : (modelo === 'foto' ? H * 0.5 : H * 0.24);
+        const selo = val('selo').trim();
+        if (selo) { y += pilula(m, y, selo.toUpperCase(), 22 * s, modelo === 'cobre' ? '#92400E' : cor, '#FFFFFF') + 26 * s; }
+        let tam = (largo ? 70 : 92) * s; let linhas;
+        ctx.font = '800 ' + tam + 'px Inter, system-ui, sans-serif';
+        while ((linhas = quebrar(val('titulo'), larguraTexto)).length > (largo ? 2 : 4) && tam > 30 * s) { tam -= 4 * s; ctx.font = '800 ' + tam + 'px Inter, system-ui, sans-serif'; }
+        ctx.fillStyle = texto; ctx.textBaseline = 'top';
+        linhas.forEach((l) => { ctx.fillText(l, m, y); y += tam * 1.08; });
+        const sub = val('sub').trim();
+        if (sub) {
+            y += 18 * s; const ts = (largo ? 28 : 36) * s; ctx.font = '500 ' + ts + 'px Inter, system-ui, sans-serif'; ctx.fillStyle = apoio;
+            quebrar(sub, larguraTexto).slice(0, 3).forEach((l) => { ctx.fillText(l, m, y); y += ts * 1.35; });
+        }
+        const cta = val('cta').trim();
+        if (cta) { y += 26 * s; pilula(m, y, cta + '  →', (largo ? 24 : 30) * s, modelo === 'energia' || modelo === 'foto' ? '#F59E0B' : cor, modelo === 'energia' || modelo === 'foto' ? '#04111A' : '#FFFFFF'); }
+        const rodape = val('rodape').trim();
+        if (rodape) { ctx.font = '600 ' + 24 * s + 'px Inter, system-ui, sans-serif'; ctx.fillStyle = apoio; ctx.textBaseline = 'alphabetic'; ctx.fillText(rodape, m, H - m * 0.8); }
+        raiz.querySelector('[data-cr-tipo]').value = fmt.value === 'banner' || fmt.value === 'linkedin' ? 'banner' : 'post';
+        const nome = raiz.querySelector('[data-cr-nome]'); if (!nome.dataset.editado) nome.value = (val('titulo').split('\n')[0] || 'Arte') + ' · ' + fmt.parentElement.textContent.replace(/\d+×\d+/, '').trim();
+    };
+    raiz.addEventListener('input', (e) => { if (e.target.matches('[data-cr-nome]')) e.target.dataset.editado = '1'; desenhar(); });
+    raiz.addEventListener('change', desenhar);
+    raiz.querySelector('[data-cr-foto]').addEventListener('change', (e) => { const a = e.target.files[0]; if (!a) return; const im = new Image(); im.onload = () => { foto = im; desenhar(); }; im.src = URL.createObjectURL(a); });
+    const nomeArquivo = () => (raiz.querySelector('[data-cr-nome]').value || 'arte').normalize('NFD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 60) + '.png';
+    raiz.querySelector('[data-cr-baixar]').addEventListener('click', () => cv.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nomeArquivo(); a.click(); }, 'image/png'));
+    const salvar = raiz.querySelector('[data-cr-salvar]');
+    salvar.addEventListener('submit', (e) => {
+        if (salvar.dataset.pronto) return;
+        e.preventDefault();
+        cv.toBlob((b) => {
+            const dt = new DataTransfer(); dt.items.add(new File([b], nomeArquivo(), { type: 'image/png' }));
+            salvar.querySelector('[data-cr-arquivo]').files = dt.files;
+            salvar.dataset.pronto = '1'; salvar.requestSubmit();
+        }, 'image/png');
+    });
+    (document.fonts?.ready || Promise.resolve()).then(desenhar);
+    desenhar();
 });

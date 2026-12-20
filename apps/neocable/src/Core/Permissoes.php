@@ -44,6 +44,10 @@ final class Permissoes
             'comercial.propostas' => 'Montar propostas comerciais (pesquisa de preço, propostas e PDF)',
             'comercial.metas.editar' => 'Cadastrar e alterar metas de vendas e faturamento',
         ],
+        'Marketing' => [
+            'marketing.vitrine' => 'Ver a vitrine de marketing (campanhas, catálogos, banners), baixar, enviar ao cliente por link rastreável e pedir materiais',
+            'marketing.gerenciar' => 'Estúdio de marketing: publicar campanhas e materiais, atender pedidos do comercial e ver o desempenho',
+        ],
     ];
 
     /** Todas as chaves validas. @return array<int, string> */

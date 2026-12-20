@@ -69,3 +69,20 @@ $pct = static fn (?string $v): string => $v === null ? '—' : Formato::numero($
         <button class="btn btn-primario" type="submit"><?= Icone::svg('imprimir') ?> Gerar PDF</button>
     </form>
 </section>
+
+<?php if (!empty($materiaisMkt)): ?>
+<section class="cartao mkt-na-proposta">
+    <div class="cartao-cabecalho"><div><h2><?= Icone::svg('vitrine') ?> Materiais para enviar com esta proposta</h2><p class="sub">Catálogos e fichas do marketing para os cabos desta proposta. O link mostra quando o cliente abrir.</p></div></div>
+    <div class="mkt-mini-grade">
+        <?php foreach ($materiaisMkt as $mm): [$mr, $mi, $mc] = \Neo\Models\MktMaterial::TIPOS[$mm['tipo']] ?? \Neo\Models\MktMaterial::TIPOS['outro']; ?>
+            <div class="mkt-mini" style="--tipo: <?= $mc ?>">
+                <?php if ($mm['previa']): ?><img src="<?= ($config['base_path'] ?? '') ?>/comercial/vitrine/<?= (int) $mm['id'] ?>/previa" alt="" loading="lazy"><?php else: ?><span class="mkt-thumb-ic"><?= $mi ?></span><?php endif; ?>
+                <span><small><?= View::e($mr) ?></small><a href="<?= ($config['base_path'] ?? '') ?>/comercial/vitrine/<?= (int) $mm['id'] ?>"><?= View::e($mm['titulo']) ?></a></span>
+                <?php if ($mm['compartilhavel']): ?><button type="button" class="btn btn-primario btn-pequeno" data-mkt-enviar="<?= (int) $mm['id'] ?>" data-titulo="<?= View::e($mm['titulo']) ?>" data-para="<?= View::e((string) $p['cliente_nome']) ?>"><?= Icone::svg('compartilhar') ?> Enviar</button><?php endif; ?>
+            </div>
+        <?php endforeach; ?>
+    </div>
+</section>
+<?php $b = $config['base_path'] ?? ''; require __DIR__ . '/../marketing/partes-compartilhar.php'; ?>
+<?php endif; ?>
+

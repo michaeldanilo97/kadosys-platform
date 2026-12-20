@@ -77,9 +77,24 @@ final class PropostaController extends Controller
     {
         $p = $this->carregar($id);
 
+        $itens = Proposta::itens((int) $p['id']);
+        $materiais = [];
+
+        // marketing: catalogos e fichas dos cabos desta proposta, prontos para enviar
+        if ($this->usuario()->pode('marketing.vitrine') && $itens !== []) {
+            $codigos = array_values(array_unique(array_filter(array_column($itens, 'produto_codigo'))));
+
+            if ($codigos !== []) {
+                $s = \Neo\Core\Database::connection()->prepare('SELECT DISTINCT familia_id FROM produtos WHERE familia_id IS NOT NULL AND codigo_uno IN (' . implode(',', array_fill(0, count($codigos), '?')) . ')');
+                $s->execute($codigos);
+                $materiais = \Neo\Models\MktMaterial::paraFamilias($s->fetchAll(\PDO::FETCH_COLUMN));
+            }
+        }
+
         $this->pagina('propostas.ver', 'Proposta nº ' . Proposta::numero((int) $p['id']), 'propostas', [
             'p' => $p,
-            'itens' => Proposta::itens((int) $p['id']),
+            'itens' => $itens,
+            'materiaisMkt' => $materiais,
         ]);
     }
 

@@ -17,8 +17,8 @@ use Neo\Core\Formato;
  */
 final class ChatReferencias
 {
-    public const TIPOS = ['cliente' => 'Cliente', 'proposta' => 'Proposta', 'tarefa' => 'Tarefa', 'produto' => 'Produto', 'grupo' => 'Grupo econômico'];
-    public const REGEX = '/@\{u:(\d+)\}|#\{(cliente|proposta|tarefa|produto|grupo):(\d+)\}/';
+    public const TIPOS = ['cliente' => 'Cliente', 'proposta' => 'Proposta', 'tarefa' => 'Tarefa', 'produto' => 'Produto', 'grupo' => 'Grupo econômico', 'material' => 'Material de marketing'];
+    public const REGEX = '/@\{u:(\d+)\}|#\{(cliente|proposta|tarefa|produto|grupo|material):(\d+)\}/';
 
     /** @return array<int, int> ids mencionados */
     public static function mencionados(string $texto): array
@@ -36,6 +36,7 @@ final class ChatReferencias
             'proposta' => $u->pode('comercial.propostas'),
             'produto' => $u->pode('comercial.produtos.ver'),
             'grupo' => $u->pode('comercial.grupos.ver'),
+            'material' => $u->pode('marketing.vitrine') || $u->pode('marketing.gerenciar'),
             default => true, // tarefa: checada linha a linha
         };
     }
@@ -101,7 +102,7 @@ final class ChatReferencias
     {
         $pdo = Database::connection();
         $em = static fn (array $lista) => implode(',', array_map('intval', $lista ?: [0]));
-        $r = ['u' => [], 'cliente' => [], 'proposta' => [], 'tarefa' => [], 'produto' => [], 'grupo' => []];
+        $r = ['u' => [], 'cliente' => [], 'proposta' => [], 'tarefa' => [], 'produto' => [], 'grupo' => [], 'material' => []];
 
         if ($ids['u'] !== []) {
             foreach ($pdo->query('SELECT id, nome FROM usuarios WHERE id IN (' . $em($ids['u']) . ')')->fetchAll() as $x) {
@@ -140,6 +141,16 @@ final class ChatReferencias
         if ($ids['grupo'] !== [] && self::pode($leitor, 'grupo')) {
             foreach ($pdo->query('SELECT g.id, g.nome, (SELECT COUNT(*) FROM clientes c WHERE c.grupo_economico_id = g.id) AS clientes FROM grupos_economicos g WHERE g.id IN (' . $em($ids['grupo']) . ')')->fetchAll() as $x) {
                 $r['grupo'][(int) $x['id']] = ['titulo' => $x['nome'], 'sub' => $x['clientes'] . ' cliente(s)', 'url' => $base . '/comercial/grupos/' . $x['id']];
+            }
+        }
+
+        if ($ids['material'] !== [] && self::pode($leitor, 'material')) {
+            foreach ($pdo->query('SELECT m.*, (m.validade IS NOT NULL AND m.validade < CURDATE()) AS vencido FROM mkt_materiais m WHERE m.id IN (' . $em($ids['material']) . ')')->fetchAll() as $x) {
+                $x['vencido'] = (bool) $x['vencido'];
+
+                if (MktMaterial::podeVer($x, $leitor)) {
+                    $r['material'][(int) $x['id']] = ['titulo' => (string) $x['titulo'], 'sub' => (MktMaterial::TIPOS[$x['tipo']][0] ?? 'Material') . ' · v' . (int) $x['versao'], 'url' => $base . '/comercial/vitrine/' . $x['id']];
+                }
             }
         }
 
@@ -190,6 +201,14 @@ final class ChatReferencias
             $s->execute([$like, $num === '' ? 0 : (int) $num]);
             foreach ($s->fetchAll() as $x) {
                 $add('proposta', (int) $x['id'], 'Proposta nº ' . Proposta::numero((int) $x['id']), $x['cliente_nome'] . ' · R$ ' . Formato::valor((string) $x['total']));
+            }
+        }
+
+        if (self::pode($u, 'material')) {
+            $s = $pdo->prepare("SELECT id, titulo, tipo FROM mkt_materiais WHERE titulo LIKE ? AND situacao = 'publicado' AND (validade IS NULL OR validade >= CURDATE()) ORDER BY publicado_em DESC LIMIT 3");
+            $s->execute([$like]);
+            foreach ($s->fetchAll() as $x) {
+                $add('material', (int) $x['id'], (string) $x['titulo'], MktMaterial::TIPOS[$x['tipo']][0] ?? 'Material');
             }
         }
 
