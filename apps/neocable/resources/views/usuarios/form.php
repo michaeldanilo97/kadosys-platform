@@ -7,7 +7,7 @@ $editando = $editado !== null;
 $valores = $editando ? $editado->cadastro() : [];
 $perfil = $editando ? $editado->perfil : 'usuario';
 ?>
-<form class="cartao" method="post" action="<?= $base ?>/usuarios<?= $editando ? '/' . $editado->id : '' ?>" data-perfil="<?= View::e($perfil) ?>" data-form-usuario>
+<form class="cartao" method="post" action="<?= $base ?>/usuarios<?= $editando ? '/' . $editado->id : '' ?>" data-perfil="<?= View::e($perfil) ?>" data-form-usuario data-setores="<?= View::e(json_encode(\Neo\Core\Setores::config(), JSON_UNESCAPED_UNICODE)) ?>">
     <?= $csrf ?>
     <h2><?= $editando ? 'Editar ' . View::e($editado->nome) : 'Novo usuário' ?></h2>
     <p class="sub">Toda alteração fica registrada no log de operações.</p>
@@ -48,12 +48,17 @@ $perfil = $editando ? $editado->perfil : 'usuario';
 
     <p class="secao-form">Permissões</p>
     <div class="alerta alerta-info aviso-gestor">O gestor tem acesso a tudo, inclusive usuários e log. As permissões abaixo valem só para o perfil Usuário.</div>
+    <div class="setor-acesso" data-setor-info>
+        <p><strong data-setor-nome>Escolha o setor</strong> <span class="sub" data-setor-resumo>para ver o que pode ser liberado.</span></p>
+        <button type="button" class="btn btn-pequeno" data-setor-pacote>Marcar o pacote padrão do setor</button>
+        <a class="btn btn-pequeno" href="<?= $base ?>/usuarios/setores">Ajustar acessos dos setores</a>
+    </div>
     <div class="permissoes">
         <?php foreach (Permissoes::CATALOGO as $grupo => $itens): ?>
             <fieldset>
                 <legend><?= View::e($grupo) ?></legend>
                 <?php foreach ($itens as $chave => $descricao): ?>
-                    <label class="check">
+                    <label class="check" data-permissao="<?= View::e($chave) ?>">
                         <input type="checkbox" name="permissoes[]" value="<?= View::e($chave) ?>"<?= in_array($chave, $permissoesMarcadas, true) ? ' checked' : '' ?>>
                         <span><?= View::e($descricao) ?></span>
                     </label>

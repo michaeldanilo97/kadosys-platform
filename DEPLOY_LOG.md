@@ -17,6 +17,42 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 253 - 2026-12-20
+
+**NeoCable: setores com acessos, avisos, e-mails de tarefas, TVs da empresa e arquivos por setor.**
+
+Migracao `012_setores_avisos_tv.sql` roda sozinha no primeiro acesso.
+
+### Setor agora e uma lista e limita os acessos
+- Setores: Comercial, Marketing, Logística, Diretoria, Financeiro, Administrativo / RH, Produção / Fábrica.
+- Em **Usuários › Setores e acessos** o gestor define o que cada setor pode ter (ex.: Marketing e Logística não veem nada do comercial). "Restaurar padrão" volta ao original.
+- Ao escolher o setor no cadastro, as permissões fora do setor ficam travadas e o pacote do setor já vem marcado.
+- Usuários antigos **sem setor continuam com o acesso de hoje** até o gestor escolher o setor (a lista de usuários mostra um aviso).
+
+### Avisos (Equipe › Avisos)
+- Permissão nova **"Criar avisos"** (`equipe.avisos`): dar ao marketing e ao gestor comercial.
+- Escolhe setores e/ou pessoas; níveis Informativo, Importante e Urgente (urgente cobre a tela e toca som). Só some quando a pessoa clica "Entendi".
+- Quem criou acompanha quem já confirmou. Opcional: enviar por e-mail e passar nas TVs.
+
+### Tarefas e lembretes: e-mail e alerta na tela
+- E-mail quando recebe tarefa, quando o prazo chega e no horário do lembrete; alerta na tela de prazo. Cada pessoa pode desligar os e-mails em Meu perfil.
+- Para os e-mails saírem mesmo com o sistema fechado, crie um cron no cPanel a cada 5 minutos:
+  `php /CAMINHO/apps/neocable/bin/agendador.php --url=https://SEUDOMINIO`
+  (sem o cron, os e-mails saem enquanto alguém está com o sistema aberto).
+
+### TVs da empresa (Marketing › TVs da empresa)
+- Permissão nova `marketing.tv`. Slides de texto, imagem, vídeo, materiais, avisos e indicadores de metas, com agenda (período, dias e horário) e escolha de TVs.
+- Na TV abra `https://SEUDOMINIO/tv`, aparece um código; digite em "Conectar TV" no painel. Também dá para copiar o link secreto da TV.
+- Indicadores só aparecem se quem criou o slide tiver acesso às metas. Atenção: quem estiver perto da TV vê os números.
+
+### Arquivos para os setores (Equipe › Arquivos)
+- No Estúdio, em "Quem pode ver e baixar", o marketing escolhe Vitrine do comercial e/ou setores. Os setores baixam pela tela **Equipe › Arquivos**, mesmo sem acesso à vitrine; pode avisar os setores na hora.
+- Materiais antigos continuam só na vitrine, como antes.
+
+Testes: 91 casos, 0 falhas.
+
+---
+
 ## Ajuste 252 - 2026-12-20
 
 **NeoCable: módulo de Marketing (estúdio do marketing + vitrine do comercial)**

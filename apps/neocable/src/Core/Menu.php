@@ -43,12 +43,15 @@ final class Menu
                 'mkt_campanhas' => ['rotulo' => 'Campanhas', 'url' => '/marketing/campanhas', 'perm' => 'marketing.gerenciar', 'icone' => 'megafone', 'fase' => 7, 'descricao' => 'Campanhas com briefing para o comercial, prontidão do time e resultado nas vendas.'],
                 'mkt_criador' => ['rotulo' => 'Criador de artes', 'url' => '/marketing/criador', 'perm' => 'marketing.gerenciar', 'icone' => 'estrela', 'fase' => 7, 'descricao' => 'Monte posts, stories e banners com a identidade NeoCable em segundos.'],
                 'mkt_pedidos' => ['rotulo' => 'Pedidos do comercial', 'url' => '/marketing/pedidos', 'perm' => 'marketing.gerenciar', 'icone' => 'tarefa', 'fase' => 7, 'descricao' => 'Quadro com os materiais que o comercial pediu: novo, em produção e entregue.'],
+                'mkt_tv' => ['rotulo' => 'TVs da empresa', 'url' => '/marketing/tv', 'perm' => 'marketing.tv', 'icone' => 'tv', 'fase' => 7, 'descricao' => 'Painel de controle das TVs: slides, imagens, vídeos, textos, avisos e metas, com agenda.'],
                 'mkt_desempenho' => ['rotulo' => 'Desempenho', 'url' => '/marketing/desempenho', 'perm' => 'marketing.gerenciar', 'icone' => 'grafico', 'fase' => 7, 'descricao' => 'Uso dos materiais, envios a clientes, taxa de abertura e quem mais usa.'],
             ],
         ],
         'equipe' => [
             'titulo' => 'Equipe',
             'itens' => [
+                'avisos' => ['rotulo' => 'Avisos', 'url' => '/equipe/avisos', 'perm' => null, 'icone' => 'sino', 'fase' => 7, 'descricao' => 'Comunicados para setores e pessoas: aparecem na tela e pedem confirmação de leitura.'],
+                'arquivos' => ['rotulo' => 'Arquivos', 'url' => '/equipe/arquivos', 'perm' => null, 'icone' => 'download', 'fase' => 7, 'descricao' => 'Arquivos que o marketing liberou para o seu setor: ver e baixar.'],
                 'chat' => ['rotulo' => 'Bate-papo', 'url' => '/equipe/chat', 'perm' => null, 'icone' => 'chat', 'fase' => 7, 'descricao' => 'Converse com a equipe: canal geral, equipes e conversas diretas.'],
                 'tarefas' => ['rotulo' => 'Tarefas', 'url' => '/equipe/tarefas', 'perm' => null, 'icone' => 'tarefa', 'fase' => 7, 'descricao' => 'Crie e acompanhe tarefas com responsável, prazo, prioridade, arquivos e lembretes.'],
                 'calendario' => ['rotulo' => 'Calendário', 'url' => '/equipe/calendario', 'perm' => null, 'icone' => 'calendario', 'fase' => 7, 'descricao' => 'Seus lembretes e os prazos das suas tarefas, mês a mês.'],

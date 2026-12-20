@@ -47,7 +47,7 @@ if ($podePreco) {
                     <?php if (!empty($modulo['em_desenvolvimento'])): ?><span class="selo-dev">Em desenvolvimento</span><?php endif; ?>
                 </h4>
                 <?php foreach ($modulo['itens'] as $chave => $item): ?>
-                    <?= $link($chave, $item['url'], $item['icone'], $item['rotulo'], !Menu::entregue($item) ? '<span class="fase" title="Previsto para a Fase ' . $item['fase'] . '">F' . $item['fase'] . '</span>' : (in_array($chave, ['chat', 'tarefas', 'vitrine', 'mkt_pedidos'], true) ? '<span class="menu-badge" data-badge="' . $chave . '" hidden></span>' : '')) ?>
+                    <?= $link($chave, $item['url'], $item['icone'], $item['rotulo'], !Menu::entregue($item) ? '<span class="fase" title="Previsto para a Fase ' . $item['fase'] . '">F' . $item['fase'] . '</span>' : (in_array($chave, ['chat', 'tarefas', 'vitrine', 'mkt_pedidos', 'avisos'], true) ? '<span class="menu-badge" data-badge="' . $chave . '" hidden></span>' : '')) ?>
                 <?php endforeach; ?>
             </nav>
         <?php endforeach; ?>

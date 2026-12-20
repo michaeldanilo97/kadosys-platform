@@ -132,6 +132,7 @@ final class Fx
         }
 
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+        \Neo\Core\Setores::limparCache();
         $pdo->prepare("INSERT INTO usuarios (nome, login, email, senha_hash, perfil) VALUES ('Gestor', 'gestor', 'gestor@teste.invalid', ?, 'gestor')")
             ->execute([password_hash('x', PASSWORD_DEFAULT)]);
         self::$gestor = (int) $pdo->lastInsertId();

@@ -22,7 +22,11 @@ $v = static fn (string $c): string => View::e($valores[$c] ?? '');
 <div class="campos-2">
     <div class="campo">
         <label for="setor">Setor</label>
-        <input id="setor" name="setor" value="<?= $v('setor') ?>" maxlength="80">
+        <select id="setor" name="setor" data-setor-select>
+            <option value="">Escolha o setor</option>
+            <?php foreach (\Neo\Core\Setores::LISTA as $s): ?><option value="<?= View::e($s) ?>"<?= ($valores['setor'] ?? '') === $s ? ' selected' : '' ?>><?= View::e($s) ?></option><?php endforeach; ?>
+        </select>
+        <small>O setor define quais acessos podem ser liberados.</small>
     </div>
     <div class="campo">
         <label for="cargo">Cargo</label>

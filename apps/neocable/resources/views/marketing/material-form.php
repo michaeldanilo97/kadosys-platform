@@ -9,6 +9,8 @@ $f = $form ?? [];
 $v = static fn (string $k, $padrao = '') => View::e((string) ($f[$k] ?? $padrao));
 $novo = $m === null;
 $famSel = array_map('intval', (array) ($f['familias'] ?? []));
+$paraComercial = !array_key_exists('para_comercial', $f) || !empty($f['para_comercial']);
+$setSel = array_values(array_filter((array) ($f['setores'] ?? []), 'is_string'));
 $acao = $novo ? $b . '/marketing/materiais' : $b . '/marketing/materiais/' . $m['id'];
 $previaUrl = !$novo && $m['previa'] !== null ? $b . '/marketing/materiais/' . $m['id'] . '/arquivo?previa=1' : '';
 ?>
@@ -50,6 +52,17 @@ $previaUrl = !$novo && $m['previa'] !== null ? $b . '/marketing/materiais/' . $m
             <div class="campo"><label for="m-camp">Campanha</label><select id="m-camp" name="campanha_id"><option value="">Nenhuma</option><?php foreach ($campanhas as $c): ?><option value="<?= $c['id'] ?>"<?= (string) ($f['campanha_id'] ?? '') === (string) $c['id'] ? ' selected' : '' ?>><?= View::e($c['titulo']) ?></option><?php endforeach; ?></select></div>
             <div class="campo"><label for="m-val">Validade <span class="sub">(sai da vitrine depois)</span></label><input type="date" id="m-val" name="validade" value="<?= $v('validade') ?>"></div>
             <div class="campo"><label for="m-sit">Situação</label><select id="m-sit" name="situacao"><?php foreach (MktMaterial::SITUACOES as $k => $r): ?><option value="<?= $k ?>"<?= ($f['situacao'] ?? 'rascunho') === $k ? ' selected' : '' ?>><?= $r ?></option><?php endforeach; ?></select></div>
+        </div>
+        <div class="campo mkt-publico-arquivo">
+            <label>Quem pode ver e baixar</label>
+            <div class="aviso-setores">
+                <label><input type="hidden" name="para_comercial" value="0"><input type="checkbox" name="para_comercial" value="1"<?= $paraComercial ? ' checked' : '' ?>><span>🛍️ Vitrine do comercial<small>Materiais e campanhas, envio ao cliente</small></span></label>
+                <?php foreach (\Neo\Core\Setores::LISTA as $st): ?>
+                    <label><input type="checkbox" name="setores[]" value="<?= View::e($st) ?>"<?= in_array($st, $setSel, true) ? ' checked' : '' ?>><span><?= View::e($st) ?><small>tela Arquivos</small></span></label>
+                <?php endforeach; ?>
+            </div>
+            <label class="check"><input type="checkbox" name="avisar_setores" value="1"> <span>Avisar os setores marcados (aparece na tela de cada pessoa, com o link para baixar)</span></label>
+            <small class="sub">Os setores escolhidos baixam pela tela <b>Equipe › Arquivos</b>, mesmo sem acesso à vitrine.</small>
         </div>
         <div class="mkt-opcoes">
             <label class="check"><input type="checkbox" name="compartilhavel" value="1"<?= !empty($f['compartilhavel']) ? ' checked' : '' ?>> Pode ser enviado ao cliente</label>
@@ -105,7 +118,7 @@ $previaUrl = !$novo && $m['previa'] !== null ? $b . '/marketing/materiais/' . $m
         <div class="cartao mkt-zona">
             <h2>Situação</h2>
             <div class="mkt-zona-acoes">
-                <?php foreach (['publicado' => 'Publicar na vitrine', 'rascunho' => 'Voltar para rascunho', 'arquivado' => 'Arquivar'] as $s => $rot): if ($s === $m['situacao']) { continue; } ?>
+                <?php foreach (['publicado' => $m['para_comercial'] ? 'Publicar na vitrine' : 'Publicar', 'rascunho' => 'Voltar para rascunho', 'arquivado' => 'Arquivar'] as $s => $rot): if ($s === $m['situacao']) { continue; } ?>
                     <form method="post" action="<?= $b ?>/marketing/materiais/<?= $m['id'] ?>/situacao"><?= $csrf ?><input type="hidden" name="situacao" value="<?= $s ?>"><button class="btn<?= $s === 'publicado' ? ' btn-primario' : '' ?>"><?= $rot ?></button></form>
                 <?php endforeach; ?>
                 <form method="post" action="<?= $b ?>/marketing/materiais/<?= $m['id'] ?>/excluir" data-confirmar="Excluir “<?= View::e($m['titulo']) ?>”, todas as versões e os links já enviados?"><?= $csrf ?><button class="btn btn-perigo"><?= Icone::svg('lixeira') ?> Excluir</button></form>

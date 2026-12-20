@@ -49,7 +49,14 @@ final class MktMaterial
         return $u->pode('marketing.gerenciar') || ($u->pode('marketing.vitrine') && self::naVitrine($m));
     }
 
+    /** Na vitrine do comercial: publicado, dentro da validade e marcado para o comercial. */
     public static function naVitrine(array $m): bool
+    {
+        return self::publicadoValido($m) && $m['para_comercial'];
+    }
+
+    /** Publicado e dentro da validade (vale para qualquer publico). */
+    public static function publicadoValido(array $m): bool
     {
         return $m['situacao'] === 'publicado' && !$m['vencido'];
     }
@@ -70,7 +77,7 @@ final class MktMaterial
         $p = [$usuarioId];
 
         if ($vitrine) {
-            $onde[] = "m.situacao = 'publicado' AND (m.validade IS NULL OR m.validade >= CURDATE())";
+            $onde[] = "m.situacao = 'publicado' AND (m.validade IS NULL OR m.validade >= CURDATE()) AND m.para_comercial = 1";
         } elseif (!empty($f['situacao']) && isset(self::SITUACOES[$f['situacao']])) {
             $onde[] = 'm.situacao = ?';
             $p[] = $f['situacao'];
@@ -147,10 +154,10 @@ final class MktMaterial
     {
         return Database::transacao(static function (\PDO $pdo) use ($d, $arquivo, $usuarioId): int {
             $pdo->prepare('INSERT INTO mkt_materiais (campanha_id, tipo, titulo, descricao, mensagem, arquivo, nome_original, mime, tamanho, previa, link_externo,
-                    validade, compartilhavel, destaque, situacao, publicado_em, criado_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                    validade, compartilhavel, para_comercial, destaque, situacao, publicado_em, criado_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
                 ->execute([$d['campanha_id'], $d['tipo'], $d['titulo'], $d['descricao'], $d['mensagem'], $arquivo['arquivo'] ?? null, $arquivo['nome_original'] ?? null,
                     $arquivo['mime'] ?? null, $arquivo['tamanho'] ?? null, $arquivo['previa'] ?? null, $d['link_externo'], $d['validade'], (int) $d['compartilhavel'],
-                    (int) $d['destaque'], $d['situacao'], $d['situacao'] === 'publicado' ? date('Y-m-d H:i:s') : null, $usuarioId]);
+                    (int) ($d['para_comercial'] ?? true), (int) $d['destaque'], $d['situacao'], $d['situacao'] === 'publicado' ? date('Y-m-d H:i:s') : null, $usuarioId]);
             $id = (int) $pdo->lastInsertId();
 
             if (($arquivo['arquivo'] ?? null) !== null) {
@@ -158,6 +165,7 @@ final class MktMaterial
             }
 
             self::definirFamilias($pdo, $id, $d['familias']);
+            self::definirSetores($pdo, $id, $d['setores'] ?? []);
 
             return $id;
         });
@@ -167,10 +175,11 @@ final class MktMaterial
     {
         Database::transacao(static function (\PDO $pdo) use ($id, $d): void {
             $pdo->prepare("UPDATE mkt_materiais SET campanha_id = ?, tipo = ?, titulo = ?, descricao = ?, mensagem = ?, link_externo = ?, validade = ?, compartilhavel = ?,
-                    destaque = ?, situacao = ?, publicado_em = IF(? = 'publicado' AND publicado_em IS NULL, NOW(), publicado_em) WHERE id = ?")
+                    para_comercial = ?, destaque = ?, situacao = ?, publicado_em = IF(? = 'publicado' AND publicado_em IS NULL, NOW(), publicado_em) WHERE id = ?")
                 ->execute([$d['campanha_id'], $d['tipo'], $d['titulo'], $d['descricao'], $d['mensagem'], $d['link_externo'], $d['validade'], (int) $d['compartilhavel'],
-                    (int) $d['destaque'], $d['situacao'], $d['situacao'], $id]);
+                    (int) ($d['para_comercial'] ?? true), (int) $d['destaque'], $d['situacao'], $d['situacao'], $id]);
             self::definirFamilias($pdo, $id, $d['familias']);
+            self::definirSetores($pdo, $id, $d['setores'] ?? []);
         });
     }
 
@@ -273,7 +282,7 @@ final class MktMaterial
 
         $s = Database::connection()->prepare("SELECT m.id, m.titulo, m.tipo, m.previa, m.compartilhavel, COUNT(*) AS acertos
             FROM mkt_materiais m JOIN mkt_material_familias mf ON mf.material_id = m.id
-            WHERE mf.familia_id IN (" . implode(',', array_fill(0, count($familiaIds), '?')) . ") AND m.situacao = 'publicado' AND (m.validade IS NULL OR m.validade >= CURDATE())
+            WHERE mf.familia_id IN (" . implode(',', array_fill(0, count($familiaIds), '?')) . ") AND m.situacao = 'publicado' AND (m.validade IS NULL OR m.validade >= CURDATE()) AND m.para_comercial = 1
             GROUP BY m.id ORDER BY acertos DESC, m.destaque DESC, m.publicado_em DESC LIMIT " . max(1, $limite));
         $s->execute($familiaIds);
 
@@ -285,7 +294,7 @@ final class MktMaterial
     {
         $s = Database::connection()->prepare("SELECT DISTINCT m.id, m.titulo, m.tipo, m.previa FROM mkt_materiais m
             LEFT JOIN mkt_material_familias mf ON mf.material_id = m.id
-            WHERE m.id <> ? AND m.situacao = 'publicado' AND (m.validade IS NULL OR m.validade >= CURDATE())
+            WHERE m.id <> ? AND m.situacao = 'publicado' AND (m.validade IS NULL OR m.validade >= CURDATE()) AND m.para_comercial = 1
               AND ((? IS NOT NULL AND m.campanha_id = ?) OR mf.familia_id IN (SELECT familia_id FROM mkt_material_familias WHERE material_id = ?))
             ORDER BY m.id DESC LIMIT " . max(1, $limite));
         $s->execute([$m['id'], $m['campanha_id'], $m['campanha_id'], $m['id']]);
@@ -296,7 +305,7 @@ final class MktMaterial
     /** Publicados depois da ultima visita a vitrine. */
     public static function novosDesde(?string $quando): int
     {
-        $s = Database::connection()->prepare("SELECT COUNT(*) FROM mkt_materiais WHERE situacao = 'publicado' AND (validade IS NULL OR validade >= CURDATE()) AND publicado_em > ?");
+        $s = Database::connection()->prepare("SELECT COUNT(*) FROM mkt_materiais WHERE situacao = 'publicado' AND (validade IS NULL OR validade >= CURDATE()) AND para_comercial = 1 AND publicado_em > ?");
         $s->execute([$quando ?? '1970-01-01']);
 
         return (int) $s->fetchColumn();
@@ -332,6 +341,91 @@ final class MktMaterial
         };
     }
 
+    /** @param array<int, string> $setores */
+    private static function definirSetores(\PDO $pdo, int $id, array $setores): void
+    {
+        $pdo->prepare('DELETE FROM mkt_material_setores WHERE material_id = ?')->execute([$id]);
+        $ins = $pdo->prepare('INSERT IGNORE INTO mkt_material_setores (material_id, setor) VALUES (?, ?)');
+
+        foreach (array_unique($setores) as $setor) {
+            if (\Neo\Core\Setores::existe($setor)) {
+                $ins->execute([$id, $setor]);
+            }
+        }
+    }
+
+    /** @return array<int, string> */
+    public static function setoresDe(int $id): array
+    {
+        $s = Database::connection()->prepare('SELECT setor FROM mkt_material_setores WHERE material_id = ? ORDER BY setor');
+        $s->execute([$id]);
+
+        return $s->fetchAll(\PDO::FETCH_COLUMN);
+    }
+
+    /**
+     * Arquivos que o marketing liberou para o setor da pessoa (tela Arquivos).
+     * Gestor e marketing veem tudo o que foi liberado para algum setor.
+     */
+    public static function paraSetor(Usuario $u, string $busca = ''): array
+    {
+        $tudo = $u->ehGestor() || $u->pode('marketing.gerenciar');
+
+        if (!$tudo && !\Neo\Core\Setores::existe($u->setor)) {
+            return [];
+        }
+
+        $p = [];
+        $onde = "m.situacao = 'publicado' AND (m.validade IS NULL OR m.validade >= CURDATE()) AND (m.arquivo IS NOT NULL OR m.link_externo IS NOT NULL)";
+
+        if ($tudo) {
+            $onde .= ' AND EXISTS (SELECT 1 FROM mkt_material_setores ms WHERE ms.material_id = m.id)';
+        } else {
+            $onde .= ' AND EXISTS (SELECT 1 FROM mkt_material_setores ms WHERE ms.material_id = m.id AND ms.setor = ?)';
+            $p[] = $u->setor;
+        }
+
+        if ($busca !== '') {
+            $onde .= ' AND (m.titulo LIKE ? OR m.descricao LIKE ?)';
+            $t = '%' . addcslashes($busca, '%_\\') . '%';
+            array_push($p, $t, $t);
+        }
+
+        $s = Database::connection()->prepare(self::SELECT . ' WHERE ' . $onde . ' ORDER BY m.destaque DESC, m.publicado_em DESC, m.id DESC LIMIT 300');
+        $s->execute($p);
+        $linhas = array_map([self::class, 'normalizar'], $s->fetchAll());
+        $ids = array_column($linhas, 'id');
+        $setores = [];
+
+        if ($ids !== []) {
+            foreach (Database::connection()->query('SELECT material_id, setor FROM mkt_material_setores WHERE material_id IN (' . implode(',', array_map('intval', $ids)) . ') ORDER BY setor') as $r) {
+                $setores[(int) $r['material_id']][] = (string) $r['setor'];
+            }
+        }
+
+        foreach ($linhas as &$l) {
+            $l['setores'] = $setores[$l['id']] ?? [];
+        }
+
+        return $linhas;
+    }
+
+    /** A pessoa pode baixar pela tela Arquivos? */
+    public static function liberadoPara(array $m, Usuario $u): bool
+    {
+        if (!self::publicadoValido($m)) {
+            return $u->pode('marketing.gerenciar');
+        }
+
+        $setores = self::setoresDe($m['id']);
+
+        if ($setores === []) {
+            return false;
+        }
+
+        return $u->ehGestor() || $u->pode('marketing.gerenciar') || in_array($u->setor, $setores, true);
+    }
+
     /** Video do YouTube/Vimeo: endereco do player embutido (sem rastreio quando possivel). */
     public static function videoEmbutido(?string $url): ?string
     {
@@ -358,6 +452,7 @@ final class MktMaterial
 
         $m['campanha_id'] = $m['campanha_id'] === null ? null : (int) $m['campanha_id'];
         $m['compartilhavel'] = (bool) $m['compartilhavel'];
+        $m['para_comercial'] = (bool) ($m['para_comercial'] ?? true);
         $m['destaque'] = (bool) $m['destaque'];
         $m['vencido'] = (bool) $m['vencido'];
 

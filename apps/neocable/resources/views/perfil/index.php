@@ -23,7 +23,7 @@ $proximos = Lembrete::proximos($usuario->id, 3);
     <div class="perfil-identidade">
         <span class="sobretitulo"><?= $usuario->ehGestor() ? 'Gestor' : 'Usuário' ?></span>
         <h2><?= View::e($usuario->nome) ?></h2>
-        <p><?= View::e(implode(' · ', array_filter([$usuario->cargo, $usuario->setor]))) ?: 'Complete seu cargo e setor abaixo' ?></p>
+        <p><?= View::e(implode(' · ', array_filter([$usuario->cargo, $usuario->setor]))) ?: 'Complete seu cargo abaixo' ?></p>
         <div class="perfil-chips">
             <span class="chip"><?= Icone::svg('usuarios') ?> <?= View::e($usuario->login) ?></span>
             <span class="chip"><?= Icone::svg('nota') ?> <?= View::e($usuario->email) ?></span>
@@ -42,11 +42,11 @@ $proximos = Lembrete::proximos($usuario->id, 3);
 <div class="duas-colunas perfil-colunas">
     <section class="cartao">
         <h2>Dados de trabalho</h2>
-        <p class="sub">Aparecem para a equipe no bate-papo e na lista de pessoas. Nome, usuário e e-mail são alterados pelo gestor.</p>
+        <p class="sub">Aparecem para a equipe no bate-papo e na lista de pessoas. Nome, usuário, e-mail e setor são alterados pelo gestor.</p>
         <form method="post" action="<?= $base ?>/perfil">
             <?= $csrf ?>
             <div class="campos-2">
-                <div class="campo"><label for="setor">Setor</label><input id="setor" name="setor" maxlength="80" value="<?= $v('setor') ?>" placeholder="Ex.: Comercial, Engenharia, Logística"></div>
+                <div class="campo"><label>Setor</label><input value="<?= View::e($usuario->setor ?? 'Sem setor') ?>" disabled title="O setor define os seus acessos: só o gestor altera"><small>Definido pelo gestor (controla os seus acessos).</small></div>
                 <div class="campo"><label for="cargo">Cargo</label><input id="cargo" name="cargo" maxlength="80" value="<?= $v('cargo') ?>"></div>
             </div>
             <div class="campos-2">
@@ -54,6 +54,7 @@ $proximos = Lembrete::proximos($usuario->id, 3);
                 <div class="campo"><label for="ramal">Ramal</label><input id="ramal" name="ramal" maxlength="20" value="<?= $v('ramal') ?>"></div>
             </div>
             <div class="campo"><label for="sobre">Sobre mim</label><textarea id="sobre" name="sobre" maxlength="500" rows="3" placeholder="O que você faz, carteira que atende, horários…"><?= $v('sobre') ?></textarea></div>
+            <label class="check"><input type="hidden" name="email_lembretes" value="0"><input type="checkbox" name="email_lembretes" value="1"<?= $usuario->emailLembretes ? ' checked' : '' ?>> <span>Receber por e-mail as tarefas que chegarem para mim, os lembretes na hora marcada e os prazos que estão vencendo</span></label>
             <div class="form-acoes"><button type="submit" class="btn btn-primario"><?= Icone::svg('check') ?> Salvar perfil</button></div>
         </form>
     </section>

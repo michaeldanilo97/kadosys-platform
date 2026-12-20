@@ -14,6 +14,7 @@ use Neo\Controllers\ApresentacaoController;
 use Neo\Controllers\AssistenteController;
 use Neo\Controllers\AuthController;
 use Neo\Controllers\BiController;
+use Neo\Controllers\AvisoController;
 use Neo\Controllers\CalendarioController;
 use Neo\Controllers\ChatController;
 use Neo\Controllers\EquipeController;
@@ -36,6 +37,8 @@ use Neo\Controllers\InstalacaoController;
 use Neo\Controllers\PainelController;
 use Neo\Controllers\PerfilController;
 use Neo\Controllers\ResumoController;
+use Neo\Controllers\ArquivosController;
+use Neo\Controllers\TvController;
 use Neo\Controllers\UsuarioController;
 use Neo\Core\Menu;
 use Neo\Core\Middleware\AuthMiddleware;
@@ -93,6 +96,12 @@ $router->post('/equipe/tarefas/{id}/lembrete', [TarefaController::class, 'lembre
 $router->post('/equipe/tarefas/{id}/excluir', [TarefaController::class, 'excluir'], $logado);
 $router->get('/equipe/tarefas/{id}/anexos/{anexo}', [TarefaController::class, 'baixar'], $logado);
 $router->post('/equipe/tarefas/{id}/anexos/{anexo}/excluir', [TarefaController::class, 'excluirAnexo'], $logado);
+$router->get('/equipe/avisos', [AvisoController::class, 'index'], $logado);
+$router->get('/equipe/avisos/novo', [AvisoController::class, 'novo'], [AuthMiddleware::class, 'perm:equipe.avisos']);
+$router->post('/equipe/avisos', [AvisoController::class, 'criar'], [AuthMiddleware::class, 'perm:equipe.avisos']);
+$router->get('/equipe/avisos/{id}', [AvisoController::class, 'ver'], $logado);
+$router->post('/equipe/avisos/{id}/ciente', [AvisoController::class, 'confirmar'], $logado);
+$router->post('/equipe/avisos/{id}/cancelar', [AvisoController::class, 'cancelar'], [AuthMiddleware::class, 'perm:equipe.avisos']);
 $router->get('/equipe/calendario', [CalendarioController::class, 'index'], $logado);
 $router->post('/equipe/calendario/lembretes', [CalendarioController::class, 'criar'], $logado);
 $router->post('/equipe/calendario/lembretes/{id}', [CalendarioController::class, 'atualizar'], $logado);
@@ -219,6 +228,8 @@ $router->get('/logistica', [PainelController::class, 'logistica'], [AuthMiddlewa
 $router->get('/usuarios', [UsuarioController::class, 'index'], [AuthMiddleware::class, 'gestor']);
 $router->get('/usuarios/novo', [UsuarioController::class, 'novo'], [AuthMiddleware::class, 'gestor']);
 $router->post('/usuarios', [UsuarioController::class, 'criar'], [AuthMiddleware::class, 'gestor']);
+$router->get('/usuarios/setores', [UsuarioController::class, 'setores'], [AuthMiddleware::class, 'gestor']);
+$router->post('/usuarios/setores', [UsuarioController::class, 'salvarSetores'], [AuthMiddleware::class, 'gestor']);
 $router->get('/usuarios/{id}', [UsuarioController::class, 'editar'], [AuthMiddleware::class, 'gestor']);
 $router->post('/usuarios/{id}', [UsuarioController::class, 'atualizar'], [AuthMiddleware::class, 'gestor']);
 $router->get('/log', [UsuarioController::class, 'log'], [AuthMiddleware::class, 'gestor']);
@@ -264,6 +275,33 @@ $router->post('/marketing/pedidos/{id}/excluir', [MarketingController::class, 'e
 $router->get('/marketing/desempenho', [MarketingController::class, 'desempenho'], $mkt);
 
 // Link do material enviado ao cliente (publico, sem login).
+// --- TVs da empresa: painel (marketing.tv) e player publico por link secreto ---
+$tv = [AuthMiddleware::class, 'perm:marketing.tv'];
+$router->get('/equipe/arquivos', [ArquivosController::class, 'index'], $logado);
+$router->get('/equipe/arquivos/{id}/baixar', [ArquivosController::class, 'baixar'], $logado);
+$router->get('/equipe/arquivos/{id}/previa', [ArquivosController::class, 'previa'], $logado);
+$router->get('/marketing/tv', [TvController::class, 'index'], $tv);
+$router->post('/marketing/tv/telas', [TvController::class, 'criarTela'], $tv);
+$router->post('/marketing/tv/conectar', [TvController::class, 'conectar'], $tv);
+$router->post('/marketing/tv/ordem', [TvController::class, 'ordenar'], $tv);
+$router->post('/marketing/tv/telas/{id}', [TvController::class, 'atualizarTela'], $tv);
+$router->post('/marketing/tv/telas/{id}/recarregar', [TvController::class, 'recarregarTela'], $tv);
+$router->post('/marketing/tv/telas/{id}/novo-link', [TvController::class, 'novoLinkTela'], $tv);
+$router->post('/marketing/tv/telas/{id}/excluir', [TvController::class, 'excluirTela'], $tv);
+$router->get('/marketing/tv/slides/novo', [TvController::class, 'novoSlide'], $tv);
+$router->post('/marketing/tv/slides', [TvController::class, 'criarSlide'], $tv);
+$router->get('/marketing/tv/slides/{id}', [TvController::class, 'editarSlide'], $tv);
+$router->post('/marketing/tv/slides/{id}', [TvController::class, 'atualizarSlide'], $tv);
+$router->get('/marketing/tv/slides/{id}/midia', [TvController::class, 'midiaPainel'], $tv);
+$router->post('/marketing/tv/slides/{id}/alternar', [TvController::class, 'alternarSlide'], $tv);
+$router->post('/marketing/tv/slides/{id}/excluir', [TvController::class, 'excluirSlide'], $tv);
+$router->get('/marketing/tv/materiais/{id}/previa', [TvController::class, 'materialPrevia'], $tv);
+$router->get('/tv', [TvController::class, 'parear']);
+$router->get('/tv/conectar/{segredo}', [TvController::class, 'situacaoPareamento']);
+$router->get('/tv/{token}', [TvController::class, 'player']);
+$router->get('/tv/{token}/dados', [TvController::class, 'dados']);
+$router->get('/tv/{token}/midia/{id}', [TvController::class, 'midia']);
+
 $router->get('/m/{token}', [LinkPublicoController::class, 'ver']);
 $router->get('/m/{token}/arquivo', [LinkPublicoController::class, 'arquivo']);
 $router->get('/m/{token}/previa', [LinkPublicoController::class, 'previa']);

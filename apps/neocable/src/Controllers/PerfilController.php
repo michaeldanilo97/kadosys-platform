@@ -9,7 +9,7 @@ use Neo\Core\Controller;
 use Neo\Models\LogOperacao;
 use Neo\Models\Usuario;
 
-/** Meu perfil: foto, setor, cargo, contatos de trabalho, "sobre" e troca da propria senha. */
+/** Meu perfil: foto, cargo, contatos de trabalho, "sobre" e troca da propria senha. */
 final class PerfilController extends Controller
 {
     private const FOTO_MAXIMA = 5 * 1024 * 1024;
@@ -24,7 +24,7 @@ final class PerfilController extends Controller
     {
         $d = [];
 
-        foreach (['setor' => 80, 'cargo' => 80, 'telefone' => 30, 'ramal' => 20, 'sobre' => 500] as $campo => $max) {
+        foreach (['cargo' => 80, 'telefone' => 30, 'ramal' => 20, 'sobre' => 500] as $campo => $max) {
             $valor = $this->request->input($campo, '');
             $d[$campo] = trim(is_string($valor) ? $valor : '');
 
@@ -33,6 +33,7 @@ final class PerfilController extends Controller
             }
         }
 
+        $d['email_lembretes'] = $this->request->input('email_lembretes') === '1';
         $usuario = $this->usuario();
         Usuario::atualizarPerfil($usuario->id, $d);
         LogOperacao::registrar($usuario->id, 'perfil_atualizado', null, [], $this->ip());

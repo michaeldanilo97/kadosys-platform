@@ -36,7 +36,7 @@ final class MktCampanha
     {
         $onde = $situacao === null ? "c.situacao <> 'arquivada'" : 'c.situacao = ?';
         $s = Database::connection()->prepare("SELECT c.*, u.nome AS autor,
-                (SELECT COUNT(*) FROM mkt_materiais m WHERE m.campanha_id = c.id AND m.situacao = 'publicado') AS materiais,
+                (SELECT COUNT(*) FROM mkt_materiais m WHERE m.campanha_id = c.id AND m.situacao = 'publicado' AND m.para_comercial = 1) AS materiais,
                 (SELECT COUNT(*) FROM mkt_campanha_leituras l WHERE l.campanha_id = c.id) AS leituras,
                 EXISTS (SELECT 1 FROM mkt_campanha_leituras l WHERE l.campanha_id = c.id AND l.usuario_id = ?) AS lida
             FROM mkt_campanhas c LEFT JOIN usuarios u ON u.id = c.criado_por WHERE $onde
@@ -154,7 +154,7 @@ final class MktCampanha
     {
         $s = Database::connection()->prepare("SELECT u.nome, l.lido_em FROM usuarios u
             LEFT JOIN mkt_campanha_leituras l ON l.usuario_id = u.id AND l.campanha_id = ?
-            WHERE u.ativo = 1 AND (u.perfil = 'gestor' OR EXISTS (SELECT 1 FROM usuario_permissoes p WHERE p.usuario_id = u.id AND p.permissao = 'marketing.vitrine'))
+            WHERE u.ativo = 1 AND " . \Neo\Core\Setores::sqlTem('u', 'marketing.vitrine') . "
             ORDER BY l.lido_em IS NULL, l.lido_em, u.nome");
         $s->execute([$id]);
         $pessoas = $s->fetchAll();

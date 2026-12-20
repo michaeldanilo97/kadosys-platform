@@ -29,6 +29,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
+    // ...e em um botao especifico do formulario
+    document.querySelectorAll('button[data-confirmar]').forEach((b) => {
+        b.addEventListener('click', (e) => { if (!window.confirm(b.dataset.confirmar)) e.preventDefault(); });
+    });
 
     // Mascara de CNPJ enquanto digita (o servidor valida de novo).
     document.querySelectorAll('[data-mascara-cnpj]').forEach((input) => {
@@ -1910,6 +1914,8 @@ document.addEventListener('DOMContentLoaded', () => {
             (d.mkt_aberturas || []).forEach((x) => aviso('mkt', x.para + ' abriu o material', '“' + x.titulo + '”' + (x.vezes > 1 ? ' · ' + x.vezes + 'ª vez' : ' · agora há pouco'), base + '/comercial/vitrine/envios', true));
             (d.mkt_pedidos_meus || []).forEach((x) => aviso('pedido', 'Marketing: ' + x.situacao, x.titulo, x.material_id ? base + '/comercial/vitrine/' + x.material_id : base + '/comercial/vitrine/pedidos', true));
             (d.novas_tarefas || []).forEach((t) => aviso('tarefa', 'Nova tarefa' + (t.de ? ' de ' + t.de.split(' ')[0] : ''), t.titulo, base + '/equipe/tarefas/' + t.id, true));
+            (d.prazos || []).forEach((t) => aviso('lembrete', t.atrasada ? 'Prazo vencido · ' + t.prazo : 'Prazo vencendo · ' + t.prazo, t.titulo, base + '/equipe/tarefas/' + t.id, true));
+            if (Array.isArray(d.avisos)) { badge('avisos', d.avisos.length); window.neoAlertas?.receber(d.avisos); }
         } catch (e) { /* sem rede: tenta no proximo */ }
     };
     pulsar();
@@ -2541,4 +2547,328 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     (document.fonts?.ready || Promise.resolve()).then(desenhar);
     desenhar();
+});
+
+// ===== Avisos da equipe: alerta que chama a atencao ate a pessoa clicar "Entendi" =====
+// urgente = tela cheia vermelha com som; importante = janela no centro com som;
+// informativo = cartao no canto. Texto sempre por textContent.
+document.addEventListener('DOMContentLoaded', () => {
+    const raiz = document.querySelector('[data-avisos]');
+    if (!raiz) return;
+    const base = raiz.dataset.base || '';
+    const csrf = () => (document.querySelector('[name="_csrf_token"]') || {}).value || '';
+    const NIVEL = { urgente: ['🚨', 'Urgente'], importante: ['📣', 'Importante'], info: ['💬', 'Informativo'] };
+    const fila = []; const vistos = new Set(); const fechados = new Set();
+    let atual = null; let piscar = null; const tituloOriginal = document.title;
+
+    const som = (nivel) => {
+        try {
+            const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+            const ctx = new C(); const notas = nivel === 'urgente' ? [880, 660, 880, 660] : [660, 880];
+            notas.forEach((f, i) => {
+                const o = ctx.createOscillator(); const g = ctx.createGain();
+                o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+                const t = ctx.currentTime + i * 0.22;
+                g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+                o.start(t); o.stop(t + 0.21);
+            });
+            setTimeout(() => ctx.close(), 1500);
+        } catch (e) { /* navegador sem audio liberado */ }
+    };
+    const pararPiscar = () => { if (piscar) { clearInterval(piscar); piscar = null; document.title = tituloOriginal; } };
+    const comecarPiscar = (titulo) => {
+        pararPiscar(); let lig = false;
+        piscar = setInterval(() => { lig = !lig; document.title = lig ? '🔔 ' + titulo : tituloOriginal; }, 1000);
+    };
+    const linkSeguro = (l) => (typeof l === 'string' && /^https?:\/\//i.test(l)) ? l : (typeof l === 'string' && /^\/(?!\/)/.test(l) ? base + l : null);
+    const quando = (s) => { const d = new Date(String(s).replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+
+    const confirmar = async (a, el, botao) => {
+        botao.disabled = true; botao.textContent = 'Confirmando…';
+        try {
+            const f = new FormData(); f.append('_csrf_token', csrf());
+            const r = await fetch(base + '/equipe/avisos/' + a.id + '/ciente', { method: 'POST', body: f, headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            if (!r.ok) throw new Error('falha');
+        } catch (e) { botao.disabled = false; botao.textContent = 'Tentar de novo'; return; }
+        fechados.add(a.id);
+        el.classList.add('saindo');
+        setTimeout(() => { el.remove(); atual = null; mostrar(); }, 250);
+        document.querySelectorAll('[data-badge="avisos"]').forEach((b) => { const n = Math.max(0, (parseInt(b.textContent, 10) || 1) - 1); b.hidden = n <= 0; b.textContent = String(n); });
+        document.querySelector('[data-aviso-pendente="' + a.id + '"]')?.classList.remove('pendente');
+    };
+
+    const montar = (a, aoConfirmar) => {
+        const [ic, rotulo] = NIVEL[a.nivel] || NIVEL.info;
+        const el = document.createElement('div');
+        el.className = 'alerta-tela nivel-' + (NIVEL[a.nivel] ? a.nivel : 'info');
+        el.setAttribute('role', a.nivel === 'info' ? 'status' : 'alertdialog');
+        el.setAttribute('aria-modal', a.nivel === 'info' ? 'false' : 'true');
+        const caixa = document.createElement('div'); caixa.className = 'alerta-aviso-caixa nivel-' + a.nivel;
+        const selo = document.createElement('span'); selo.className = 'alerta-aviso-selo'; selo.textContent = ic + ' ' + rotulo + (fila.length ? ' · +' + fila.length : '');
+        const h = document.createElement('h3'); h.textContent = a.titulo; h.id = 'alerta-t-' + a.id; el.setAttribute('aria-labelledby', h.id);
+        const p = document.createElement('p'); p.textContent = a.mensagem;
+        const meta = document.createElement('small'); meta.textContent = 'De ' + a.autor + (a.quando ? ' · ' + quando(a.quando) : '');
+        const acoes = document.createElement('div'); acoes.className = 'alerta-aviso-acoes';
+        const link = linkSeguro(a.link);
+        if (link) { const l = document.createElement('a'); l.className = 'btn'; l.href = link; l.textContent = 'Abrir'; if (/^https?:/i.test(link) && !link.startsWith(location.origin)) { l.target = '_blank'; l.rel = 'noopener noreferrer'; } acoes.append(l); }
+        const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn btn-primario'; ok.textContent = 'Entendi';
+        ok.addEventListener('click', () => (aoConfirmar ? aoConfirmar(el) : confirmar(a, el, ok)));
+        acoes.append(ok);
+        caixa.append(selo, h, p, meta, acoes);
+        el.append(caixa);
+        return [el, ok];
+    };
+
+    const mostrar = () => {
+        if (atual) return;
+        const a = fila.shift();
+        if (!a) { pararPiscar(); return; }
+        const [el, ok] = montar(a);
+        atual = el;
+        document.body.append(el);
+        if (a.nivel !== 'info') { som(a.nivel); setTimeout(() => ok.focus(), 50); }
+        if (document.hidden) comecarPiscar(a.titulo);
+        if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+            try { const n = new Notification((NIVEL[a.nivel] || NIVEL.info)[0] + ' ' + a.titulo, { body: a.mensagem.slice(0, 180), icon: base + '/assets/img/app/icone-192.png', tag: 'neo-aviso-' + a.id, requireInteraction: a.nivel === 'urgente' }); n.onclick = () => { window.focus(); n.close(); }; } catch (e) { /* sem suporte */ }
+        }
+    };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pararPiscar(); });
+
+    window.neoAlertas = {
+        receber(lista) {
+            const ordem = { urgente: 0, importante: 1, info: 2 };
+            lista.filter((a) => !vistos.has(a.id) && !fechados.has(a.id)).forEach((a) => { vistos.add(a.id); fila.push(a); });
+            fila.sort((x, y) => (ordem[x.nivel] ?? 3) - (ordem[y.nivel] ?? 3));
+            mostrar();
+        },
+        // previa na tela de criar aviso: nao grava nada
+        testar(a) {
+            const [el, ok] = montar(a, (caixa) => caixa.remove());
+            ok.textContent = 'Entendi (teste)';
+            document.body.append(el);
+            if (a.nivel !== 'info') { som(a.nivel); ok.focus(); }
+        },
+    };
+
+    // botao "ativar notificacoes do navegador"
+    document.querySelectorAll('[data-notificacoes-ativar]').forEach((b) => {
+        const atualizar = () => { b.hidden = !('Notification' in window) || Notification.permission !== 'default'; };
+        atualizar();
+        b.addEventListener('click', async () => { try { await Notification.requestPermission(); } catch (e) { /* */ } atualizar(); });
+    });
+});
+
+// ===== Tela de criar aviso: publico, alcance e previa ao vivo ====================
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.querySelector('[data-aviso-editor]');
+    if (!form) return;
+    const total = Number(form.dataset.total || 0);
+    const publico = () => (form.querySelector('[data-av-publico]:checked') || {}).value || 'setores';
+    const nivel = () => (form.querySelector('[name="nivel"]:checked') || {}).value || 'importante';
+    const NIVEL = { urgente: '🚨 Urgente', importante: '📣 Importante', info: '💬 Informativo' };
+    const alcance = form.querySelector('[data-av-alcance]');
+    const caixa = form.querySelector('[data-av-caixa]');
+
+    const atualizar = () => {
+        const p = publico();
+        form.querySelectorAll('[data-av-bloco]').forEach((b) => { b.hidden = !(p === 'misto' || b.dataset.avBloco === p); });
+        let n = 0; let texto;
+        if (p === 'todos') { n = total; texto = 'Vai para toda a empresa'; } else {
+            const setores = (p === 'setores' || p === 'misto') ? [...form.querySelectorAll('[data-av-setor]:checked')].map((c) => c.value) : [];
+            const pessoas = new Set();
+            if (p === 'pessoas' || p === 'misto') form.querySelectorAll('[data-av-pessoa]:checked').forEach((c) => pessoas.add(c.value));
+            form.querySelectorAll('[data-av-pessoa]').forEach((c) => { if (setores.includes(c.closest('label').dataset.setor)) pessoas.add(c.value); });
+            n = pessoas.size;
+            texto = setores.length || pessoas.size ? 'Vai chegar para' : 'Escolha quem recebe';
+        }
+        alcance.textContent = texto + (n ? ' · ' + n + ' pessoa' + (n === 1 ? '' : 's') : '');
+        alcance.classList.toggle('vazio', n === 0);
+        const t = form.querySelector('[data-av="titulo"]').value.trim();
+        const m = form.querySelector('[data-av="mensagem"]').value.trim();
+        caixa.className = 'alerta-aviso-caixa nivel-' + nivel();
+        caixa.querySelector('[data-av-selo]').textContent = NIVEL[nivel()];
+        caixa.querySelector('[data-av-titulo]').textContent = t || 'Título do aviso';
+        caixa.querySelector('[data-av-mensagem]').textContent = m || 'A mensagem aparece aqui.';
+    };
+    form.addEventListener('input', atualizar);
+    form.addEventListener('change', atualizar);
+    atualizar();
+
+    form.querySelector('[data-av-testar]')?.addEventListener('click', () => {
+        window.neoAlertas?.testar({ id: 0, nivel: nivel(), titulo: form.querySelector('[data-av="titulo"]').value.trim() || 'Título do aviso',
+            mensagem: form.querySelector('[data-av="mensagem"]').value.trim() || 'A mensagem aparece aqui.', autor: 'você', quando: '', link: form.querySelector('[name="link"]').value.trim() });
+    });
+});
+
+// ===== Cadastro de usuario: o setor limita as permissoes =========================
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.querySelector('[data-form-usuario][data-setores]');
+    if (!form) return;
+    let config = {};
+    try { config = JSON.parse(form.dataset.setores || '{}'); } catch (e) { return; }
+    const select = form.querySelector('[data-setor-select]');
+    const info = form.querySelector('[data-setor-info]');
+    if (!select || !info) return;
+    const rotulos = [...form.querySelectorAll('[data-permissao]')];
+
+    const aplicar = () => {
+        const s = select.value; const c = config[s];
+        let livres = 0;
+        rotulos.forEach((l) => {
+            const inp = l.querySelector('input');
+            const ok = !c || c.permitidas.includes(l.dataset.permissao);
+            inp.disabled = !ok; if (!ok) inp.checked = false;
+            l.classList.toggle('bloqueada', !ok);
+            l.title = ok ? '' : 'O setor ' + s + ' não usa esta função';
+            if (ok) livres++;
+        });
+        info.querySelector('[data-setor-nome]').textContent = c ? s : 'Sem setor';
+        info.querySelector('[data-setor-resumo]').textContent = c
+            ? 'libera ' + livres + ' de ' + rotulos.length + ' permissões. As demais ficam travadas para este setor.'
+            : 'escolha o setor para limitar o que a pessoa pode ver.';
+        info.querySelector('[data-setor-pacote]').hidden = !c || c.pacote.length === 0;
+    };
+    select.addEventListener('change', aplicar);
+    info.querySelector('[data-setor-pacote]').addEventListener('click', () => {
+        const c = config[select.value]; if (!c) return;
+        rotulos.forEach((l) => { const inp = l.querySelector('input'); if (!inp.disabled) inp.checked = c.pacote.includes(l.dataset.permissao); });
+    });
+    aplicar();
+});
+
+// matriz de setores: cor da celula acompanha a escolha
+document.addEventListener('change', (e) => {
+    const s = e.target.closest?.('select[data-nivel]');
+    if (s) s.className = 'nivel nivel-' + s.value;
+});
+
+// ===== Painel das TVs ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+    const dlg = document.getElementById('tv-conectar');
+    if (dlg) {
+        document.querySelectorAll('[data-abrir-dialogo="tv-conectar"]').forEach((b) => b.addEventListener('click', () => { dlg.showModal(); dlg.querySelector('#tv-codigo')?.focus(); }));
+        dlg.querySelectorAll('[data-fechar-dialogo]').forEach((b) => b.addEventListener('click', () => dlg.close()));
+        dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+        const codigo = dlg.querySelector('#tv-codigo');
+        codigo?.addEventListener('input', () => { const d = codigo.value.replace(/\D/g, '').slice(0, 6); codigo.value = d.length > 3 ? d.slice(0, 3) + ' ' + d.slice(3) : d; });
+        const qual = dlg.querySelector('[data-tv-qual]');
+        const nova = dlg.querySelector('[data-tv-nova]');
+        const form = dlg.querySelector('form');
+        const ajustar = () => {
+            const existente = qual && qual.value !== '';
+            form.action = existente ? qual.dataset.acaoExistente : (qual ? qual.dataset.acaoNova : form.action);
+            if (nova) { nova.hidden = existente; nova.querySelectorAll('input').forEach((i) => { i.disabled = existente; }); }
+            const nome = dlg.querySelector('#tv-nome'); if (nome) nome.required = !existente;
+            if (codigo) codigo.required = existente;
+        };
+        qual?.addEventListener('change', ajustar);
+        ajustar();
+    }
+
+    document.querySelectorAll('[data-copiar-link]').forEach((b) => b.addEventListener('click', async () => {
+        const url = location.origin + b.dataset.copiarLink;
+        try { await navigator.clipboard.writeText(url); } catch (e) { window.prompt('Copie o link da TV:', url); return; }
+        const antes = b.innerHTML; b.textContent = '✓ Copiado'; setTimeout(() => { b.innerHTML = antes; }, 1600);
+    }));
+
+    // arrastar para mudar a ordem (salva na hora)
+    const lista = document.querySelector('[data-tv-ordem]');
+    if (lista) {
+        let arrastando = null;
+        const csrf = (document.querySelector('[name="_csrf_token"]') || {}).value || '';
+        const salvar = async () => {
+            const f = new FormData(); f.append('_csrf_token', csrf);
+            lista.querySelectorAll('[data-id]').forEach((li) => f.append('ids[]', li.dataset.id));
+            lista.classList.add('salvando');
+            try { await fetch(lista.dataset.url, { method: 'POST', body: f, headers: { Accept: 'application/json' }, credentials: 'same-origin' }); } catch (e) { /* proxima vez */ }
+            lista.classList.remove('salvando');
+        };
+        lista.addEventListener('dragstart', (e) => { arrastando = e.target.closest('[data-id]'); arrastando?.classList.add('arrastando'); e.dataTransfer.effectAllowed = 'move'; });
+        lista.addEventListener('dragend', () => { arrastando?.classList.remove('arrastando'); arrastando = null; salvar(); });
+        lista.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            const alvo = e.target.closest('[data-id]');
+            if (!arrastando || !alvo || alvo === arrastando) return;
+            const r = alvo.getBoundingClientRect();
+            alvo.parentNode.insertBefore(arrastando, e.clientY > r.top + r.height / 2 ? alvo.nextSibling : alvo);
+        });
+        // teclado: Alt + seta move o slide focado
+        lista.addEventListener('keydown', (e) => {
+            const li = e.target.closest('[data-id]');
+            if (!li || !e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+            e.preventDefault();
+            if (e.key === 'ArrowUp' && li.previousElementSibling) li.parentNode.insertBefore(li, li.previousElementSibling);
+            if (e.key === 'ArrowDown' && li.nextElementSibling) li.parentNode.insertBefore(li.nextElementSibling, li);
+            e.target.focus(); salvar();
+        });
+    }
+});
+
+// ===== Editor de slide da TV: previa ao vivo =====================================
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.querySelector('[data-tv-editor]');
+    if (!form) return;
+    const tipo = form.dataset.tipo;
+    const palco = form.querySelector('[data-tv-previa]');
+    const val = (n) => { const c = form.querySelector('[data-tvc="' + n + '"]:checked') || form.querySelector('[data-tvc="' + n + '"]:not([type="radio"])'); return c ? c.value : ''; };
+    const rotulo = (n) => { const s = form.querySelector('[data-tvc="' + n + '"]'); return s && s.selectedOptions ? s.selectedOptions[0]?.textContent || '' : ''; };
+    let midia = form.dataset.midia || ''; let urlLocal = null;
+
+    const origem = () => (form.querySelector('[data-tv-origem]:checked') || {}).value || 'upload';
+    const blocos = () => form.querySelectorAll('[data-tv-bloco]').forEach((b) => { b.hidden = b.dataset.tvBloco !== origem(); });
+    const todas = form.querySelector('[data-tv-todas]');
+    const telas = form.querySelector('[data-tv-telas]');
+    const telasVis = () => { if (todas && telas) telas.hidden = todas.checked; };
+    const dur = form.querySelector('[data-tvc="duracao"]');
+    const durTxt = form.querySelector('[data-tv-dur-texto]');
+    const durMostra = () => { if (!dur || !durTxt) return; const n = Number(dur.value); durTxt.textContent = '· ' + (n >= 60 ? Math.floor(n / 60) + ' min' + (n % 60 ? ' ' + (n % 60) + ' s' : '') : n + ' s'); };
+
+    const embedDe = (url) => {
+        let m = String(url).match(/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+        if (m) return 'https://www.youtube-nocookie.com/embed/' + m[1];
+        m = String(url).match(/^https?:\/\/(?:www\.)?vimeo\.com\/(\d{6,12})/);
+        return m ? 'https://player.vimeo.com/video/' + m[1] + '?dnt=1' : '';
+    };
+
+    const desenhar = () => {
+        if (!window.NeoTV) return;
+        const s = { tipo, titulo: val('titulo') || (tipo === 'texto' ? 'Título do slide' : ''), texto: val('texto'), rodape: val('rodape'), estilo: val('estilo') || 'energia', cor: val('cor') || '#0D9488', duracao: Number(val('duracao')) };
+        if (tipo === 'imagem' || tipo === 'video') {
+            if (origem() === 'biblioteca') { const m = form.querySelector('[data-tv-material]:checked'); s.midia = m ? m.dataset.thumb : ''; } else s.midia = urlLocal || midia;
+            if (tipo === 'video' && origem() === 'biblioteca') s.midia = '';
+        }
+        if (tipo === 'youtube') s.embed = embedDe(val('link'));
+        if (tipo === 'indicador') s.indicador = { rotulo: [rotulo('base'), rotulo('tipo_meta'), rotulo('periodo')].filter(Boolean).join(' · '), tem_meta: true, pct: '—', pct_num: 0, realizado: '—', meta: '—', falta: '—', linhas: [] };
+        palco.textContent = '';
+        if ((tipo === 'imagem' || tipo === 'video') && !s.midia) {
+            const v = document.createElement('div'); v.className = 'tvp-previa-vazia';
+            v.textContent = tipo === 'video' && origem() === 'biblioteca' ? '🎬 Vídeo da biblioteca' : (tipo === 'imagem' ? 'Escolha uma imagem' : 'Escolha um vídeo MP4');
+            palco.append(v); return;
+        }
+        if (tipo === 'youtube' && !s.embed) { const v = document.createElement('div'); v.className = 'tvp-previa-vazia'; v.textContent = 'Cole o link do YouTube ou Vimeo'; palco.append(v); return; }
+        palco.append(window.NeoTV.montar(s, { parado: tipo === 'youtube' }));
+    };
+
+    let espera = null;
+    const agendar = () => { clearTimeout(espera); espera = setTimeout(desenhar, 120); };
+    form.addEventListener('input', (e) => { if (e.target === dur) { durMostra(); return; } agendar(); });
+    form.addEventListener('change', (e) => { blocos(); telasVis(); if (e.target !== dur) agendar(); });
+
+    const arquivo = form.querySelector('[data-tv-arquivo]');
+    const nome = form.querySelector('[data-tv-arquivo-nome]');
+    const escolheu = () => {
+        const f = arquivo.files && arquivo.files[0];
+        if (urlLocal) { URL.revokeObjectURL(urlLocal); urlLocal = null; }
+        if (f) { urlLocal = URL.createObjectURL(f); if (nome) nome.textContent = f.name + ' · ' + (f.size / 1048576).toFixed(1).replace('.', ',') + ' MB'; }
+        agendar();
+    };
+    arquivo?.addEventListener('change', escolheu);
+    const drop = form.querySelector('[data-tv-drop]');
+    if (drop && arquivo) {
+        ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('sobre'); }));
+        ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('sobre')));
+        drop.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) { arquivo.files = e.dataTransfer.files; escolheu(); } });
+    }
+
+    blocos(); telasVis(); durMostra(); desenhar();
 });

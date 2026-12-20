@@ -31,6 +31,7 @@ final class Usuario
         public readonly ?string $foto = null,
         public readonly ?string $ramal = null,
         public readonly ?string $sobre = null,
+        public readonly bool $emailLembretes = true,
     ) {
     }
 
@@ -44,22 +45,29 @@ final class Usuario
         return password_verify($senha, $this->senhaHash);
     }
 
-    /** Gestor pode tudo; usuario so o que foi liberado. */
+    /** Gestor pode tudo; usuario so o que foi liberado E o setor dele permite. */
     public function pode(string $permissao): bool
     {
         return $this->ehGestor() || in_array($permissao, $this->permissoes(), true);
     }
 
-    /** @return array<int, string> */
+    /** Permissoes que valem (marcadas e permitidas pelo setor). @return array<int, string> */
     public function permissoes(): array
     {
         if ($this->permissoes === null) {
-            $stmt = Database::connection()->prepare('SELECT permissao FROM usuario_permissoes WHERE usuario_id = ?');
-            $stmt->execute([$this->id]);
-            $this->permissoes = array_values(array_filter($stmt->fetchAll(PDO::FETCH_COLUMN), [Permissoes::class, 'existe']));
+            $this->permissoes = \Neo\Core\Setores::filtrar($this->setor, $this->permissoesMarcadas());
         }
 
         return $this->permissoes;
+    }
+
+    /** O que o gestor marcou (sem o filtro do setor). @return array<int, string> */
+    public function permissoesMarcadas(): array
+    {
+        $stmt = Database::connection()->prepare('SELECT permissao FROM usuario_permissoes WHERE usuario_id = ?');
+        $stmt->execute([$this->id]);
+
+        return array_values(array_filter($stmt->fetchAll(PDO::FETCH_COLUMN), [Permissoes::class, 'existe']));
     }
 
     public static function find(int $id): ?self
@@ -179,14 +187,14 @@ final class Usuario
     }
 
     /**
-     * Perfil editado pelo proprio usuario (nome, login, e-mail e perfil
-     * continuam com o gestor).
-     * @param array{setor:string, cargo:string, telefone:string, ramal:string, sobre:string} $d
+     * Perfil editado pelo proprio usuario (nome, login, e-mail, setor e
+     * perfil continuam com o gestor: o setor define os acessos).
+     * @param array{cargo:string, telefone:string, ramal:string, sobre:string, email_lembretes:bool} $d
      */
     public static function atualizarPerfil(int $id, array $d): void
     {
-        Database::connection()->prepare('UPDATE usuarios SET setor = ?, cargo = ?, telefone = ?, ramal = ?, sobre = ? WHERE id = ?')
-            ->execute([self::opcional($d['setor']), self::opcional($d['cargo']), self::opcional($d['telefone']), self::opcional($d['ramal']), self::opcional($d['sobre']), $id]);
+        Database::connection()->prepare('UPDATE usuarios SET cargo = ?, telefone = ?, ramal = ?, sobre = ?, email_lembretes = ? WHERE id = ?')
+            ->execute([self::opcional($d['cargo']), self::opcional($d['telefone']), self::opcional($d['ramal']), self::opcional($d['sobre']), (int) $d['email_lembretes'], $id]);
     }
 
     /** Troca a foto; devolve o arquivo anterior (para apagar). */
@@ -332,7 +340,7 @@ final class Usuario
             (int) $r['id'], (string) $r['nome'], (string) $r['login'], (string) $r['email'],
             $r['setor'], $r['cargo'], $r['telefone'], (string) $r['senha_hash'],
             (string) $r['perfil'], (bool) $r['ativo'], $r['ultimo_acesso_em'], $r['created_at'],
-            $r['foto_arquivo'] ?? null, $r['ramal'] ?? null, $r['sobre'] ?? null,
+            $r['foto_arquivo'] ?? null, $r['ramal'] ?? null, $r['sobre'] ?? null, (bool) ($r['email_lembretes'] ?? true),
         );
     }
 }
