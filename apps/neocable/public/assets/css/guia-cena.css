@@ -1,0 +1,50 @@
+/* Cenas do Guia de aplicacao (usado na pagina e embutido nas miniaturas). */
+.guia-svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+.guia-svg .g-rotulo { font-size: 13px; font-weight: 600; fill: #334155; }
+.guia-svg .g-rotulo-claro { fill: #F1F5F9; }
+.guia-svg .g-titulo-painel { font-size: 17px; font-weight: 800; fill: #0F172A; }
+.guia-svg .g-tile-nome { font-size: 18px; font-weight: 800; fill: #0F172A; }
+.guia-svg .g-selo-txt { font-size: 14px; font-weight: 700; fill: #fff; }
+.guia-svg .g-placa-txt { font-size: 16px; font-weight: 800; fill: #0F172A; }
+
+.guia-svg .g-painel, .guia-svg .g-selo-vao, .guia-svg .g-nomes, .guia-svg .g-escudo, .guia-svg .g-placa, .guia-svg .g-classe,
+.guia-svg .g-energia, .guia-svg .g-brilho, .guia-svg .g-selo-cc, .guia-svg .g-selo-ca, .guia-svg .g-feixes, .guia-svg .g-so-cabo,
+.guia-svg .g-visto, .guia-svg .g-selo-flex, .guia-svg .g-selo-sing { opacity: 0; transition: opacity .6s ease; }
+.guia-svg .g-painel { pointer-events: none; }
+.guia-svg.mostra-corte .g-painel { opacity: 1; pointer-events: auto; }
+.guia-svg.vao-ok .g-selo-vao, .guia-svg.mostra-nomes .g-nomes, .guia-svg.galho-toca .g-escudo, .guia-svg.mostra-placa .g-placa,
+.guia-svg.classe-15 .g-classe, .guia-svg.energia .g-energia, .guia-svg.luz-on .g-brilho, .guia-svg.cabo-on .g-so-cabo,
+.guia-svg.sol-on .g-feixes, .guia-svg.cc-on .g-cc, .guia-svg.cc-on .g-selo-cc, .guia-svg.ca-on .g-ca, .guia-svg.ca-on .g-selo-ca,
+.guia-svg.ca-on .g-brilho, .guia-svg.bt-on .g-energia, .guia-svg.bt-on .g-selo-flex, .guia-svg.bt-on .g-selo-sing { opacity: 1; }
+.guia-svg .g-tile.visto .g-visto { opacity: 1; }
+.guia-svg.zoom-cabo .g-so-cabo { opacity: 0; }
+.guia-svg .g-tile.visto > rect:first-child { stroke: #16A34A; }
+
+.guia-svg .f2, .guia-svg .f3 { display: none; }
+.guia-svg.fases-2 .f2, .guia-svg.fases-3 .f2, .guia-svg.fases-3 .f3 { display: inline; }
+
+.guia-svg .g-revela { stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.8s ease-in-out; }
+.guia-svg.cabo-on .g-revela, .guia-svg.cc-on .g-revela { stroke-dashoffset: 0; }
+
+.guia-svg .g-janela { transition: fill .6s ease; }
+.guia-svg.luz-on .g-janela, .guia-svg.ca-on .g-janela { fill: #FDE68A; }
+.guia-svg .g-vao-rio { transition: stroke .6s ease; }
+.guia-svg.vao-ok .g-vao-rio { stroke: #4ADE80; }
+.guia-svg .g-galho { transform-origin: 900px 260px; transform: rotate(30deg); transition: transform 1.4s cubic-bezier(.3, 1.5, .5, 1); }
+.guia-svg.galho-toca .g-galho { transform: rotate(0deg); }
+.guia-svg .g-raios { transform-box: fill-box; transform-origin: center; animation: gGira 24s linear infinite; }
+.guia-svg.sol-on .g-raios { animation-duration: 6s; }
+.guia-svg .g-nuvens { animation: gNuvem 26s ease-in-out infinite alternate; }
+.guia-svg .g-feixes path { animation: gFeixe 1s linear infinite; }
+
+.guia-svg .g-foco { animation: gFoco 1.6s ease-in-out infinite; }
+.guia-svg.modo-alvo [data-alvo] { cursor: pointer; }
+.guia-svg.modo-alvo [data-alvo]:hover { filter: brightness(1.12) drop-shadow(0 0 6px rgba(56, 189, 248, .95)); }
+
+@keyframes gGira { to { transform: rotate(360deg); } }
+@keyframes gNuvem { to { transform: translateX(70px); } }
+@keyframes gFeixe { to { stroke-dashoffset: -18; } }
+@keyframes gFoco { 0%, 100% { filter: drop-shadow(0 0 0 rgba(251, 191, 36, 0)); } 50% { filter: drop-shadow(0 0 9px rgba(251, 191, 36, 1)) drop-shadow(0 0 3px rgba(251, 191, 36, 1)); } }
+@media (prefers-reduced-motion: reduce) {
+    .guia-svg *, .guia-svg { animation: none !important; transition: none !important; }
+}

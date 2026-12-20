@@ -1095,3 +1095,15 @@ CREATE TABLE IF NOT EXISTS mkt_material_setores (
     KEY mkt_material_setores_setor_index (setor),
     CONSTRAINT mkt_material_setores_material_fk FOREIGN KEY (material_id) REFERENCES mkt_materiais (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Guia de aplicacao dos cabos (Ajuste 254)
+CREATE TABLE IF NOT EXISTS guia_familias (
+    familia_id INT UNSIGNED NOT NULL PRIMARY KEY,
+    cena VARCHAR(30) NOT NULL,
+    observacao VARCHAR(500) NULL,
+    atualizado_por INT UNSIGNED NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY guia_familias_cena_index (cena),
+    CONSTRAINT guia_familias_familia_fk FOREIGN KEY (familia_id) REFERENCES familias (id) ON DELETE CASCADE,
+    CONSTRAINT guia_familias_usuario_fk FOREIGN KEY (atualizado_por) REFERENCES usuarios (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
