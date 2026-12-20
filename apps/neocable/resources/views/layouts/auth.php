@@ -53,5 +53,6 @@
         </div>
     </section>
 </main>
+<?php $faseConexao = 'conectando'; require __DIR__ . '/../partes/conexao.php'; ?>
 </body>
 </html>

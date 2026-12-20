@@ -70,6 +70,8 @@ final class AuthController extends Controller
         Usuario::registrarAcesso($usuario->id);
         (new Auth($this->config))->login($usuario);
         LogOperacao::registrar($usuario->id, 'login', null, [], $this->ip());
+        // tela de carregamento (cabos se conectando) na primeira pagina apos entrar
+        Session::flash('entrada', (string) (preg_split('/\s+/', trim($usuario->nome))[0] ?? ''));
 
         $this->redirect('/painel');
     }

@@ -17,6 +17,26 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 250 - 2026-12-20
+
+**NeoCable: tela de carregamento no login (dois cabos se conectando)**
+
+- Ao clicar em "Entrar", aparece uma tela escura com dois cabos vindo das
+  bordas, com os fios de cobre expostos, e o texto "Conectando...".
+- Na primeira tela depois do login os cabos se encaixam: faísca, luva de
+  emenda fechando, energia correndo pelo cabo e "Conectado, <nome>".
+  Depois a tela some sozinha (cerca de 2 s; funciona mesmo sem JavaScript).
+- Senha errada ou campos vazios: a tela não fica presa, volta o aviso normal.
+- Voltar pelo navegador esconde a tela; quem prefere menos movimento vê a
+  versão sem animação. O tutorial do Neozin começa só depois da conexão.
+
+Arquivos: `apps/neocable/resources/views/partes/conexao.php` (novo),
+`layouts/auth.php`, `layouts/app.php`, `auth/login.php`,
+`src/Controllers/AuthController.php`, `public/assets/css/neo.css`,
+`public/assets/js/neo.js`.
+
+---
+
 ## Ajuste 249 - 2026-12-19
 
 NeoCable - Menu "Gerar apresentacao": PowerPoint para a diretoria.

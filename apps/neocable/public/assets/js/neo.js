@@ -950,7 +950,18 @@ document.addEventListener('DOMContentLoaded', () => {
         form.addEventListener('submit', () => {
             card?.classList.add('enviando');
             form.querySelector('.btn-energia')?.classList.add('carregando');
+            // login: dois cabos se aproximando enquanto o servidor confere (o encaixe acontece na tela seguinte)
+            const conexao = document.querySelector('[data-conexao]');
+            const preenchido = [...form.querySelectorAll('input[required]')].every((i) => i.value.trim() !== '');
+            if (conexao && form.hasAttribute('data-conectar') && preenchido) conexao.hidden = false;
         });
+    });
+    // voltar pelo navegador (cache da pagina): esconde a tela e solta o botao
+    window.addEventListener('pageshow', (e) => {
+        if (!e.persisted) return;
+        document.querySelector('[data-conexao]')?.setAttribute('hidden', '');
+        card?.classList.remove('enviando');
+        document.querySelectorAll('.btn-energia.carregando').forEach((b) => b.classList.remove('carregando'));
     });
 });
 
@@ -1703,7 +1714,7 @@ document.addEventListener('DOMContentLoaded', () => {
     })();
 
     const auto = document.querySelector('[data-tutorial-auto]');
-    if (auto) setTimeout(() => tutorial.iniciar(), calmo ? 200 : 900);
+    if (auto) setTimeout(() => tutorial.iniciar(), (calmo ? 200 : 900) + (document.querySelector('.conexao-entrada') ? (calmo ? 1100 : 2500) : 0));
 })();
 
 // ---------------------------------------------------------------------------
