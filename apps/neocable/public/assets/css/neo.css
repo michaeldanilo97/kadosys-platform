@@ -2552,3 +2552,14 @@ input[type="range"][data-tvc="duracao"] { width: 100%; accent-color: var(--prima
 .arq-setores { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0 0; }
 .arq-setores span { font-size: .72rem; padding: .1rem .5rem; border-radius: 999px; background: var(--superficie-2); border: 1px solid var(--borda); color: var(--texto-2); }
 .arq-card .mkt-card-acoes { justify-content: flex-end; gap: .5rem; }
+
+/* TV: visual do slide (campos que aparecem conforme a escolha) */
+.tvp-editor [data-tvv-se][hidden], .tvp-identidade [data-tvv-se][hidden] { display: none !important; }
+.tvp-visual .segmentado { flex-wrap: wrap; }
+.tvp-visual input[type="range"] { width: 100%; }
+.tvp-identidade-logo { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.tvp-identidade-logo img { width: 72px; height: 72px; object-fit: contain; border-radius: 12px; padding: 6px; background: repeating-conic-gradient(var(--superficie-2) 0 25%, var(--superficie) 0 50%) 50% / 16px 16px; border: 1px solid var(--borda); }
+.tvp-visual input[type=color] { height: 44px; padding: 4px; cursor: pointer; }
+.tvp-visual input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.tvp-visual input[type=color]::-webkit-color-swatch { border: 0; border-radius: 8px; }
+.tvp-visual input[type=color]::-moz-color-swatch { border: 0; border-radius: 8px; }

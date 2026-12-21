@@ -19,6 +19,18 @@ $v = static function (string $c, string $padrao = '') use ($f, $s): string {
 };
 $dt = static fn (?string $d) => $d === null || $d === '' ? '' : (str_contains($d, 'T') ? $d : date('Y-m-d\TH:i', (int) strtotime($d)));
 $cfg = $s['config_dados'] ?? [];
+$vis = $s['visual_dados'] ?? Tv::VISUAL_PADRAO;
+$vv = static fn (string $k) => is_string($f['v_' . $k] ?? null) ? $f['v_' . $k] : (string) $vis[$k];
+$comTexto = in_array($tipo, ['texto', 'indicador'], true);
+$opcoes = static function (string $nome, array $lista, string $atual, string $extra = ''): string {
+    $h = '<select id="tv-v-' . $nome . '" name="v_' . $nome . '" data-tvv="' . $nome . '"' . $extra . '>';
+    foreach ($lista as $k => $r) {
+        $h .= '<option value="' . View::e((string) $k) . '"' . ((string) $k === $atual ? ' selected' : '') . '>' . View::e($r) . '</option>';
+    }
+    return $h . '</select>';
+};
+$urlFundo = $editando && $vis['fundo_img'] !== null ? $b . '/marketing/tv/slides/' . $s['id'] . '/visual/fundo' : '';
+$urlLogo = $editando && $vis['logo_img'] !== null ? $b . '/marketing/tv/slides/' . $s['id'] . '/visual/logo' : '';
 $cfgV = static fn (string $c, string $padrao) => is_string($f[$c] ?? null) ? $f[$c] : (string) ($cfg[$c === 'tipo_meta' ? 'tipo' : $c] ?? $padrao);
 $diasSel = isset($f['dias']) && is_array($f['dias']) ? array_map('intval', $f['dias']) : ($s['dias_lista'] ?? []);
 $todas = isset($f['todas_telas']) ? $f['todas_telas'] === '1' : ($s['todas_telas'] ?? true);
@@ -30,7 +42,8 @@ $midiaAtual = $editando && in_array($tipo, ['imagem', 'video'], true) && ($s['ar
 $embed = $tipo === 'youtube' ? (MktMaterial::videoEmbutido($v('link')) ?? '') : '';
 ?>
 <link rel="stylesheet" href="<?= $b ?>/assets/css/tv.css?v=<?= View::assetVersion('assets/css/tv.css') ?>">
-<form class="tvp-editor" method="post" enctype="multipart/form-data" action="<?= $b ?>/marketing/tv/slides<?= $editando ? '/' . $s['id'] : '' ?>" data-tv-editor data-tipo="<?= $tipo ?>" data-midia="<?= View::e($midiaAtual) ?>" data-base="<?= $b ?>">
+<form class="tvp-editor" method="post" enctype="multipart/form-data" action="<?= $b ?>/marketing/tv/slides<?= $editando ? '/' . $s['id'] : '' ?>" data-tv-editor data-tipo="<?= $tipo ?>" data-midia="<?= View::e($midiaAtual) ?>" data-base="<?= $b ?>"
+    data-logo-empresa="<?= $b ?>/marketing/tv/logo" data-fundo-atual="<?= View::e($urlFundo) ?>" data-logo-atual="<?= View::e($urlLogo) ?>">
     <?= $csrf ?>
     <input type="hidden" name="tipo" value="<?= $tipo ?>">
     <section class="cartao">
@@ -93,7 +106,7 @@ $embed = $tipo === 'youtube' ? (MktMaterial::videoEmbutido($v('link')) ?? '') : 
         <?php if ($tipo === 'texto'): ?>
             <div class="campo"><label for="tv-texto">Texto</label><textarea id="tv-texto" name="texto" rows="4" maxlength="800" data-tvc="texto" placeholder="O recado. Quebras de linha aparecem na TV."><?= View::e($v('texto')) ?></textarea></div>
             <div class="campo"><label for="tv-rodape">Rodapé <span class="sub">(opcional)</span></label><input id="tv-rodape" name="rodape" maxlength="150" value="<?= View::e($v('rodape')) ?>" data-tvc="rodape" placeholder="Ex.: Equipe de Marketing"></div>
-            <div class="campo"><label>Visual</label>
+            <div class="campo" data-tvv-se="fundo=estilo"><label>Modelo</label>
                 <div class="tvp-estilos">
                     <?php foreach (Tv::ESTILOS as $k => $r): ?><label><input type="radio" name="estilo" value="<?= $k ?>"<?= $v('estilo', 'energia') === $k ? ' checked' : '' ?> data-tvc="estilo"><span class="tvp-estilo-amostra estilo-<?= $k ?>"><i>Aa</i></span><small><?= View::e($r) ?></small></label><?php endforeach; ?>
                     <label class="tvp-cor"><input type="color" name="cor" value="<?= View::e($v('cor', '#0D9488')) ?>" data-tvc="cor"><small>Cor</small></label>
@@ -104,7 +117,60 @@ $embed = $tipo === 'youtube' ? (MktMaterial::videoEmbutido($v('link')) ?? '') : 
 
         <div class="campo"><label for="tv-dur">Tempo na tela <span class="sub" data-tv-dur-texto></span></label>
             <input id="tv-dur" type="range" name="duracao" min="<?= Tv::DURACAO_MIN ?>" max="<?= $tipo === 'video' || $tipo === 'youtube' ? Tv::DURACAO_MAX : 120 ?>" step="1" value="<?= View::e($v('duracao', $duracaoPadrao)) ?>" data-tvc="duracao">
-            <?php if ($tipo === 'video'): ?><small>O vídeo toca até o fim; este é o tempo máximo.</small><?php endif; ?></div>
+            <?php if ($tipo === 'video'): ?><small>Com “passar para o próximo”, o vídeo toca até o fim e este é o tempo máximo. Com “repetir”, é o tempo que ele fica na tela.</small><?php endif; ?></div>
+    </section>
+
+    <section class="cartao tvp-visual">
+        <h2>Visual</h2>
+        <?php if ($comTexto): ?>
+            <div class="campo"><label>Fundo</label>
+                <nav class="segmentado aviso-publico" role="radiogroup">
+                    <?php foreach (Tv::FUNDOS as $k => $r): ?><label><input type="radio" name="v_fundo" value="<?= $k ?>"<?= $vv('fundo') === $k ? ' checked' : '' ?> data-tvv="fundo"><span><?= View::e($k === 'estilo' && $tipo === 'indicador' ? 'Padrão' : $r) ?></span></label><?php endforeach; ?>
+                </nav></div>
+            <div class="campos-2" data-tvv-se="fundo=cor,gradiente">
+                <div class="campo"><label for="tv-v-cor1"><span data-tvv-se="fundo=gradiente">Cor inicial</span><span data-tvv-se="fundo=cor">Cor do fundo</span></label><input type="color" id="tv-v-cor1"<?= $tipo === 'texto' ? ' data-espelho="cor"' : ' name="cor" data-tvc="cor"' ?> value="<?= View::e($v('cor', '#0D9488')) ?>"></div>
+                <div class="campo" data-tvv-se="fundo=gradiente"><label for="tv-v-cor2">Cor final</label><input type="color" id="tv-v-cor2" name="v_cor2" value="<?= View::e($vv('cor2')) ?>" data-tvv="cor2"></div>
+            </div>
+            <div class="campos-2" data-tvv-se="fundo=imagem">
+                <div class="campo"><label for="tv-v-fundo-arq">Imagem de fundo <span class="sub">(JPG, PNG ou WEBP)</span></label><input type="file" id="tv-v-fundo-arq" name="v_fundo_arquivo" accept=".jpg,.jpeg,.png,.webp" data-tvv-arquivo="fundo">
+                    <?php if ($urlFundo !== ''): ?><small class="sub">Já tem uma imagem; escolha outra só para trocar.</small><?php endif; ?></div>
+                <div class="campo"><label for="tv-v-esc">Escurecer a imagem <span class="sub" data-tvv-mostra="escurecer"></span></label><input type="range" id="tv-v-esc" name="v_escurecer" min="0" max="80" step="5" value="<?= View::e($vv('escurecer')) ?>" data-tvv="escurecer"><small>Ajuda a ler o texto por cima da foto.</small></div>
+            </div>
+            <div class="campos-2">
+                <div class="campo"><label for="tv-v-texto_cor">Cor do texto</label><?= $opcoes('texto_cor', Tv::TEXTO_CORES, $vv('texto_cor')) ?></div>
+                <div class="campo" data-tvv-se="texto_cor=cor"><label for="tv-v-texto-hex">Cor escolhida</label><input type="color" id="tv-v-texto-hex" name="v_texto_hex" value="<?= View::e($vv('texto_hex')) ?>" data-tvv="texto_hex"></div>
+            </div>
+            <?php if ($tipo === 'texto'): ?>
+                <div class="campos-2">
+                    <div class="campo"><label for="tv-v-alinhar">Alinhamento</label><?= $opcoes('alinhar', ['esquerda' => 'À esquerda', 'centro' => 'Centralizado'], $vv('alinhar')) ?></div>
+                    <div class="campo"><label for="tv-v-letra">Tamanho da letra</label><?= $opcoes('letra', Tv::TAMANHOS, $vv('letra')) ?></div>
+                </div>
+            <?php endif; ?>
+        <?php elseif ($tipo === 'imagem' || $tipo === 'video'): ?>
+            <div class="campos-2">
+                <div class="campo"><label for="tv-v-ajuste">Enquadramento</label><?= $opcoes('ajuste', Tv::AJUSTES, $vv('ajuste')) ?></div>
+                <div class="campo" data-tvv-se="ajuste=inteira"><label for="tv-v-bordas">Fundo nas sobras</label><?= $opcoes('bordas', $tipo === 'video' ? ['desfocado' => 'Preto', 'cor' => 'Cor'] : Tv::BORDAS, $vv('bordas')) ?></div>
+                <div class="campo" data-tvv-se="bordas=cor"><label for="tv-v-bcor">Cor das sobras</label><input type="color" id="tv-v-bcor" name="v_bordas_cor" value="<?= View::e($vv('bordas_cor')) ?>" data-tvv="bordas_cor"></div>
+            </div>
+        <?php endif; ?>
+        <?php if ($tipo === 'video'): ?>
+            <div class="campo"><label for="tv-v-video_fim">Quando o vídeo acabar</label><?= $opcoes('video_fim', Tv::VIDEO_FIM, $vv('video_fim')) ?></div>
+        <?php endif; ?>
+
+        <div class="campos-3">
+            <div class="campo"><label for="tv-v-logo">Logo</label><?= $opcoes('logo', Tv::LOGOS, $vv('logo')) ?></div>
+            <div class="campo" data-tvv-se="logo=empresa,proprio"><label for="tv-v-logo_pos">Posição</label><?= $opcoes('logo_pos', Tv::LOGO_POS, $vv('logo_pos')) ?></div>
+            <div class="campo" data-tvv-se="logo=empresa,proprio"><label for="tv-v-logo_tam">Tamanho</label><?= $opcoes('logo_tam', Tv::TAMANHOS, $vv('logo_tam')) ?></div>
+        </div>
+        <div class="campo" data-tvv-se="logo=proprio"><label for="tv-v-logo-arq">Imagem do logo <span class="sub">(PNG com fundo transparente fica melhor · até 5 MB)</span></label><input type="file" id="tv-v-logo-arq" name="v_logo_arquivo" accept=".png,.jpg,.jpeg,.webp" data-tvv-arquivo="logo">
+            <?php if ($urlLogo !== ''): ?><small class="sub">Já tem um logo; escolha outro só para trocar.</small><?php endif; ?></div>
+        <p class="sub" data-tvv-se="logo=empresa">O logo da empresa é configurado no painel das TVs, em “Identidade das TVs”<?= $temLogoEmpresa ? '' : ' (enquanto não tiver um, aparece o símbolo NeoCable)' ?>. O relógio fica em cima, à direita.</p>
+
+        <div class="campos-2">
+            <div class="campo"><label for="tv-v-transicao">Transição de entrada</label><?= $opcoes('transicao', Tv::TRANSICOES, $vv('transicao')) ?></div>
+            <div class="campo" data-tvv-se="transicao=suave,deslizar,subir,zoom"><label for="tv-v-tseg">Duração da transição <span class="sub" data-tvv-mostra="transicao_seg"></span></label><input type="range" id="tv-v-tseg" name="v_transicao_seg" min="0.3" max="3" step="0.1" value="<?= View::e($vv('transicao_seg')) ?>" data-tvv="transicao_seg"></div>
+        </div>
+        <button type="button" class="btn btn-pequeno" data-tvv-testar>▶ Ver a transição na prévia</button>
     </section>
 
     <section class="cartao">

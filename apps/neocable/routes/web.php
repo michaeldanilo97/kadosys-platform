@@ -320,11 +320,16 @@ $router->get('/marketing/tv/slides/{id}/midia', [TvController::class, 'midiaPain
 $router->post('/marketing/tv/slides/{id}/alternar', [TvController::class, 'alternarSlide'], $tv);
 $router->post('/marketing/tv/slides/{id}/excluir', [TvController::class, 'excluirSlide'], $tv);
 $router->get('/marketing/tv/materiais/{id}/previa', [TvController::class, 'materialPrevia'], $tv);
+$router->post('/marketing/tv/identidade', [TvController::class, 'salvarIdentidade'], $tv);
+$router->get('/marketing/tv/logo', [TvController::class, 'logoPainel'], $tv);
+$router->get('/marketing/tv/slides/{id}/visual/{qual}', [TvController::class, 'visualPainel'], $tv);
 $router->get('/tv', [TvController::class, 'parear']);
 $router->get('/tv/conectar/{segredo}', [TvController::class, 'situacaoPareamento']);
 $router->get('/tv/{token}', [TvController::class, 'player']);
 $router->get('/tv/{token}/dados', [TvController::class, 'dados']);
 $router->get('/tv/{token}/midia/{id}', [TvController::class, 'midia']);
+$router->get('/tv/{token}/logo', [TvController::class, 'logoTv']);
+$router->get('/tv/{token}/visual/{id}/{qual}', [TvController::class, 'visualTv']);
 
 $router->get('/m/{token}', [LinkPublicoController::class, 'ver']);
 $router->get('/m/{token}/arquivo', [LinkPublicoController::class, 'arquivo']);

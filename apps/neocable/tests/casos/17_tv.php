@@ -117,3 +117,60 @@ Teste::caso('tv: avisos marcados para a TV passam enquanto estão no ar', functi
     aviso(['titulo' => 'Depois', 'na_tv' => true, 'para_todos' => true, 'inicio' => date('Y-m-d H:i:s', time() + 600)]);
     Teste::igual(['Na TV'], array_column(Aviso::naTv(), 'titulo'), 'só o que está no ar e marcado');
 });
+
+Teste::caso('tv: visual do slide só com valores conhecidos', function (): void {
+    Teste::igual(Tv::VISUAL_PADRAO, Tv::visual(null), 'sem visual = padrão');
+    Teste::igual(Tv::VISUAL_PADRAO, Tv::visual('{lixo'), 'JSON inválido = padrão');
+
+    $v = Tv::visual(['fundo' => 'gradiente', 'cor2' => '#abcdef', 'escurecer' => 500, 'texto_cor' => 'cor', 'texto_hex' => 'red', 'alinhar' => 'centro',
+        'letra' => 'g', 'logo' => 'empresa', 'logo_pos' => 'id', 'logo_tam' => 'xx', 'transicao' => 'deslizar', 'transicao_seg' => 9, 'video_fim' => 'repetir',
+        'bordas' => 'cor', 'bordas_cor' => '#000000; background:url(x)', 'ajuste' => 'preencher', 'inventado' => 1]);
+    Teste::igual('gradiente', $v['fundo'], 'fundo');
+    Teste::igual('#ABCDEF', $v['cor2'], 'cor em maiúsculas');
+    Teste::igual(80, $v['escurecer'], 'escurecer até 80%');
+    Teste::igual('#FFFFFF', $v['texto_hex'], 'cor inválida volta ao padrão');
+    Teste::igual('m', $v['logo_tam'], 'tamanho desconhecido volta ao padrão');
+    Teste::igual(3.0, $v['transicao_seg'], 'transição até 3 s');
+    Teste::igual('repetir', $v['video_fim'], 'vídeo em repetição');
+    Teste::igual('#000000', $v['bordas_cor'], 'CSS injetado na cor não passa');
+    Teste::verdade(!isset($v['inventado']), 'chave desconhecida some');
+
+    $semArquivo = Tv::visual(['fundo' => 'imagem', 'logo' => 'proprio', 'logo_img' => '../../etc/passwd', 'logo_mime' => 'image/png']);
+    Teste::igual(['estilo', null, 'nenhum', null], [$semArquivo['fundo'], $semArquivo['fundo_img'], $semArquivo['logo'], $semArquivo['logo_img']], 'imagem sem arquivo válido não vale');
+    $comArquivo = Tv::visual(['fundo' => 'imagem', 'fundo_img' => str_repeat('a', 32), 'logo' => 'proprio', 'logo_img' => str_repeat('b', 32), 'logo_mime' => 'image/svg+xml']);
+    Teste::igual([str_repeat('a', 32), 'nenhum'], [$comArquivo['fundo_img'], $comArquivo['logo']], 'logo SVG recusado (só PNG, JPG, WEBP)');
+    Teste::igual([str_repeat('a', 32)], Tv::arquivosVisual($comArquivo), 'arquivos do visual');
+
+    $outro = Tv::visual(['fundo' => 'cor', 'fundo_img' => str_repeat('a', 32)]);
+    Teste::igual(null, $outro['fundo_img'], 'trocar o tipo de fundo larga a imagem');
+
+    $pub = Tv::visualPublico(Tv::visual(['logo' => 'empresa']), '/f', '/l', '/logo-empresa');
+    Teste::igual('/logo-empresa', $pub['logo_url'], 'logo da empresa');
+    Teste::verdade(!array_key_exists('logo_img', $pub) && !array_key_exists('fundo_img', $pub), 'nome do arquivo não vai para a TV');
+    Teste::igual(null, Tv::visualPublico(Tv::visual([]), '/f', '/l', '/e')['logo_url'], 'sem logo');
+
+    $id = tvSlide(['titulo' => 'Com visual', 'visual' => json_encode(['fundo' => 'cor', 'transicao' => 'zoom'])]);
+    Teste::igual('zoom', Tv::slide($id)['visual_dados']['transicao'], 'visual gravado no slide');
+});
+
+Teste::caso('tv: identidade (logo da empresa e avisos)', function (): void {
+    $i = Tv::identidade();
+    Teste::igual(null, $i['logo'], 'sem logo enviado');
+    Teste::igual(Tv::AVISO_PADRAO, $i['aviso'], 'aviso no padrão (mostra o autor)');
+
+    $antigo = Tv::salvarIdentidade(['logo' => 'empresa', 'logo_pos' => 'id', 'transicao' => 'subir', 'duracao' => 999, 'autor' => false],
+        ['arquivo' => str_repeat('c', 32), 'mime' => 'image/png'], Fx::$gestor);
+    Teste::igual(null, $antigo, 'primeiro logo não substitui nada');
+    $i = Tv::identidade();
+    Teste::igual(str_repeat('c', 32), $i['logo'], 'logo gravado');
+    Teste::igual(false, $i['aviso']['autor'], 'sem "Aviso de"');
+    Teste::igual(120, $i['aviso']['duracao'], 'tempo do aviso até 120 s');
+    Teste::igual('subir', $i['aviso']['transicao'], 'transição do aviso');
+    Teste::igual('nenhum', Tv::avisoVisual(['logo' => 'proprio'])['logo'], 'aviso só usa o logo da empresa');
+
+    Teste::igual(str_repeat('c', 32), Tv::salvarIdentidade(['autor' => true], ['arquivo' => str_repeat('d', 32), 'mime' => 'image/webp'], Fx::$gestor), 'troca devolve o logo antigo');
+    Teste::igual(null, Tv::salvarIdentidade([], null, Fx::$gestor), 'sem mexer no logo');
+    Teste::igual(str_repeat('d', 32), Tv::identidade()['logo'], 'logo mantido');
+    Teste::igual(str_repeat('d', 32), Tv::salvarIdentidade([], false, Fx::$gestor), 'remover devolve o logo para apagar');
+    Teste::igual(null, Tv::identidade()['logo'], 'volta ao símbolo NeoCable');
+});
