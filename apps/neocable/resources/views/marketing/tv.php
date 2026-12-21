@@ -7,7 +7,15 @@ $b = $config['base_path'] ?? '';
 $f = $form ?? [];
 $online = count(array_filter($telas, static fn ($t) => $t['online']));
 $noAr = array_values(array_filter($slides, static fn ($s) => $s['no_ar']));
-$ciclo = array_sum(array_map(static fn ($s) => $s['duracao'], $noAr)) + 15 * count($avisosTv);
+$av = $identidade['aviso'];
+$ciclo = array_sum(array_map(static fn ($s) => $s['duracao'], $noAr)) + $av['duracao'] * count($avisosTv);
+$sel = static function (string $nome, array $lista, string $atual): string {
+    $h = '<select id="id-' . $nome . '" name="' . $nome . '" data-tvv="' . $nome . '">';
+    foreach ($lista as $k => $r) {
+        $h .= '<option value="' . View::e((string) $k) . '"' . ((string) $k === $atual ? ' selected' : '') . '>' . View::e($r) . '</option>';
+    }
+    return $h . '</select>';
+};
 $nomesTelas = array_column($telas, 'nome', 'id');
 $quando = static fn (?string $d) => $d === null ? '' : date('d/m H:i', (int) strtotime($d));
 $agenda = static function (array $s) use ($quando): array {
@@ -101,6 +109,39 @@ $agenda = static function (array $s) use ($quando): array {
     <?php endif; ?>
 </section>
 
+<section class="cartao tvp-identidade" id="identidade">
+    <div class="cartao-cabecalho">
+        <div><h2>Identidade das TVs</h2><p class="sub">O logo da empresa pode aparecer em qualquer slide (escolha em “Visual” de cada slide). Aqui também fica o visual dos avisos que passam nas TVs.</p></div>
+    </div>
+    <form method="post" action="<?= $b ?>/marketing/tv/identidade" enctype="multipart/form-data">
+        <?= $csrf ?>
+        <div class="campo"><label for="id-logo">Logo da empresa</label>
+            <div class="tvp-identidade-logo">
+                <img src="<?= $b ?>/marketing/tv/logo?v=<?= View::e(substr((string) ($identidade['logo'] ?? 'padrao'), 0, 8)) ?>" alt="Logo atual">
+                <div>
+                    <input type="file" id="id-logo" name="logo_empresa" accept=".png,.jpg,.jpeg,.webp">
+                    <small class="sub"><?= $identidade['logo'] === null ? 'Sem logo enviado: aparece o símbolo NeoCable.' : 'PNG com fundo transparente fica melhor · até 5 MB.' ?></small>
+                    <?php if ($identidade['logo'] !== null): ?><label class="check"><input type="checkbox" name="remover_logo" value="1"> <span>Voltar ao símbolo NeoCable</span></label><?php endif; ?>
+                </div>
+            </div></div>
+
+        <h3 style="margin:1rem 0 .4rem">Avisos nas TVs</h3>
+        <label class="check"><input type="hidden" name="a_autor" value="0"><input type="checkbox" name="a_autor" value="1"<?= $av['autor'] ? ' checked' : '' ?>> <span>Mostrar “Aviso de [nome de quem enviou]” no rodapé</span></label>
+        <div class="campos-3">
+            <div class="campo"><label for="id-a_logo">Logo</label><?= $sel('a_logo', ['nenhum' => 'Sem logo', 'empresa' => 'Logo da empresa'], $av['logo']) ?></div>
+            <div class="campo" data-tvv-se="a_logo=empresa"><label for="id-a_logo_pos">Posição</label><?= $sel('a_logo_pos', Tv::LOGO_POS, $av['logo_pos']) ?></div>
+            <div class="campo" data-tvv-se="a_logo=empresa"><label for="id-a_logo_tam">Tamanho</label><?= $sel('a_logo_tam', Tv::TAMANHOS, $av['logo_tam']) ?></div>
+        </div>
+        <div class="campos-3">
+            <div class="campo"><label for="id-a_transicao">Transição</label><?= $sel('a_transicao', Tv::TRANSICOES, $av['transicao']) ?></div>
+            <div class="campo"><label for="id-a_tseg">Duração da transição (s)</label><input type="number" id="id-a_tseg" name="a_transicao_seg" min="0.3" max="3" step="0.1" value="<?= View::e((string) $av['transicao_seg']) ?>"></div>
+            <div class="campo"><label for="id-a_dur">Tempo na tela (s)</label><input type="number" id="id-a_dur" name="a_duracao" min="<?= Tv::DURACAO_MIN ?>" max="120" step="1" value="<?= (int) $av['duracao'] ?>"></div>
+        </div>
+        <p class="sub">A cor do aviso segue o nível: informativo, importante (amarelo) ou urgente (vermelho).</p>
+        <div class="form-acoes"><button class="btn btn-primario" type="submit"><?= Icone::svg('check') ?> Salvar identidade</button></div>
+    </form>
+</section>
+
 <section class="cartao">
     <div class="cartao-cabecalho">
         <div><h2>Programação</h2><p class="sub">Arraste para mudar a ordem. Cada slide pode ter período, dias, horário e TVs próprias.</p></div>
@@ -145,7 +186,7 @@ $agenda = static function (array $s) use ($quando): array {
                 <span class="tvp-alca"></span>
                 <span class="tvp-thumb tipo-texto"><span>📣</span></span>
                 <div class="tvp-slide-info"><a href="<?= $b ?>/equipe/avisos/<?= (int) $a['id'] ?>"><strong><?= View::e($a['titulo']) ?></strong></a>
-                    <div class="tvp-chips"><span>Aviso de <?= View::e($a['autor']) ?></span><span>⏱ 15 s</span><span>📺 Todas as TVs, enquanto estiver no ar</span></div></div>
+                    <div class="tvp-chips"><span><?= $av['autor'] ? 'Mostra “Aviso de ' . View::e($a['autor']) . '”' : 'Sem o nome de quem enviou' ?></span><span>⏱ <?= View::e(Tv::tempoTexto($av['duracao'])) ?></span><span>📺 Todas as TVs, enquanto estiver no ar</span></div></div>
                 <span class="tvp-estado no-ar">● No ar</span>
             </div>
         <?php endforeach; ?>

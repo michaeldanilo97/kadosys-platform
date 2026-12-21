@@ -30,6 +30,30 @@ final class Tv
     public const DURACAO_MAX = 600;
     public const ONLINE_SEGUNDOS = 150;
 
+    // ---- Visual (fundo, texto, logo, transicao) ------------------------------
+
+    public const FUNDOS = ['estilo' => 'Modelo pronto', 'cor' => 'Cor sólida', 'gradiente' => 'Degradê', 'imagem' => 'Imagem de fundo'];
+    public const TEXTO_CORES = ['auto' => 'Automática', 'claro' => 'Branca', 'escuro' => 'Escura', 'cor' => 'Escolher'];
+    public const TRANSICOES = ['suave' => 'Suave (esmaecer)', 'deslizar' => 'Deslizar para o lado', 'subir' => 'Subir', 'zoom' => 'Zoom', 'nenhuma' => 'Sem transição (corte)'];
+    public const LOGO_POS = ['se' => 'Em cima, à esquerda', 'sd' => 'Em cima, à direita', 'ie' => 'Embaixo, à esquerda', 'id' => 'Embaixo, à direita'];
+    public const TAMANHOS = ['p' => 'Pequeno', 'm' => 'Médio', 'g' => 'Grande'];
+    public const LOGOS = ['nenhum' => 'Sem logo', 'empresa' => 'Logo da empresa', 'proprio' => 'Outra imagem'];
+    public const BORDAS = ['desfocado' => 'A própria imagem desfocada', 'cor' => 'Cor'];
+    public const AJUSTES = ['inteira' => 'Mostrar inteira', 'preencher' => 'Preencher a tela (pode cortar)'];
+    public const VIDEO_FIM = ['proximo' => 'Passar para o próximo quando o vídeo acabar', 'repetir' => 'Repetir até acabar o tempo na tela'];
+    public const LOGO_MIMES = ['image/png', 'image/jpeg', 'image/webp'];
+
+    public const VISUAL_PADRAO = [
+        'fundo' => 'estilo', 'cor2' => '#0B1424', 'fundo_img' => null, 'escurecer' => 35,
+        'texto_cor' => 'auto', 'texto_hex' => '#FFFFFF', 'alinhar' => 'esquerda', 'letra' => 'm',
+        'logo' => 'nenhum', 'logo_img' => null, 'logo_mime' => null, 'logo_pos' => 'se', 'logo_tam' => 'm',
+        'transicao' => 'suave', 'transicao_seg' => 1.0,
+        'video_fim' => 'proximo', 'bordas' => 'desfocado', 'bordas_cor' => '#000000', 'ajuste' => 'inteira',
+    ];
+
+    /** Visual dos avisos na TV (configuracoes.tv_aviso). */
+    public const AVISO_PADRAO = ['logo' => 'nenhum', 'logo_pos' => 'se', 'logo_tam' => 'm', 'transicao' => 'suave', 'transicao_seg' => 1.0, 'duracao' => 15, 'autor' => true];
+
     // ---- Telas -----------------------------------------------------------------
 
     public static function telas(): array
@@ -146,6 +170,7 @@ final class Tv
         $s['telas'] = $telas;
         $s['dias_lista'] = self::dias($s['dias']);
         $s['config_dados'] = self::config($s['config']);
+        $s['visual_dados'] = self::visual($s['visual'] ?? null);
 
         return $s;
     }
@@ -213,7 +238,7 @@ final class Tv
         }
 
         Database::connection()->prepare('DELETE FROM tv_slides WHERE id = ?')->execute([$id]);
-        MktArquivos::apagar($s['arquivo']);
+        MktArquivos::apagar($s['arquivo'], ...self::arquivosVisual($s['visual_dados']));
     }
 
     public static function alternar(int $id): void
@@ -229,6 +254,141 @@ final class Tv
         foreach (array_values(array_unique(array_map('intval', $ids))) as $i => $id) {
             $s->execute([$i + 1, $id]);
         }
+    }
+
+    // ---- Visual -----------------------------------------------------------------
+
+    /**
+     * Visual normalizado: so valores conhecidos, cores #RRGGBB, numeros no intervalo.
+     * Aceita o JSON gravado, um array (formulario ja lido) ou nada (padrao).
+     */
+    public static function visual(array|string|null $v): array
+    {
+        if (is_string($v)) {
+            $v = json_decode($v, true);
+        }
+
+        $v = is_array($v) ? $v : [];
+        $p = self::VISUAL_PADRAO;
+        $opcao = static fn (string $k, array $lista) => is_string($v[$k] ?? null) && isset($lista[$v[$k]]) ? $v[$k] : $p[$k];
+        $hex = static fn (string $k) => is_string($v[$k] ?? null) && preg_match('/^#[0-9A-Fa-f]{6}$/', $v[$k]) ? strtoupper($v[$k]) : $p[$k];
+        $arq = static fn (string $k) => is_string($v[$k] ?? null) && MktArquivos::valido($v[$k]) ? $v[$k] : null;
+
+        $saida = [
+            'fundo' => $opcao('fundo', self::FUNDOS),
+            'cor2' => $hex('cor2'),
+            'fundo_img' => $arq('fundo_img'),
+            'escurecer' => max(0, min(80, (int) ($v['escurecer'] ?? $p['escurecer']))),
+            'texto_cor' => $opcao('texto_cor', self::TEXTO_CORES),
+            'texto_hex' => $hex('texto_hex'),
+            'alinhar' => ($v['alinhar'] ?? '') === 'centro' ? 'centro' : 'esquerda',
+            'letra' => $opcao('letra', self::TAMANHOS),
+            'logo' => $opcao('logo', self::LOGOS),
+            'logo_img' => $arq('logo_img'),
+            'logo_mime' => in_array($v['logo_mime'] ?? null, self::LOGO_MIMES, true) ? $v['logo_mime'] : null,
+            'logo_pos' => $opcao('logo_pos', self::LOGO_POS),
+            'logo_tam' => $opcao('logo_tam', self::TAMANHOS),
+            'transicao' => $opcao('transicao', self::TRANSICOES),
+            'transicao_seg' => round(max(0.3, min(3.0, (float) ($v['transicao_seg'] ?? $p['transicao_seg']))), 1),
+            'video_fim' => $opcao('video_fim', self::VIDEO_FIM),
+            'bordas' => $opcao('bordas', self::BORDAS),
+            'bordas_cor' => $hex('bordas_cor'),
+            'ajuste' => $opcao('ajuste', self::AJUSTES),
+        ];
+
+        // arquivo so vale com a opcao que o usa
+        if ($saida['fundo'] !== 'imagem' || $saida['fundo_img'] === null) {
+            $saida['fundo_img'] = null;
+            $saida['fundo'] = $saida['fundo'] === 'imagem' ? 'estilo' : $saida['fundo'];
+        }
+
+        if ($saida['logo'] !== 'proprio' || $saida['logo_img'] === null || $saida['logo_mime'] === null) {
+            $saida['logo_img'] = $saida['logo_mime'] = null;
+            $saida['logo'] = $saida['logo'] === 'proprio' ? 'nenhum' : $saida['logo'];
+        }
+
+        return $saida;
+    }
+
+    /** @return array<int, string> arquivos guardados no disco pelo visual */
+    public static function arquivosVisual(array $v): array
+    {
+        return array_values(array_filter([$v['fundo_img'] ?? null, $v['logo_img'] ?? null]));
+    }
+
+    /** Visual que vai para a TV (sem nome de arquivo; com os enderecos das imagens). */
+    public static function visualPublico(array $v, ?string $urlFundo, ?string $urlLogo, string $urlLogoEmpresa): array
+    {
+        $p = $v;
+        unset($p['fundo_img'], $p['logo_img'], $p['logo_mime']);
+        $p['fundo_url'] = $v['fundo_img'] !== null ? $urlFundo : null;
+        $p['logo_url'] = match ($v['logo']) {
+            'empresa' => $urlLogoEmpresa,
+            'proprio' => $urlLogo,
+            default => null,
+        };
+
+        return $p;
+    }
+
+    // ---- Identidade das TVs (logo da empresa e visual dos avisos) ------------
+
+    public static function identidade(): array
+    {
+        $c = [];
+
+        foreach (Database::connection()->query("SELECT chave, valor FROM configuracoes WHERE chave IN ('tv_logo', 'tv_logo_mime', 'tv_aviso')") as $r) {
+            $c[$r['chave']] = (string) $r['valor'];
+        }
+
+        $logo = isset($c['tv_logo']) && MktArquivos::valido($c['tv_logo']) && in_array($c['tv_logo_mime'] ?? '', self::LOGO_MIMES, true) ? $c['tv_logo'] : null;
+
+        return [
+            'logo' => $logo,
+            'logo_mime' => $logo !== null ? $c['tv_logo_mime'] : null,
+            'aviso' => self::avisoVisual(isset($c['tv_aviso']) ? json_decode($c['tv_aviso'], true) : null),
+        ];
+    }
+
+    public static function avisoVisual(mixed $a): array
+    {
+        $a = is_array($a) ? $a : [];
+        $p = self::AVISO_PADRAO;
+
+        return [
+            'logo' => in_array($a['logo'] ?? null, ['nenhum', 'empresa'], true) ? $a['logo'] : $p['logo'],
+            'logo_pos' => is_string($a['logo_pos'] ?? null) && isset(self::LOGO_POS[$a['logo_pos']]) ? $a['logo_pos'] : $p['logo_pos'],
+            'logo_tam' => is_string($a['logo_tam'] ?? null) && isset(self::TAMANHOS[$a['logo_tam']]) ? $a['logo_tam'] : $p['logo_tam'],
+            'transicao' => is_string($a['transicao'] ?? null) && isset(self::TRANSICOES[$a['transicao']]) ? $a['transicao'] : $p['transicao'],
+            'transicao_seg' => round(max(0.3, min(3.0, (float) ($a['transicao_seg'] ?? $p['transicao_seg']))), 1),
+            'duracao' => max(self::DURACAO_MIN, min(120, (int) ($a['duracao'] ?? $p['duracao']))),
+            'autor' => array_key_exists('autor', $a) ? (bool) $a['autor'] : $p['autor'],
+        ];
+    }
+
+    /**
+     * Grava a identidade. $logo: arquivo novo ja salvo [arquivo, mime], false = remover, null = manter.
+     * @return ?string logo antigo para apagar do disco
+     */
+    public static function salvarIdentidade(array $aviso, array|false|null $logo, int $usuarioId): ?string
+    {
+        $atual = self::identidade();
+        $grava = Database::connection()->prepare('INSERT INTO configuracoes (chave, valor, atualizado_por) VALUES (?, ?, ?)
+            ON DUPLICATE KEY UPDATE valor = VALUES(valor), atualizado_por = VALUES(atualizado_por)');
+        $grava->execute(['tv_aviso', (string) json_encode(self::avisoVisual($aviso)), $usuarioId]);
+
+        if ($logo === null) {
+            return null;
+        }
+
+        if ($logo === false) {
+            Database::connection()->exec("DELETE FROM configuracoes WHERE chave IN ('tv_logo', 'tv_logo_mime')");
+        } else {
+            $grava->execute(['tv_logo', $logo['arquivo'], $usuarioId]);
+            $grava->execute(['tv_logo_mime', $logo['mime'], $usuarioId]);
+        }
+
+        return $atual['logo'];
     }
 
     // ---- O que passa agora -----------------------------------------------------

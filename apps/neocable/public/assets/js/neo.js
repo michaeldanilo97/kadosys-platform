@@ -2830,6 +2830,59 @@ document.addEventListener('DOMContentLoaded', () => {
         return m ? 'https://player.vimeo.com/video/' + m[1] + '?dnt=1' : '';
     };
 
+    // ---- visual (v_*): valores, campos condicionais e imagens escolhidas ----
+    const vval = (n) => { const c = form.querySelector('[data-tvv="' + n + '"]:checked') || form.querySelector('[data-tvv="' + n + '"]:not([type="radio"])'); return c ? c.value : ''; };
+    const locais = {}; // fundo/logo escolhidos agora (ainda nao salvos)
+    const visual = () => {
+        const v = {};
+        form.querySelectorAll('[data-tvv]').forEach((e) => { const n = e.dataset.tvv; if (!(n in v)) v[n] = vval(n); });
+        if (!v.fundo) v.fundo = 'estilo';
+        v.fundo_url = locais.fundo || form.dataset.fundoAtual || '';
+        v.logo_url = v.logo === 'empresa' ? form.dataset.logoEmpresa : (v.logo === 'proprio' ? (locais.logo || form.dataset.logoAtual || '') : '');
+        if (v.fundo === 'imagem' && !v.fundo_url) v.fundo = 'estilo';
+        return v;
+    };
+    const condicionais = () => {
+        form.querySelectorAll('[data-tvv-se]').forEach((bloco) => {
+            bloco.hidden = !bloco.dataset.tvvSe.split(';').every((regra) => {
+                const [campo, vals] = regra.split('=');
+                const atual = vval(campo);
+                return atual === '' || vals.split(',').includes(atual);
+            });
+        });
+        form.querySelectorAll('[data-tvv-mostra]').forEach((e) => {
+            const n = e.dataset.tvvMostra; const x = vval(n);
+            e.textContent = '· ' + (n === 'escurecer' ? x + '%' : String(x).replace('.', ',') + ' s');
+        });
+    };
+    form.querySelectorAll('[data-tvv-arquivo]').forEach((inp) => inp.addEventListener('change', () => {
+        const qual = inp.dataset.tvvArquivo;
+        if (locais[qual]) URL.revokeObjectURL(locais[qual]);
+        locais[qual] = inp.files && inp.files[0] ? URL.createObjectURL(inp.files[0]) : '';
+        agendar();
+    }));
+    // cor do fundo (slide de texto) e a cor do modelo sao o mesmo campo
+    const espelho = form.querySelector('[data-espelho]');
+    const corReal = form.querySelector('input[name="cor"]');
+    if (espelho && corReal) {
+        espelho.value = corReal.value;
+        espelho.addEventListener('input', () => { corReal.value = espelho.value; agendar(); });
+        corReal.addEventListener('input', () => { espelho.value = corReal.value; });
+    }
+    form.querySelector('[data-tvv-testar]')?.addEventListener('click', () => {
+        if (!window.NeoTV) return;
+        const antigo = palco.firstElementChild ? palco.firstElementChild.cloneNode(true) : null;
+        desenhar();
+        const novo = palco.lastElementChild;
+        if (!antigo || !novo || antigo === novo) return;
+        palco.prepend(antigo);
+        novo.classList.add('entrando');
+        antigo.dataset.transicao = novo.dataset.transicao;
+        antigo.style.setProperty('--tr', novo.style.getPropertyValue('--tr'));
+        requestAnimationFrame(() => requestAnimationFrame(() => { novo.classList.remove('entrando'); antigo.classList.add('saindo'); }));
+        setTimeout(() => antigo.remove(), (parseFloat(novo.style.getPropertyValue('--tr')) || 1) * 1000 + 300);
+    });
+
     const desenhar = () => {
         if (!window.NeoTV) return;
         const s = { tipo, titulo: val('titulo') || (tipo === 'texto' ? 'Título do slide' : ''), texto: val('texto'), rodape: val('rodape'), estilo: val('estilo') || 'energia', cor: val('cor') || '#0D9488', duracao: Number(val('duracao')) };
@@ -2837,6 +2890,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (origem() === 'biblioteca') { const m = form.querySelector('[data-tv-material]:checked'); s.midia = m ? m.dataset.thumb : ''; } else s.midia = urlLocal || midia;
             if (tipo === 'video' && origem() === 'biblioteca') s.midia = '';
         }
+        s.visual = visual();
         if (tipo === 'youtube') s.embed = embedDe(val('link'));
         if (tipo === 'indicador') s.indicador = { rotulo: [rotulo('base'), rotulo('tipo_meta'), rotulo('periodo')].filter(Boolean).join(' · '), tem_meta: true, pct: '—', pct_num: 0, realizado: '—', meta: '—', falta: '—', linhas: [] };
         palco.textContent = '';
@@ -2852,7 +2906,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let espera = null;
     const agendar = () => { clearTimeout(espera); espera = setTimeout(desenhar, 120); };
     form.addEventListener('input', (e) => { if (e.target === dur) { durMostra(); return; } agendar(); });
-    form.addEventListener('change', (e) => { blocos(); telasVis(); if (e.target !== dur) agendar(); });
+    form.addEventListener('change', (e) => { blocos(); telasVis(); condicionais(); if (e.target !== dur) agendar(); });
+    form.addEventListener('input', (e) => { if (e.target.matches('[data-tvv]')) condicionais(); });
 
     const arquivo = form.querySelector('[data-tv-arquivo]');
     const nome = form.querySelector('[data-tv-arquivo-nome]');
@@ -2870,5 +2925,18 @@ document.addEventListener('DOMContentLoaded', () => {
         drop.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) { arquivo.files = e.dataTransfer.files; escolheu(); } });
     }
 
-    blocos(); telasVis(); durMostra(); desenhar();
+    blocos(); telasVis(); durMostra(); condicionais(); desenhar();
+});
+
+// ===== TV: identidade (campos que aparecem conforme a escolha) ===================
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.querySelector('.tvp-identidade form');
+    if (!form) return;
+    const val = (n) => { const c = form.querySelector('[data-tvv="' + n + '"]'); return c ? c.value : ''; };
+    const aplicar = () => form.querySelectorAll('[data-tvv-se]').forEach((b) => {
+        const [campo, vals] = b.dataset.tvvSe.split('=');
+        b.hidden = !vals.split(',').includes(val(campo));
+    });
+    form.addEventListener('change', aplicar);
+    aplicar();
 });

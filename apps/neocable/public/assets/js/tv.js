@@ -47,7 +47,46 @@
             raiz.append(el('div', 'tv-deco'), caixa);
         }
 
+        aplicarVisual(raiz, s);
         return raiz;
+    };
+
+    // ---- Visual: fundo, cor do texto, logo, transicao, video em repeticao ------
+    const hex = (c, padrao) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : padrao);
+    const aplicarVisual = (raiz, s) => {
+        const v = s.visual || {};
+        const comTexto = s.tipo === 'texto' || s.tipo === 'indicador';
+        raiz.dataset.transicao = v.transicao || 'suave';
+        raiz.style.setProperty('--tr', (Number(v.transicao_seg) || 1) + 's');
+
+        if (comTexto && v.fundo && v.fundo !== 'estilo') {
+            raiz.classList.add('fundo-' + v.fundo);
+            raiz.style.setProperty('--cor2', hex(v.cor2, '#0B1424'));
+            if (v.fundo === 'imagem' && v.fundo_url) {
+                const f = el('div', 'tv-fundo-img');
+                f.style.backgroundImage = 'url("' + String(v.fundo_url).replace(/"/g, '%22') + '")';
+                f.style.setProperty('--esc', String((Number(v.escurecer) || 0) / 100));
+                raiz.prepend(f);
+            }
+        }
+        if (comTexto && v.texto_cor && v.texto_cor !== 'auto') {
+            raiz.classList.add('texto-fixo');
+            raiz.style.setProperty('--txt', v.texto_cor === 'claro' ? '#F8FAFC' : v.texto_cor === 'escuro' ? '#0F172A' : hex(v.texto_hex, '#FFFFFF'));
+        }
+        if (s.tipo === 'texto') {
+            if (v.alinhar === 'centro') raiz.classList.add('alinhar-centro');
+            if (v.letra && v.letra !== 'm') raiz.classList.add('letra-' + v.letra);
+        }
+        if (s.tipo === 'imagem' || s.tipo === 'video') {
+            if (v.ajuste === 'preencher') raiz.classList.add('ajuste-preencher');
+            if (v.bordas === 'cor') { raiz.classList.add('bordas-cor'); raiz.style.setProperty('--bordas', hex(v.bordas_cor, '#000000')); }
+        }
+        if (v.logo_url) {
+            const logo = el('img', 'tv-logo pos-' + (v.logo_pos || 'se') + ' tam-' + (v.logo_tam || 'm'));
+            logo.src = v.logo_url; logo.alt = '';
+            logo.addEventListener('error', () => logo.remove(), { once: true });
+            raiz.append(logo);
+        }
     };
 
     const indicador = (s) => {
@@ -133,18 +172,30 @@
             palco.append(novo);
             const antigo = atual; atual = novo;
             requestAnimationFrame(() => requestAnimationFrame(() => novo.classList.remove('entrando')));
-            if (antigo) { antigo.classList.add('saindo'); setTimeout(() => antigo.remove(), 1200); }
+            if (antigo) {
+                // quem sai usa a transicao de quem entra
+                antigo.dataset.transicao = novo.dataset.transicao;
+                antigo.style.setProperty('--tr', novo.style.getPropertyValue('--tr') || '1s');
+                antigo.classList.add('saindo');
+                const ms = novo.dataset.transicao === 'nenhuma' ? 0 : (parseFloat(novo.style.getPropertyValue('--tr')) || 1) * 1000;
+                setTimeout(() => antigo.remove(), ms + 250);
+            }
 
             let dur = Math.max(4, Number(s.duracao) || 12) * 1000;
             const v = novo.querySelector('video');
-            if (v) {
+            const repetir = v && (s.visual || {}).video_fim === 'repetir';
+            if (repetir) {
+                // video em repeticao: fica o tempo do slide na tela
+                v.loop = true;
+                v.play?.().catch(() => { /* autoplay bloqueado: o tempo segue */ });
+            } else if (v) {
                 // video: toca ate o fim; o tempo do slide e o limite
                 v.addEventListener('ended', () => avancar(), { once: true });
                 v.addEventListener('error', () => { clearTimeout(timer); timer = setTimeout(avancar, 1500); }, { once: true });
                 v.addEventListener('loadedmetadata', () => { if (isFinite(v.duration) && v.duration > 0) progresso(Math.min(dur, v.duration * 1000)); }, { once: true });
                 v.play?.().catch(() => { /* autoplay bloqueado: o tempo segue */ });
             }
-            if (lista.length === 1 && !v && s.tipo !== 'youtube') { progresso(0); return; }
+            if (lista.length === 1 && (!v || repetir) && s.tipo !== 'youtube') { if (v) v.loop = true; progresso(0); return; }
             progresso(dur);
             timer = setTimeout(avancar, dur);
         };

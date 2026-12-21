@@ -41,6 +41,7 @@ final class TvController extends Controller
             'avisosTv' => Aviso::naTv(),
             'urlTv' => $this->urlAbsoluta('/tv'),
             'form' => $this->dadosDevolvidos(),
+            'identidade' => Tv::identidade(),
         ]);
     }
 
@@ -146,6 +147,7 @@ final class TvController extends Controller
             'materiais' => in_array($tipo, ['imagem', 'video'], true) ? Tv::materiais() : [],
             'basesIndicador' => $bases,
             'form' => $this->dadosDevolvidos(),
+            'temLogoEmpresa' => Tv::identidade()['logo'] !== null,
         ]);
     }
 
@@ -176,6 +178,9 @@ final class TvController extends Controller
         if ($s['arquivo'] !== null && ($novo || $d['arquivo'] === null)) {
             MktArquivos::apagar($s['arquivo']);
         }
+
+        // fundo/logo trocados ou retirados saem do disco
+        MktArquivos::apagar(...array_diff(Tv::arquivosVisual($s['visual_dados']), Tv::arquivosVisual(Tv::visual($d['visual']))));
 
         LogOperacao::registrar($usuario->id, 'tv_slide_alterado', $d['titulo'], ['id' => $s['id']], $this->ip());
         $this->sucesso('Slide atualizado. As TVs pegam a mudança em até 1 minuto.');
@@ -229,6 +234,55 @@ final class TvController extends Controller
         $this->enviarMidia($m['arquivo'], $m['mime'], false);
     }
 
+    /** Logo da empresa e visual dos avisos nas TVs. */
+    public function salvarIdentidade(): void
+    {
+        $usuario = $this->usuario();
+        $aviso = [
+            'logo' => $this->request->input('a_logo'),
+            'logo_pos' => $this->request->input('a_logo_pos'),
+            'logo_tam' => $this->request->input('a_logo_tam'),
+            'transicao' => $this->request->input('a_transicao'),
+            'transicao_seg' => $this->request->input('a_transicao_seg'),
+            'duracao' => $this->request->input('a_duracao'),
+            'autor' => $this->request->input('a_autor') === '1',
+        ];
+        $logo = null;
+        $f = $this->request->files['logo_empresa'] ?? null;
+
+        if (is_array($f) && ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            try {
+                $logo = $this->salvarLogo($f);
+            } catch (\InvalidArgumentException $e) {
+                $this->voltarComErro($e->getMessage(), '/marketing/tv#identidade');
+            }
+        } elseif ($this->request->input('remover_logo') === '1') {
+            $logo = false;
+        }
+
+        $antigo = Tv::salvarIdentidade($aviso, $logo, $usuario->id);
+
+        if ($logo !== null) {
+            MktArquivos::apagar($antigo);
+        }
+
+        LogOperacao::registrar($usuario->id, 'tv_identidade', 'Identidade das TVs', [], $this->ip());
+        $this->sucesso('Identidade das TVs salva. As TVs pegam a mudança em até 1 minuto.');
+        $this->redirect('/marketing/tv#identidade');
+    }
+
+    /** Logo da empresa no painel (ou o padrao). */
+    public function logoPainel(): void
+    {
+        $this->enviarLogoEmpresa(false);
+    }
+
+    /** Fundo ou logo do slide, no painel. */
+    public function visualPainel(string $id, string $qual): void
+    {
+        $this->enviarVisual($this->slide($id), $qual, false);
+    }
+
     /** Miniatura de um material publicado (para escolher na biblioteca). */
     public function materialPrevia(string $id): void
     {
@@ -273,7 +327,9 @@ final class TvController extends Controller
     {
         $usuario = $this->usuario();
         $campos = ['titulo', 'texto', 'rodape', 'estilo', 'cor', 'duracao', 'link', 'origem', 'material_id', 'inicio', 'fim', 'dias', 'hora_ini', 'hora_fim',
-            'todas_telas', 'telas', 'ativo', 'base', 'tipo_meta', 'periodo', 'limite'];
+            'todas_telas', 'telas', 'ativo', 'base', 'tipo_meta', 'periodo', 'limite',
+            'v_fundo', 'v_cor2', 'v_escurecer', 'v_texto_cor', 'v_texto_hex', 'v_alinhar', 'v_letra', 'v_logo', 'v_logo_pos', 'v_logo_tam',
+            'v_transicao', 'v_transicao_seg', 'v_video_fim', 'v_bordas', 'v_bordas_cor', 'v_ajuste'];
         $form = [];
 
         foreach ($campos as $c) {
@@ -431,7 +487,77 @@ final class TvController extends Controller
                 $novo = true;
         }
 
+        $d['visual'] = json_encode($this->visualDoForm($atual['visual_dados'] ?? Tv::VISUAL_PADRAO, $erro), JSON_UNESCAPED_SLASHES);
+
         return [$d, $telas, $novo];
+    }
+
+    /**
+     * Le o visual do formulario (campos v_*) e grava as imagens novas (fundo e logo).
+     * Valida tudo antes de salvar arquivo; se o envio falhar, apaga o que ja salvou.
+     */
+    private function visualDoForm(array $atual, callable $erro): array
+    {
+        $in = fn (string $c, mixed $padrao) => $this->request->input('v_' . $c, $padrao);
+        $v = [];
+
+        foreach (array_keys(Tv::VISUAL_PADRAO) as $k) {
+            $v[$k] = $in($k, Tv::VISUAL_PADRAO[$k]);
+        }
+
+        // arquivos: so o servidor decide (o que ja estava salvo continua, se nao trocou)
+        $v['fundo_img'] = $atual['fundo_img'];
+        $v['logo_img'] = $atual['logo_img'];
+        $v['logo_mime'] = $atual['logo_mime'];
+
+        $enviou = fn (string $campo) => is_array($f = $this->request->files[$campo] ?? null) && ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE ? $f : null;
+        $fundo = $v['fundo'] === 'imagem' ? $enviou('v_fundo_arquivo') : null;
+        $logo = $v['logo'] === 'proprio' ? $enviou('v_logo_arquivo') : null;
+
+        if ($v['fundo'] === 'imagem' && $fundo === null && $v['fundo_img'] === null) {
+            $erro('Escolha a imagem de fundo (JPG, PNG ou WEBP) ou outro tipo de fundo.');
+        }
+
+        if ($v['logo'] === 'proprio' && $logo === null && $v['logo_img'] === null) {
+            $erro('Escolha a imagem do logo (PNG com fundo transparente fica melhor) ou outra opção de logo.');
+        }
+
+        $novos = [];
+
+        try {
+            if ($fundo !== null) {
+                $v['fundo_img'] = $novos[] = MktArquivos::salvarImagem($fundo, 1920);
+            }
+
+            if ($logo !== null) {
+                $l = $this->salvarLogo($logo);
+                $v['logo_img'] = $novos[] = $l['arquivo'];
+                $v['logo_mime'] = $l['mime'];
+            }
+        } catch (\InvalidArgumentException $e) {
+            MktArquivos::apagar(...$novos);
+            $erro($e->getMessage());
+        }
+
+        return Tv::visual($v);
+    }
+
+    /** Logo: PNG, JPG ou WEBP de ate 5 MB, guardado como veio (mantem a transparencia). @return array{arquivo:string, mime:string} */
+    private function salvarLogo(array $f): array
+    {
+        if ((int) ($f['size'] ?? 0) > 5 * 1048576) {
+            throw new \InvalidArgumentException('O logo pode ter até 5 MB.');
+        }
+
+        $salvo = MktArquivos::salvar($f);
+        MktArquivos::apagar($salvo['previa']);
+
+        if (!in_array($salvo['mime'], Tv::LOGO_MIMES, true)) {
+            MktArquivos::apagar($salvo['arquivo']);
+            throw new \InvalidArgumentException('Para o logo, use uma imagem PNG, JPG ou WEBP.');
+        }
+
+        return ['arquivo' => $salvo['arquivo'], 'mime' => $salvo['mime']];
     }
 
     // =========================================================================
@@ -473,10 +599,12 @@ final class TvController extends Controller
 
         $b = ($this->config['base_path'] ?? '') . '/tv/' . $t['token'];
         $slides = [];
+        $ident = Tv::identidade();
+        $logoEmpresa = $ident['logo'] !== null ? $b . '/logo?v=' . substr($ident['logo'], 0, 8) : ($this->config['base_path'] ?? '') . '/assets/img/neocable.svg';
 
         foreach (Tv::playlist((int) $t['id']) as $s) {
             $item = ['id' => 's' . $s['id'], 'tipo' => $s['tipo'], 'titulo' => $s['titulo'], 'texto' => $s['texto'], 'rodape' => $s['rodape'],
-                'estilo' => $s['estilo'], 'cor' => $s['cor'], 'duracao' => $s['duracao']];
+                'estilo' => $s['estilo'], 'cor' => $s['cor'], 'duracao' => $s['duracao'], 'visual' => $this->visualParaTv($s, $b, $logoEmpresa)];
 
             if (in_array($s['tipo'], ['imagem', 'video'], true)) {
                 $m = $this->midiaDo($s);
@@ -507,9 +635,13 @@ final class TvController extends Controller
             $slides[] = $item;
         }
 
+        $av = $ident['aviso'];
+        $visualAviso = Tv::visualPublico(Tv::visual(['logo' => $av['logo'], 'logo_pos' => $av['logo_pos'], 'logo_tam' => $av['logo_tam'],
+            'transicao' => $av['transicao'], 'transicao_seg' => $av['transicao_seg']]), null, null, $logoEmpresa);
+
         foreach (Aviso::naTv() as $a) {
             $slides[] = ['id' => 'a' . $a['id'], 'tipo' => 'aviso', 'nivel' => $a['nivel'], 'titulo' => $a['titulo'], 'texto' => mb_substr((string) $a['mensagem'], 0, 600),
-                'rodape' => 'Aviso de ' . $a['autor'], 'duracao' => 15];
+                'rodape' => $av['autor'] ? 'Aviso de ' . $a['autor'] : null, 'duracao' => $av['duracao'], 'visual' => $visualAviso];
         }
 
         $tela = ['nome' => $t['nome'], 'orientacao' => $t['orientacao'], 'letreiro' => $t['letreiro'], 'relogio' => (bool) $t['mostrar_relogio']];
@@ -541,6 +673,61 @@ final class TvController extends Controller
         }
 
         $this->enviarMidia($m['arquivo'], $m['mime'], true);
+    }
+
+    public function logoTv(string $token): void
+    {
+        $this->telaPublica($token);
+        $this->enviarLogoEmpresa(true);
+    }
+
+    public function visualTv(string $token, string $id, string $qual): void
+    {
+        $t = $this->telaPublica($token);
+        $s = ctype_digit($id) ? Tv::slide((int) $id) : null;
+
+        if ($s === null || !Tv::vaiNaTela($s, (int) $t['id'])) {
+            http_response_code(404);
+            exit;
+        }
+
+        $this->enviarVisual($s, $qual, true);
+    }
+
+    private function enviarVisual(array $s, string $qual, bool $cache): never
+    {
+        $v = $s['visual_dados'];
+
+        if ($qual === 'fundo' && $v['fundo_img'] !== null) {
+            $this->enviarMidia($v['fundo_img'], 'image/jpeg', $cache);
+        }
+
+        if ($qual === 'logo' && $v['logo_img'] !== null) {
+            $this->enviarMidia($v['logo_img'], (string) $v['logo_mime'], $cache);
+        }
+
+        http_response_code(404);
+        exit;
+    }
+
+    private function enviarLogoEmpresa(bool $cache): never
+    {
+        $id = Tv::identidade();
+
+        if ($id['logo'] === null) {
+            $this->redirect('/assets/img/neocable.svg');
+        }
+
+        $this->enviarMidia($id['logo'], (string) $id['logo_mime'], $cache);
+    }
+
+    /** Enderecos das imagens do visual para o player (com versao, para o cache trocar quando o arquivo muda). */
+    private function visualParaTv(array $s, string $b, string $logoEmpresa): array
+    {
+        $v = $s['visual_dados'];
+        $ver = static fn (?string $a) => $a === null ? '' : '?v=' . substr($a, 0, 8);
+
+        return Tv::visualPublico($v, $b . '/visual/' . $s['id'] . '/fundo' . $ver($v['fundo_img']), $b . '/visual/' . $s['id'] . '/logo' . $ver($v['logo_img']), $logoEmpresa);
     }
 
     // =========================================================================

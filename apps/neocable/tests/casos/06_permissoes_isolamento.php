@@ -31,7 +31,7 @@ function rotasDaAplicacao(): array
 Teste::caso('permissões: toda rota interna exige login e permissão no backend', function (): void {
     $publicas = ['/', '/login', '/logout', '/esqueci-senha', '/redefinir-senha/{token}', '/instalacao', '/m/{token}', '/m/{token}/arquivo', '/m/{token}/previa',
         // TVs da empresa: o player abre so com o link secreto da tela (128 bits)
-        '/tv', '/tv/conectar/{segredo}', '/tv/{token}', '/tv/{token}/dados', '/tv/{token}/midia/{id}'];
+        '/tv', '/tv/conectar/{segredo}', '/tv/{token}', '/tv/{token}/dados', '/tv/{token}/midia/{id}', '/tv/{token}/logo', '/tv/{token}/visual/{id}/{qual}'];
     $rotas = rotasDaAplicacao();
     Teste::verdade(count($rotas) > 50, 'rotas carregadas (' . count($rotas) . ')');
 

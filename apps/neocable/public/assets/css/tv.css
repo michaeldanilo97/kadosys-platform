@@ -9,9 +9,18 @@
 .tv-vertical .tv-relogio, .tv-vertical .tv-letreiro, .tv-vertical .tv-progresso { display: none; }
 
 /* ---- slide (base) ---- */
-.tv-slide { position: absolute; inset: 0; overflow: hidden; font-size: 1.6vw; font-size: 1.6cqw; transition: opacity 1s ease, transform 1.2s ease; background: #05080F; }
+.tv-slide { --tr: 1s; position: absolute; inset: 0; overflow: hidden; font-size: 1.6vw; font-size: 1.6cqw; transition: opacity var(--tr) ease, transform var(--tr) ease; background: #05080F; }
 .tv-slide.entrando { opacity: 0; transform: scale(1.03); }
 .tv-slide.saindo { opacity: 0; }
+/* transicoes escolhidas no slide (quem sai usa a de quem entra) */
+.tv-slide[data-transicao="deslizar"].entrando { opacity: 1; transform: translateX(100%); }
+.tv-slide[data-transicao="deslizar"].saindo { opacity: 1; transform: translateX(-100%); }
+.tv-slide[data-transicao="subir"].entrando { opacity: 1; transform: translateY(100%); }
+.tv-slide[data-transicao="subir"].saindo { opacity: 1; transform: translateY(-100%); }
+.tv-slide[data-transicao="zoom"].entrando { opacity: 0; transform: scale(0.8); }
+.tv-slide[data-transicao="zoom"].saindo { opacity: 0; transform: scale(1.2); }
+.tv-slide[data-transicao="nenhuma"] { transition: none; }
+.tv-slide[data-transicao="nenhuma"].entrando { opacity: 1; transform: none; }
 .tv-selo { display: inline-block; padding: 0.35em 0.9em; border-radius: 999px; font-size: 0.85em; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; background: rgba(255, 255, 255, 0.16); }
 .tv-titulo { margin: 0.3em 0 0.25em; font-size: 3.6em; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 
@@ -50,8 +59,33 @@ p.tv-corpo { font-size: 1.55em; line-height: 1.4; white-space: pre-line; opacity
 .estilo-aviso.nivel-urgente .tv-selo { background: #EF4444; }
 @keyframes tv-pulsa { 50% { filter: brightness(1.25); } }
 
+/* fundo, texto e logo escolhidos no slide */
+.tv-slide.fundo-cor { background: var(--cor); color: #F8FAFC; }
+.tv-slide.fundo-gradiente { background: linear-gradient(135deg, var(--cor), var(--cor2)); color: #F8FAFC; }
+.tv-slide.fundo-imagem { background: #05080F; color: #F8FAFC; }
+.tv-slide.fundo-cor .tv-deco, .tv-slide.fundo-gradiente .tv-deco, .tv-slide.fundo-imagem .tv-deco { display: none; }
+.tv-fundo-img { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.tv-fundo-img::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, var(--esc, 0.35)); }
+.tv-slide.texto-fixo, .tv-slide.texto-fixo .tv-titulo { color: var(--txt); }
+.tv-slide.alinhar-centro { padding: 6% 10%; text-align: center; }
+.tv-slide.alinhar-centro p.tv-corpo { margin-left: auto; margin-right: auto; }
+.tv-slide.letra-p { font-size: 1.25vw; font-size: 1.25cqw; }
+.tv-slide.letra-g { font-size: 2vw; font-size: 2cqw; }
+.tv-slide.ajuste-preencher .tv-img, .tv-slide.ajuste-preencher .tv-video { object-fit: cover; }
+.tv-slide.bordas-cor { background: var(--bordas); }
+.tv-slide.bordas-cor .tv-fundo { display: none; }
+.tv-slide.bordas-cor .tv-video { background: var(--bordas); }
+.tv-logo { position: absolute; z-index: 3; height: auto; object-fit: contain; filter: drop-shadow(0 0.15em 0.4em rgba(0, 0, 0, 0.35)); }
+.tv-logo.tam-p { width: 7%; max-height: 10%; }
+.tv-logo.tam-m { width: 11%; max-height: 15%; }
+.tv-logo.tam-g { width: 16%; max-height: 22%; }
+.tv-logo.pos-se { top: 3.5%; left: 3%; }
+.tv-logo.pos-sd { top: 3.5%; right: 3%; }
+.tv-logo.pos-ie { bottom: 6%; left: 3%; }
+.tv-logo.pos-id { bottom: 6%; right: 3%; }
+
 /* indicador de metas */
-.tv-indicador { display: grid; align-items: center; padding: 4.5% 6%; background: radial-gradient(100% 120% at 0% 100%, rgba(13, 148, 136, 0.35), transparent 55%), linear-gradient(135deg, #070B14, #0B1424 60%, #0D2F3A); }
+.tv-indicador { color: #F8FAFC; display: grid; align-items: center; padding: 4.5% 6%; background: radial-gradient(100% 120% at 0% 100%, rgba(13, 148, 136, 0.35), transparent 55%), linear-gradient(135deg, #070B14, #0B1424 60%, #0D2F3A); }
 .tv-ind { display: grid; gap: 1.4em; }
 .tv-ind .tv-titulo { font-size: 2.8em; }
 .tv-ind-corpo { display: flex; align-items: center; gap: 3em; }

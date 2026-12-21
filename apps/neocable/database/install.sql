@@ -1048,6 +1048,7 @@ CREATE TABLE IF NOT EXISTS tv_slides (
     material_id INT UNSIGNED NULL,
     link VARCHAR(500) NULL,
     config VARCHAR(500) NULL,
+    visual TEXT NULL,
     duracao SMALLINT UNSIGNED NOT NULL DEFAULT 12,
     todas_telas TINYINT(1) NOT NULL DEFAULT 1,
     inicio DATETIME NULL,

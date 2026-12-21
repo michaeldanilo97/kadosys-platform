@@ -17,6 +17,27 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 256 - 2026-12-21
+
+**NeoCable: visual dos slides das TVs (fundo, logo, texto e transição) e identidade dos avisos.**
+
+Migracao `015_tv_visual.sql` roda sozinha no primeiro acesso.
+
+- Novo bloco **Visual** no editor de slide (todos os tipos), com prévia ao vivo:
+  - **Fundo** (texto e indicador): modelo pronto, cor sólida, degradê (duas cores) ou imagem de fundo com controle de escurecer;
+  - **Texto**: cor automática, clara, escura ou escolhida; alinhamento à esquerda ou centralizado; tamanho da letra;
+  - **Imagem e vídeo**: mostrar inteira ou preencher a tela, e fundo das sobras desfocado/preto ou de uma cor;
+  - **Logo**: nenhum, logo da empresa ou um logo próprio do slide, em qualquer canto e em 3 tamanhos;
+  - **Transição de entrada**: suave, deslizar, subir, zoom ou nenhuma, com a duração (0,3 a 3 s) e botão para ver na prévia.
+- **Vídeo**: escolher entre passar para o próximo quando o vídeo acabar ou repetir até acabar o tempo na tela.
+- **Identidade das TVs** (painel das TVs): enviar o logo da empresa e definir o visual dos avisos (logo, posição, tamanho, transição, tempo na tela).
+- **“Aviso de [nome]” opcional**: uma caixa liga ou desliga esse rodapé nos avisos exibidos nas TVs.
+- Slides já existentes continuam iguais (o padrão é o visual de antes).
+
+Testes: 102 casos, 0 falhas.
+
+---
+
 ## Ajuste 255 - 2026-12-21
 
 **NeoCable: Guia técnico do vendedor (especificação dos produtos) e Padrões das concessionárias.**
