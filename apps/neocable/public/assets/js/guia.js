@@ -297,30 +297,36 @@
         var saida = document.querySelector('[data-guia-resultado]');
         var urlBusca = busca.getAttribute('data-url');
         var base = busca.getAttribute('data-base');
-        var cenas = JSON.parse(busca.getAttribute('data-cenas'));
+        var cats = JSON.parse(busca.getAttribute('data-categorias'));
         var podeEditar = busca.getAttribute('data-editar') === '1';
         var tId = null; var ultimo = '';
-        var cartaoCena = function (cena, familiaId, observacao) {
-            if (!cena || !cenas[cena]) {
-                return '<span class="guia-sem-cena">Aplicação ainda não definida para esta família' + (podeEditar ? ' · <a href="' + base + '/familias">vincular</a>' : '') + '</span>';
+        var pilulaCategoria = function (cat, familiaId) {
+            if (!cat || !cats[cat]) {
+                return '<span class="guia-sem-cena">Categoria de aplicação não definida' + (podeEditar ? ' · <a href="' + base + '/familias">definir</a>' : '') + '</span>';
             }
-            var c = cenas[cena];
-            return '<a class="guia-ir" style="--cena:' + c.cor + '" href="' + base + '/' + cena + (familiaId ? '?familia=' + familiaId : '') + '"><span aria-hidden="true">' + c.icone + '</span> ' + esc(c.titulo) + ' <b>▶ Ver na prática</b></a>' + (observacao ? '<p class="guia-obs">' + esc(observacao) + '</p>' : '');
+            var c = cats[cat];
+            return '<a class="guia-pilula" style="--cena:' + c.cor + '" href="' + base + '/' + cat + (familiaId ? '?familia=' + familiaId : '') + '"><span aria-hidden="true">' + c.icone + '</span> ' + esc(c.titulo) + '</a>';
+        };
+        var linhaProduto = function (p) {
+            var attrs = Object.keys(p.atributos || {}).slice(0, 4).map(function (k) { return '<span><b>' + esc(k) + ':</b> ' + esc(p.atributos[k]) + '</span>'; }).join('');
+            return '<li class="guia-res"><a class="guia-res-link" href="' + base + '/produto/' + p.id + '">'
+                + '<span class="guia-codigo">' + esc(p.codigo) + '</span><strong>' + esc(p.descricao) + '</strong>'
+                + '<small>' + esc(p.familia || 'Sem família') + (p.unidade ? ' · ' + esc(p.unidade) : '') + '</small>'
+                + (p.linha_nome ? '<span class="guia-res-linha">' + esc(p.linha_nome) + (p.tensao ? ' · ' + esc(p.tensao) : '') + '</span>' : '<span class="guia-res-linha sem">Linha do catálogo não identificada pela descrição</span>')
+                + (attrs ? '<span class="guia-attrs">' + attrs + '</span>' : '')
+                + '</a><div class="guia-res-acoes">' + pilulaCategoria(p.categoria, p.familia_id) + '<a class="btn btn-primario" href="' + base + '/produto/' + p.id + '">Ficha técnica →</a></div>'
+                + (p.observacao ? '<p class="guia-obs">' + esc(p.observacao) + '</p>' : '') + '</li>';
         };
         var pintar = function (r, termo) {
             if (termo.length < 2) { saida.innerHTML = ''; saida.hidden = true; return; }
             var html = '';
             if (r.produtos.length) {
-                html += '<h3>Produtos</h3><ul class="guia-lista">';
-                r.produtos.forEach(function (p) {
-                    html += '<li><div class="guia-prod"><span class="guia-codigo">' + esc(p.codigo) + '</span><strong>' + esc(p.descricao) + '</strong><small>' + esc(p.familia || 'Sem família') + (p.unidade ? ' · ' + esc(p.unidade) : '') + '</small></div>' + cartaoCena(p.cena, p.familia_id, p.observacao) + '</li>';
-                });
-                html += '</ul>';
+                html += '<h3>Produtos</h3><ul class="guia-lista">' + r.produtos.map(linhaProduto).join('') + '</ul>';
             }
             if (r.familias.length) {
                 html += '<h3>Famílias</h3><ul class="guia-lista">';
                 r.familias.forEach(function (f) {
-                    html += '<li><div class="guia-prod"><strong>' + esc(f.nome) + '</strong><small>' + f.produtos + ' produto(s)</small></div>' + cartaoCena(f.cena, f.id, f.observacao) + '</li>';
+                    html += '<li class="guia-res"><div class="guia-res-link"><strong>' + esc(f.nome) + '</strong><small>' + f.produtos + ' produto(s)</small></div><div class="guia-res-acoes">' + pilulaCategoria(f.categoria, f.id) + '</div>' + (f.observacao ? '<p class="guia-obs">' + esc(f.observacao) + '</p>' : '') + '</li>';
                 });
                 html += '</ul>';
             }
@@ -437,4 +443,17 @@
             if (ev.key === 'Enter' && travado && !d('[data-d-proxima]').hidden) { ev.preventDefault(); d('[data-d-proxima]').click(); }
         });
     }
+
+    /* ---------- filtro de texto (glossario, produtos e tabelas da linha) ---------- */
+    var semAcento = function (t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+    document.querySelectorAll('[data-filtro]').forEach(function (campo) {
+        var alvo = document.querySelectorAll(campo.getAttribute('data-filtro'));
+        var contador = campo.parentNode.querySelector('[data-filtro-total]');
+        var aplicar = function () {
+            var q = semAcento(campo.value.trim()); var n = 0;
+            alvo.forEach(function (el) { var ok = q === '' || semAcento(el.textContent).indexOf(q) >= 0; el.hidden = !ok; if (ok) { n++; } });
+            if (contador) { contador.textContent = q === '' ? '' : n + ' encontrado(s)'; }
+        };
+        campo.addEventListener('input', aplicar);
+    });
 })();
