@@ -17,6 +17,24 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 255 - 2026-12-21
+
+**NeoCable: Guia técnico do vendedor (especificação dos produtos) e Padrões das concessionárias.**
+
+Migracao `014_concessionarias.sql` roda sozinha no primeiro acesso.
+
+- O guia agora mostra a **ficha técnica de cada produto**: o que foi lido na descrição (formação, isolação XLPE/PE/HEPR, neutro, seção, classe de tensão, construção), a linha do catálogo e os dados da tabela (diâmetros, peso, resistência, corrente, carga de ruptura…).
+- Dados tirados do site público neocable.com.br e do Catálogo Técnico 2.2 (set/25): 18 linhas (multiplexados, singelos, protegidos, nus, flexíveis e solares) com construção, temperaturas, normas, identificação das fases e as tabelas completas.
+- A ligação produto → tabela só acontece quando os dados batem exatamente; quando falta informação na descrição ou há divergência com o catálogo, a ficha explica o motivo em vez de aproximar.
+- **Glossário** para o comercial: XLPE, HEPR, PE, PVC, HDPE, CA/CC, kV, AWG/MCM, CA/CAA/CAL/ACAR/CALA, neutro nu × isolado, camada semicondutora etc.
+- **Categorias de aplicação** no lugar das "cenas": nova categoria **Rede secundária de distribuição (BT)** para o multiplexado grosso (70 mm², 120 mm² ou mais) e **Ramal de ligação** para o multiplexado fino. As animações continuam, recolhidas dentro da página da categoria.
+- **Padrões das concessionárias** (menu Comercial): cadastro das distribuidoras (UFs, situação da homologação) e dos padrões de cada uma (documento, revisão, data, especificação exigida, PDF da norma ou link, categoria e linhas Neocable atendidas). Os padrões aparecem na ficha do produto, na linha e na categoria. O conteúdo é cadastrado pela equipe a partir dos documentos oficiais.
+- **Depois do deploy:** abra Guia › Categorias das famílias, confira (o multiplexado grosso passa a sugerir Rede secundária; famílias já salvas como "Ramal" continuam assim até você trocar) e salve.
+
+Testes: 100 casos, 0 falhas.
+
+---
+
 ## Ajuste 254 - 2026-12-20
 
 **NeoCable: Guia de aplicação dos cabos (Comercial › Guia de aplicação).**

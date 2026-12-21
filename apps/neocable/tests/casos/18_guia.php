@@ -22,7 +22,7 @@ function guiaSvg(string $cena): string
 Teste::caso('guia: sugestão pela família, sem chutar o que não reconhece', function (): void {
     $casos = [
         [['subgrupo' => 'MULTIPLEXADO', 'subgrupo_02' => 'MULTIPLEXADO FINO', 'secao' => ''], 'ramal'],
-        [['subgrupo' => 'MULTIPLEXADO', 'subgrupo_02' => 'MULTIPLEXADO GROSSO', 'secao' => ''], 'ramal'],
+        [['subgrupo' => 'MULTIPLEXADO', 'subgrupo_02' => 'MULTIPLEXADO GROSSO', 'secao' => ''], 'rede_secundaria'],
         [['subgrupo' => 'NU', 'subgrupo_02' => 'NU', 'secao' => 'CAA'], 'rede_nua'],
         [['subgrupo' => 'NU', 'subgrupo_02' => 'NU', 'secao' => 'ACAR'], 'rede_nua'],
         [['subgrupo' => 'NU', 'subgrupo_02' => 'NU', 'secao' => '16'], null],
@@ -38,7 +38,7 @@ Teste::caso('guia: sugestão pela família, sem chutar o que não reconhece', fu
     }
 });
 
-Teste::caso('guia: vínculo só vale depois de salvo e só com aplicação válida', function (): void {
+Teste::caso('guia: vínculo só vale depois de salvo e só com categoria válida', function (): void {
     $mult = Fx::familia('MULTIPLEXADO', 'MULTIPLEXADO FINO', '');
     $nu = Fx::familia('NU', 'NU', 'CAA');
     $outra = Fx::familia('ACESSORIOS', 'CONECTOR', '');
@@ -47,32 +47,32 @@ Teste::caso('guia: vínculo só vale depois de salvo e só com aplicação váli
 
     Teste::igual([], GuiaCabos::vinculos(), 'sugestão não grava nada sozinha');
     $r = GuiaCabos::buscar('TRIPLEX-001');
-    Teste::igual(null, $r['produtos'][0]['cena'], 'sem vínculo a busca não inventa a aplicação');
+    Teste::igual(null, $r['produtos'][0]['categoria'], 'sem vínculo a busca não inventa a aplicação');
 
     $total = GuiaCabos::salvar([
-        $mult => ['cena' => 'ramal', 'observacao' => '  Confira duplex/triplex/quadruplex na descrição  '],
-        $nu => ['cena' => 'rede_nua', 'observacao' => ''],
-        $outra => ['cena' => 'inventada', 'observacao' => 'x'],
-        999999 => ['cena' => 'ramal'],
+        $mult => ['categoria' => 'ramal', 'observacao' => '  Confira duplex/triplex/quadruplex na descrição  '],
+        $nu => ['categoria' => 'rede_nua', 'observacao' => ''],
+        $outra => ['categoria' => 'inventada', 'observacao' => 'x'],
+        999999 => ['categoria' => 'ramal'],
     ], Fx::$gestor);
     Teste::igual(2, $total, 'grava só as válidas de famílias existentes');
     $v = GuiaCabos::vinculos();
-    Teste::igual('ramal', $v[$mult]['cena'], 'multiplexado vinculado');
+    Teste::igual('ramal', $v[$mult]['categoria'], 'multiplexado vinculado');
     Teste::igual('Confira duplex/triplex/quadruplex na descrição', $v[$mult]['observacao'], 'observação sem espaços nas pontas');
     Teste::igual(null, $v[$nu]['observacao'], 'observação vazia vira nula');
-    Teste::verdade(!isset($v[$outra]), 'aplicação inexistente não grava');
+    Teste::verdade(!isset($v[$outra]), 'categoria inexistente não grava');
 
     $r = GuiaCabos::buscar('triplex-001');
     Teste::igual($p1, $r['produtos'][0]['id'], 'acha pelo código (sem diferenciar maiúsculas)');
-    Teste::igual('ramal', $r['produtos'][0]['cena'], 'produto leva à aplicação da família');
+    Teste::igual('ramal', $r['produtos'][0]['categoria'], 'produto leva à aplicação da família');
     Teste::igual('Confira duplex/triplex/quadruplex na descrição', $r['produtos'][0]['observacao'], 'com a observação');
-    Teste::igual('rede_nua', GuiaCabos::buscar('CAA')['familias'][0]['cena'] ?? null, 'acha pela família');
+    Teste::igual('rede_nua', GuiaCabos::buscar('CAA')['familias'][0]['categoria'] ?? null, 'acha pela família');
     Teste::igual(['produtos' => [], 'familias' => []], GuiaCabos::buscar('x'), 'menos de 2 letras não busca');
     Teste::igual([], GuiaCabos::buscar('%')['produtos'], 'curinga do LIKE é texto');
 
-    GuiaCabos::salvar([$mult => ['cena' => '']], Fx::$gestor);
-    Teste::verdade(!isset(GuiaCabos::vinculos()[$mult]), 'aplicação vazia remove o vínculo');
-    Teste::igual(['rede_nua'], array_keys(array_filter(GuiaCabos::porCena(), static fn ($l) => $l !== [])), 'por cena só com vínculos');
+    GuiaCabos::salvar([$mult => ['categoria' => '']], Fx::$gestor);
+    Teste::verdade(!isset(GuiaCabos::vinculos()[$mult]), 'categoria vazia remove o vínculo');
+    Teste::igual(['rede_nua'], array_keys(array_filter(GuiaCabos::porCategoria(), static fn ($l) => $l !== [])), 'por categoria só com vínculos');
 
     Database::connection()->prepare('DELETE FROM familias WHERE id = ?')->execute([$nu]);
     Teste::igual([], GuiaCabos::vinculos(), 'família excluída leva o vínculo junto');
@@ -115,4 +115,18 @@ Teste::caso('guia: cada passo aponta para o que existe na cena', function (): vo
 
     Teste::igual(array_sum(array_map(static fn ($c) => count($c['quiz']), GuiaCenas::CENAS)), count(GuiaCenas::desafio()), 'desafio usa todas as perguntas');
     Teste::verdade(str_contains(GuiaCenas::estadoFinal('ramal'), 'fases-2') && !str_contains(GuiaCenas::estadoFinal('ramal'), 'mostra-corte'), 'miniatura com o estado final');
+});
+
+Teste::caso('guia: categorias apontam para linhas e cenas que existem', function (): void {
+    foreach (\Neo\Core\GuiaCategorias::CATEGORIAS as $id => $c) {
+        Teste::verdade($c['cena'] === null || GuiaCenas::existe($c['cena']), "$id: cena existe");
+        Teste::verdade($c['cena'] === null || $c['cena'] === $id, "$id: id igual ao da cena (vínculos antigos)");
+        foreach ($c['linhas'] as $l) {
+            Teste::verdade(\Neo\Core\CatalogoNeo::linha($l) !== null, "$id: linha $l existe");
+        }
+    }
+    foreach (array_keys(GuiaCenas::CENAS) as $cena) {
+        Teste::verdade(\Neo\Core\GuiaCategorias::existe($cena), "cena $cena tem categoria");
+    }
+    Teste::igual(['rede_secundaria', 'ramal'], \Neo\Core\GuiaCategorias::daLinha('multiplexados'), 'multiplexado atende rede secundária e ramal');
 });
