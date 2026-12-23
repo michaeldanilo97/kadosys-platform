@@ -288,6 +288,144 @@
         $('[data-memoria-denovo]', mem).addEventListener('click', function () { mesa.innerHTML = ''; fimM.hidden = true; niveis.hidden = false; });
     }
 
+    /* ---------- Pintar desenhos ---------- */
+    var pint = $('[data-pintura]');
+    if (pint) {
+        var chaveP = pint.getAttribute('data-chave');
+        var svgP = $('[data-pintura-tela] svg', pint);
+        var areas = $$('.p', svgP);
+        var corAtual = $('.cor.escolhida', pint).getAttribute('data-cor');
+        var desfazer = [], terminou = false, guardaLocal = 'alelupi:pintura:' + chaveP;
+        var progresso = $('[data-pintura-progresso]', pint), fimP = $('[data-pintura-fim]', pint);
+        var branco = function (c) { return !c || c.toUpperCase() === '#FFFFFF'; };
+
+        function contar() {
+            var pintadas = areas.filter(function (a) { return !branco(a.getAttribute('fill')); }).length;
+            progresso.textContent = 'Você pintou ' + pintadas + ' de ' + areas.length + ' partes';
+            try { localStorage.setItem(guardaLocal, JSON.stringify(areas.map(function (a) { return a.getAttribute('fill'); }))); } catch (e) { /* sem espaco */ }
+            if (pintadas === areas.length && !terminou) {
+                terminou = true; fimP.hidden = false; som('vitoria'); falar('Que lindo! Você pintou o desenho todo!');
+                confete($('[data-confete]', fimP)); guardar('pintar', chaveP, 3);
+                fimP.scrollIntoView({ behavior: calmo ? 'auto' : 'smooth', block: 'center' });
+            }
+        }
+        try {
+            var salvo = JSON.parse(localStorage.getItem(guardaLocal) || 'null');
+            if (salvo && salvo.length === areas.length) {
+                areas.forEach(function (a, i) { if (/^#[0-9A-Fa-f]{6}$/.test(salvo[i] || '')) { a.setAttribute('fill', salvo[i]); } });
+                terminou = areas.every(function (a) { return !branco(a.getAttribute('fill')); });
+            }
+        } catch (e) { /* ignora */ }
+
+        areas.forEach(function (a) {
+            a.setAttribute('tabindex', '0'); a.setAttribute('role', 'button'); a.setAttribute('aria-label', 'Parte do desenho');
+            function pintar() {
+                if (a.getAttribute('fill') === corAtual) { return; }
+                desfazer.push([[a, a.getAttribute('fill')]]);
+                a.setAttribute('fill', corAtual);
+                a.classList.remove('pingo'); void a.getBBox(); a.classList.add('pingo');
+                som('clique'); contar();
+            }
+            a.addEventListener('click', pintar);
+            a.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pintar(); } });
+        });
+        $$('.cor', pint).forEach(function (b) {
+            b.addEventListener('click', function () {
+                $$('.cor', pint).forEach(function (o) { o.classList.remove('escolhida'); o.setAttribute('aria-checked', 'false'); });
+                b.classList.add('escolhida'); b.setAttribute('aria-checked', 'true');
+                corAtual = b.getAttribute('data-cor'); som('clique');
+            });
+        });
+        $('[data-pintura-desfazer]', pint).addEventListener('click', function () {
+            var u = desfazer.pop();
+            if (u) { u.forEach(function (x) { x[0].setAttribute('fill', x[1]); }); contar(); }
+        });
+        $('[data-pintura-limpar]', pint).addEventListener('click', function () {
+            var lote = areas.filter(function (a) { return !branco(a.getAttribute('fill')); }).map(function (a) { return [a, a.getAttribute('fill')]; });
+            if (!lote.length) { return; }
+            desfazer.push(lote); areas.forEach(function (a) { a.setAttribute('fill', '#FFFFFF'); }); contar();
+        });
+        $$('[data-pintura-salvar]', pint).forEach(function (b) {
+            b.addEventListener('click', function () {
+                var copia = svgP.cloneNode(true);
+                copia.setAttribute('width', '1200'); copia.setAttribute('height', '900');
+                var txt = new XMLSerializer().serializeToString(copia);
+                var img = new Image();
+                img.onload = function () {
+                    var cv = document.createElement('canvas'); cv.width = 1200; cv.height = 900;
+                    var cx = cv.getContext('2d'); cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, 1200, 900); cx.drawImage(img, 0, 0, 1200, 900);
+                    var a = document.createElement('a'); a.download = 'alelupi-' + chaveP + '.png';
+                    try { a.href = cv.toDataURL('image/png'); } catch (e) { a.href = img.src; a.download = 'alelupi-' + chaveP + '.svg'; }
+                    document.body.appendChild(a); a.click(); a.remove();
+                };
+                img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(txt);
+            });
+        });
+        contar();
+    }
+
+    /* ---------- Quebra-cabeca ---------- */
+    var qb = $('[data-quebra]');
+    if (qb) {
+        var figuras = JSON.parse($('[data-quebra-imagens]', qb).textContent);
+        var escolhaQ = $('[data-quebra-escolha]', qb), jogoQ = $('[data-quebra-jogo]', qb), fimQ = $('[data-quebra-fim]', qb);
+        var mesaQ = $('[data-quebra-mesa]', qb), placarQ = $('[data-quebra-placar]', qb);
+        var nivelQ = 'facil', col = 3, lin = 2, ordem = [], selecionada = null, movimentos = 0;
+
+        function desenharQ() {
+            mesaQ.innerHTML = '';
+            var fig = figuras[parseInt(($('input[name=figura]:checked', qb) || { value: 0 }).value, 10)] || figuras[0];
+            mesaQ.style.gridTemplateColumns = 'repeat(' + col + ', 1fr)';
+            ordem.forEach(function (peca, pos) {
+                var b = document.createElement('button');
+                b.type = 'button'; b.className = 'peca' + (peca === pos ? ' no-lugar' : '') + (selecionada === pos ? ' escolhida' : '');
+                b.setAttribute('aria-label', 'Peça ' + (pos + 1));
+                var c = peca % col, l = Math.floor(peca / col);
+                b.style.backgroundImage = 'url("' + fig.img + '")';
+                b.style.backgroundSize = (col * 100) + '% ' + (lin * 100) + '%';
+                b.style.backgroundPosition = (col > 1 ? c / (col - 1) * 100 : 0) + '% ' + (lin > 1 ? l / (lin - 1) * 100 : 0) + '%';
+                b.addEventListener('click', function () { tocar(pos); });
+                mesaQ.appendChild(b);
+            });
+            placarQ.textContent = 'Trocas: ' + movimentos + ' · No lugar: ' + ordem.filter(function (p, i) { return p === i; }).length + ' de ' + ordem.length;
+        }
+        function tocar(pos) {
+            if (selecionada === null) { selecionada = pos; som('clique'); desenharQ(); return; }
+            if (selecionada !== pos) {
+                var t = ordem[pos]; ordem[pos] = ordem[selecionada]; ordem[selecionada] = t; movimentos++;
+                som(ordem[pos] === pos || ordem[selecionada] === selecionada ? 'certo' : 'clique');
+            }
+            selecionada = null; desenharQ();
+            if (ordem.every(function (p, i) { return p === i; })) { setTimeout(terminarQ, 500); }
+        }
+        function terminarQ() {
+            var n = ordem.length, est = movimentos <= n ? 3 : (movimentos <= n * 2 ? 2 : 1);
+            jogoQ.hidden = true; fimQ.hidden = false;
+            $('[data-quebra-estrelas]', qb).innerHTML = estrelasHtml(est);
+            $('[data-quebra-texto]', qb).textContent = 'Você montou a figura com ' + movimentos + ' trocas!';
+            som('vitoria'); falar('Muito bem! Você montou o quebra-cabeça!');
+            confete($('[data-confete]', fimQ)); guardar('quebra', nivelQ, est);
+        }
+        $$('[data-quebra-nivel]', qb).forEach(function (b) {
+            b.addEventListener('click', function () {
+                nivelQ = b.getAttribute('data-quebra-nivel'); col = parseInt(b.getAttribute('data-col'), 10); lin = parseInt(b.getAttribute('data-lin'), 10);
+                var n = col * lin; ordem = [];
+                for (var i = 0; i < n; i++) { ordem.push(i); }
+                do { embaralhar(ordem); } while (ordem.filter(function (p, i) { return p === i; }).length > 1);
+                movimentos = 0; selecionada = null;
+                var fig = figuras[parseInt(($('input[name=figura]:checked', qb) || { value: 0 }).value, 10)] || figuras[0];
+                $('[data-quebra-modelo]', qb).src = fig.img;
+                escolhaQ.hidden = true; fimQ.hidden = true; jogoQ.hidden = false; desenharQ();
+            });
+        });
+        $('[data-quebra-denovo]', qb).addEventListener('click', function () { fimQ.hidden = true; escolhaQ.hidden = false; });
+    }
+
+    /* ---------- Confirmacao (painel) ---------- */
+    $$('form[data-confirmar]').forEach(function (f) {
+        f.addEventListener('submit', function (ev) { if (!window.confirm(f.getAttribute('data-confirmar'))) { ev.preventDefault(); } });
+    });
+
     /* ---------- Criar: falar o nome do amigo escolhido ---------- */
     $$('.amigo-opcao input').forEach(function (r) {
         r.addEventListener('change', function () { falar(r.getAttribute('data-nome') + '!'); });

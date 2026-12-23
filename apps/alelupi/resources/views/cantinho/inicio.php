@@ -4,7 +4,8 @@ use Alelupi\App;
 use Alelupi\Sessao;
 
 $amigo = App::conteudo('turma')[$perfil['avatar']] ?? App::conteudo('turma')['alelupi'];
-$maxEstrelas = (count(App::conteudo('quizzes')) + 2) * 3;
+// 3 estrelas por quiz, desenho e nivel de memoria e quebra-cabeca.
+$maxEstrelas = (count(App::conteudo('quizzes')) + count(App::conteudo('desenhos')) + 4) * 3;
 ?>
 <section class="secao cantinho">
     <?php if ($novo): ?>

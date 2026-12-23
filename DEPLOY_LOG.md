@@ -17,6 +17,37 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 258 - 2026-12-23
+
+**Site Alelupi: novos jogos e área de contato para empresas e parcerias.**
+
+Jogos novos no Cantinho:
+- **Pintar desenhos** (`/cantinho/pintar`): 6 desenhos para colorir (Criação, Arca
+  de Noé, arco-íris, Torre de Babel, Moisés no cestinho, ovelhinha). A criança escolhe
+  uma cor e toca na parte do desenho. Tem desfazer, limpar e salvar a imagem. O
+  desenho fica guardado no aparelho e dá 3 estrelas quando é todo pintado.
+- **Quebra-cabeça** (`/cantinho/quebra-cabeca`): escolhe uma figura dos vídeos e o
+  nível (6 ou 12 peças) e troca as peças de lugar. As estrelas dependem do número
+  de trocas.
+
+Contato e parcerias (`/contato`):
+- Cartões para empresas e marcas, igrejas e escolas, licenciamento e imprensa.
+- Formulário com assunto, nome, empresa, e-mail, telefone e mensagem, mais o aceite
+  de uso dos dados. O menu e o rodapé têm o link novo.
+- Proteção contra robôs (campo escondido e tempo mínimo) e limite de 5 mensagens por hora.
+- Painel `/admin` para ler, marcar como lida e apagar as mensagens. Na primeira vez,
+  o painel gera a linha da senha para colar em `config/app.local.php` (instruções no
+  `LEIAME.md` do app).
+- Se `contato.email` estiver configurado, cada mensagem nova também chega por e-mail.
+
+Como conferir depois do deploy:
+1. Abra `https://alelupi.com.br/contato` e envie uma mensagem de teste.
+2. Abra `https://alelupi.com.br/admin`, crie a senha e cole a linha no servidor. A
+   mensagem de teste deve aparecer no painel.
+3. Entre no Cantinho e jogue Pintar desenhos e Quebra-cabeça.
+
+---
+
 ## Ajuste 257 - 2026-12-23
 
 **Alelupi: site do canal infantil (novo app em `apps/alelupi`).**

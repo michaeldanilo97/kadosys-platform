@@ -33,6 +33,15 @@ final class Site
             'GET /cantinho/memoria' => 'memoria',
             'POST /cantinho/resultado' => 'resultado',
             'POST /cantinho/apagar' => 'apagar',
+            'GET /cantinho/pintar' => 'desenhos',
+            'GET /cantinho/quebra-cabeca' => 'quebraCabeca',
+            'GET /contato' => 'contatoForm',
+            'POST /contato' => 'contato',
+            'GET /admin' => 'admin',
+            'POST /admin/entrar' => 'adminEntrar',
+            'POST /admin/sair' => 'adminSair',
+            'POST /admin/configurar' => 'adminConfigurar',
+            'POST /admin/mensagem' => 'adminMensagem',
         ];
 
         if (isset($rotas[$metodo . ' ' . $caminho])) {
@@ -43,6 +52,12 @@ final class Site
 
         if ($metodo === 'GET' && preg_match('~^/cantinho/quiz/(\d{1,3})$~', $caminho, $m)) {
             $this->quiz((int) $m[1]);
+
+            return;
+        }
+
+        if ($metodo === 'GET' && preg_match('~^/cantinho/pintar/([a-z0-9-]{1,30})$~', $caminho, $m)) {
+            $this->pintar($m[1]);
 
             return;
         }
@@ -187,7 +202,8 @@ final class Site
         $jogo = (string) ($_POST['jogo'] ?? '');
         $chave = (string) ($_POST['chave'] ?? '');
         $valido = ($jogo === 'quiz' && ctype_digit($chave) && isset(App::conteudo('quizzes')[(int) $chave]))
-            || ($jogo === 'memoria' && in_array($chave, ['facil', 'dificil'], true));
+            || (in_array($jogo, ['memoria', 'quebra'], true) && in_array($chave, ['facil', 'dificil'], true))
+            || ($jogo === 'pintar' && isset(App::conteudo('desenhos')[$chave]));
 
         if (!$valido) {
             http_response_code(422);
@@ -210,6 +226,166 @@ final class Site
         }
 
         $this->ir('/');
+    }
+
+    private function desenhos(): void
+    {
+        $p = $this->exigirPerfil();
+        $this->render('cantinho/desenhos', ['titulo' => 'Pintar desenhos', 'pagina' => 'cantinho', 'perfil' => $p, 'conquistas' => Perfil::conquistas($p['id'])]);
+    }
+
+    private function pintar(string $chave): void
+    {
+        $p = $this->exigirPerfil();
+        $d = App::conteudo('desenhos')[$chave] ?? null;
+        $arq = App::raiz('resources/desenhos/' . $chave . '.svg');
+
+        if ($d === null || !is_file($arq)) {
+            $this->erro(404, 'Esse desenho ainda não existe.');
+
+            return;
+        }
+
+        $this->render('cantinho/pintar', ['titulo' => 'Pintar: ' . $d['nome'], 'pagina' => 'cantinho', 'perfil' => $p,
+            'chave' => $chave, 'desenho' => $d, 'svg' => (string) file_get_contents($arq)]);
+    }
+
+    private function quebraCabeca(): void
+    {
+        $p = $this->exigirPerfil();
+        $this->render('cantinho/quebra', ['titulo' => 'Quebra-cabeça', 'pagina' => 'cantinho', 'perfil' => $p, 'conquistas' => Perfil::conquistas($p['id'])]);
+    }
+
+    // ---- Contato (adultos: empresas, igrejas, imprensa) ----
+
+    private function contatoForm(array $erros = [], array $v = [], bool $enviado = false): void
+    {
+        $_SESSION['contato_em'] = time();
+        $assunto = (string) ($_GET['assunto'] ?? '');
+        $v += ['assunto' => isset(App::conteudo('assuntos')[$assunto]) ? $assunto : ''];
+        $this->render('contato', ['titulo' => 'Contato e parcerias', 'pagina' => 'contato', 'erros' => $erros, 'v' => $v, 'enviado' => $enviado]);
+    }
+
+    private function contato(): void
+    {
+        // Robo: preencheu o campo escondido. Responde como se fosse enviado e nao guarda.
+        if (($_POST['site'] ?? '') !== '') {
+            $this->contatoForm([], [], true);
+
+            return;
+        }
+
+        [$v, $erros] = Contato::validar($_POST);
+
+        if ($v === null) {
+            http_response_code(422);
+            $this->contatoForm($erros, $_POST);
+
+            return;
+        }
+
+        $inicio = (int) ($_SESSION['contato_em'] ?? 0);
+
+        if ($inicio === 0 || $inicio > time() - Contato::TEMPO_MINIMO_SEG) {
+            http_response_code(422);
+            $this->contatoForm(['geral' => 'Ops, foi rápido demais! Confira os dados e clique em enviar de novo.'], $_POST);
+
+            return;
+        }
+
+        if (!Contato::liberado($this->ip())) {
+            http_response_code(429);
+            $this->contatoForm(['geral' => 'Recebemos várias mensagens daqui. Tente de novo daqui a 1 hora ou fale pelo e-mail.'], $_POST);
+
+            return;
+        }
+
+        Contato::salvar($v, $this->ip());
+        unset($_SESSION['contato_em']);
+        $this->contatoForm([], [], true);
+    }
+
+    // ---- Painel do canal ----
+
+    private function admin(?string $erro = null, ?string $hashNovo = null): void
+    {
+        header('Cache-Control: no-store');
+
+        if (!Admin::configurado() || $hashNovo !== null) {
+            $this->render('admin/configurar', ['titulo' => 'Painel', 'pagina' => '', 'erro' => $erro, 'hashNovo' => $hashNovo]);
+
+            return;
+        }
+
+        if (!Admin::logado()) {
+            $this->render('admin/entrar', ['titulo' => 'Painel', 'pagina' => '', 'erro' => $erro]);
+
+            return;
+        }
+
+        $this->render('admin/mensagens', ['titulo' => 'Painel', 'pagina' => '', 'mensagens' => Contato::listar(), 'naoLidas' => Contato::naoLidas()]);
+    }
+
+    private function adminEntrar(): void
+    {
+        $r = Admin::entrar((string) ($_POST['senha'] ?? ''), $this->ip());
+
+        if ($r !== true) {
+            http_response_code(422);
+            $this->admin($r);
+
+            return;
+        }
+
+        $this->ir('/admin');
+    }
+
+    private function adminSair(): void
+    {
+        Admin::sair();
+        $this->ir('/admin');
+    }
+
+    /** So gera a linha para colar em config/app.local.php; nada e gravado aqui. */
+    private function adminConfigurar(): void
+    {
+        if (Admin::configurado()) {
+            $this->ir('/admin');
+        }
+
+        $senha = (string) ($_POST['senha'] ?? '');
+
+        if (mb_strlen($senha) < 10) {
+            $this->admin('A senha precisa ter pelo menos 10 caracteres.');
+
+            return;
+        }
+
+        if ($senha !== (string) ($_POST['confirmar'] ?? '')) {
+            $this->admin('As duas senhas não são iguais.');
+
+            return;
+        }
+
+        $this->admin(null, password_hash($senha, PASSWORD_DEFAULT));
+    }
+
+    private function adminMensagem(): void
+    {
+        if (!Admin::logado()) {
+            $this->ir('/admin');
+        }
+
+        $id = (int) ($_POST['id'] ?? 0);
+        $acao = (string) ($_POST['acao'] ?? '');
+
+        if ($acao === 'apagar') {
+            Contato::apagar($id);
+        } elseif ($acao === 'lida' || $acao === 'nao_lida') {
+            Contato::marcarLida($id, $acao === 'lida');
+        }
+
+        $this->ir('/admin#m' . $id);
     }
 
     // ---------------------------------------------------------------

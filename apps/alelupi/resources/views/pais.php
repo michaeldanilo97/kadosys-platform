@@ -35,7 +35,9 @@ $wa = preg_replace('/\D+/', '', (string) $c['whatsapp']);
     </ol>
 
     <h2 class="sub-secao">Fale com a gente</h2>
+    <p>Igrejas, escolas, empresas e imprensa: use a página <a href="/contato">Contato e parcerias</a>.</p>
     <div class="botoes">
+        <a class="botao botao-verde" href="/contato">🤝 Contato e parcerias</a>
         <a class="botao botao-yt" href="<?= App::e(Youtube::urlCanal()) ?>" target="_blank" rel="noopener">▶ YouTube</a>
         <?php if ($c['email'] !== ''): ?><a class="botao botao-roxo" href="mailto:<?= App::e($c['email']) ?>">✉️ <?= App::e($c['email']) ?></a><?php endif; ?>
         <?php if ($wa !== ''): ?><a class="botao botao-verde" href="https://wa.me/<?= $wa ?>" target="_blank" rel="noopener">💬 WhatsApp</a><?php endif; ?>

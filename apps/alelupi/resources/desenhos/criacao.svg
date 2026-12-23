@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" class="desenho">
+<rect fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" x="2" y="2" width="396" height="296" rx="18"/>
+<circle fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" cx="330" cy="60" r="34"/>
+<path fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" d="M70,25 a32,32 0 1,0 0,64 a20,32 0 1,1 0,-64 Z"/>
+<polygon fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" points="140.0,29.0 144.2,39.2 155.2,40.1 146.8,47.2 149.4,57.9 140.0,52.2 130.6,57.9 133.2,47.2 124.8,40.1 135.8,39.2"/>
+<polygon fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" points="205.0,68.0 208.2,75.6 216.4,76.3 210.1,81.7 212.1,89.7 205.0,85.4 197.9,89.7 199.9,81.7 193.6,76.3 201.8,75.6"/>
+<polygon fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" points="250.0,25.0 252.6,31.4 259.5,31.9 254.3,36.4 255.9,43.1 250.0,39.5 244.1,43.1 245.7,36.4 240.5,31.9 247.4,31.4"/>
+<path fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" d="M2,232 Q120,212 230,237 L230,298 L12,298 Q2,298 2,288 Z"/>
+<path fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" d="M230,237 Q315,226 398,233 L398,288 Q398,298 388,298 L230,298 Z"/>
+<rect fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" x="90" y="170" width="24" height="62" rx="5"/>
+<path fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" d="M62,172 a22,22 0 0,1 4,-40 a26,26 0 0,1 36,-20 a26,26 0 0,1 36,20 a22,22 0 0,1 4,40 Z"/>
+<path fill="none" stroke="#5A1FA0" stroke-width="4" stroke-linecap="round" d="M180,250 L180,205"/>
+<circle fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" cx="180" cy="183" r="10"/>
+<circle fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" cx="194" cy="193" r="10"/>
+<circle fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" cx="189" cy="209" r="10"/>
+<circle fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" cx="171" cy="209" r="10"/>
+<circle fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" cx="166" cy="193" r="10"/>
+<circle fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" cx="180" cy="198" r="8"/>
+<path fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" d="M285,268 L263,254 L263,282 Z"/>
+<ellipse fill="#FFFFFF" stroke="#5A1FA0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="p" cx="312" cy="268" rx="30" ry="16"/>
+<circle fill="#5A1FA0" cx="328" cy="264" r="3.5"/>
+</svg>
