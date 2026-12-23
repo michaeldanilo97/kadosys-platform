@@ -1,0 +1,13 @@
+{
+    "name": "Alelupi - A Bíblia em música",
+    "short_name": "Alelupi",
+    "start_url": "/",
+    "display": "standalone",
+    "background_color": "#FFD23A",
+    "theme_color": "#5A1FA0",
+    "lang": "pt-BR",
+    "icons": [
+        { "src": "/assets/img/logo/icone-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "/assets/img/logo/icone-512.png", "sizes": "512x512", "type": "image/png" }
+    ]
+}
