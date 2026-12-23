@@ -7,7 +7,7 @@ use Alelupi\Youtube;
 $nome = App::config('nome');
 $tituloPagina = ($titulo ?? null) ? $titulo . ' · ' . $nome : $nome . ' · ' . App::config('frase');
 $desc = $nome . ': ' . App::config('frase') . '. Histórias da Bíblia, na ordem, com música e animação para crianças. ' . App::config('slogan') . '.';
-$menu = ['inicio' => ['/', 'Início', '🏠'], 'videos' => ['/videos', 'Vídeos', '🎬'], 'turma' => ['/turma', 'Turma', '🦁'], 'pais' => ['/pais', 'Pais e igrejas', '💜']];
+$menu = ['inicio' => ['/', 'Início', '🏠'], 'videos' => ['/videos', 'Vídeos', '🎬'], 'turma' => ['/turma', 'Turma', '🦁'], 'pais' => ['/pais', 'Pais e igrejas', '💜'], 'contato' => ['/contato', 'Contato', '✉️']];
 $pagina ??= '';
 $enfeites = [['⭐', 6, 12, 0], ['🎵', 88, 18, 2], ['❤️', 14, 62, 4], ['✨', 80, 70, 1], ['🎶', 46, 8, 3], ['⭐', 94, 44, 5], ['💜', 4, 88, 2.5], ['🌟', 64, 90, 1.5]];
 ?>
@@ -19,6 +19,7 @@ $enfeites = [['⭐', 6, 12, 0], ['🎵', 88, 18, 2], ['❤️', 14, 62, 4], ['�
 <title><?= App::e($tituloPagina) ?></title>
 <meta name="description" content="<?= App::e($desc) ?>">
 <meta name="theme-color" content="#5A1FA0">
+<?php if (in_array($pagina, ['', 'cantinho'], true)): ?><meta name="robots" content="noindex"><?php endif; ?>
 <meta property="og:title" content="<?= App::e($tituloPagina) ?>">
 <meta property="og:description" content="<?= App::e($desc) ?>">
 <meta property="og:image" content="<?= App::e(App::config('url')) ?>/assets/img/logo/capa.jpg">
@@ -77,6 +78,7 @@ $enfeites = [['⭐', 6, 12, 0], ['🎵', 88, 18, 2], ['❤️', 14, 62, 4], ['�
             <a href="/videos">Vídeos</a>
             <a href="/turma">A Turma</a>
             <a href="/pais">Pais e igrejas</a>
+            <a href="/contato">Contato e parcerias</a>
             <a href="/privacidade">Privacidade</a>
         </nav>
     </div>

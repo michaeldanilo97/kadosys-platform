@@ -13,7 +13,9 @@ spl_autoload_register(static function (string $c): void {
     }
 });
 
+use Alelupi\Admin;
 use Alelupi\App;
+use Alelupi\Contato;
 use Alelupi\Db;
 use Alelupi\Perfil;
 use Alelupi\Youtube;
@@ -88,6 +90,50 @@ ksort($cq);
 ok($cq === ['memoria:facil' => 3, 'quiz:1' => 3], 'lista conquistas');
 Perfil::apagar($id);
 ok(Perfil::buscar($id) === null && (int) Db::pdo()->query('SELECT COUNT(*) FROM conquistas')->fetchColumn() === 0, 'apagar remove perfil e estrelas');
+
+// ---- Desenhos ----
+foreach ($c['desenhos'] as $k => $d) {
+    $arq = App::raiz("resources/desenhos/$k.svg");
+    ok(is_file($arq), "desenho $k existe");
+    $x = @simplexml_load_string((string) file_get_contents($arq));
+    ok($x !== false && (string) $x['viewBox'] === '0 0 400 300', "desenho $k e SVG valido");
+    ok(substr_count((string) file_get_contents($arq), 'class="p"') >= 6, "desenho $k tem partes para pintar");
+    ok($d['video'] === null || isset($c['videos'][$d['video']]), "desenho $k ligado a video existente");
+    ok(!preg_match('/<script|on[a-z]+=|href=/i', (string) file_get_contents($arq)), "desenho $k sem script nem link");
+}
+ok(isset($c['jogos']['pintar']['url'], $c['jogos']['quebra']['url']) && $c['jogos']['pintar']['pronto'] && $c['jogos']['quebra']['pronto'], 'pintar e quebra-cabeca liberados');
+
+// ---- Contato ----
+$boa = ['assunto' => 'parceria', 'nome' => "Maria\r\nBcc: x@y.com", 'empresa' => 'Loja Feliz', 'email' => 'Maria@Exemplo.com', 'telefone' => '(11) 99999-0000', 'mensagem' => 'Queremos patrocinar um episódio.', 'aceite' => '1'];
+[$v, $e] = Contato::validar($boa);
+ok($v !== null && $e === [], 'contato valido');
+ok(!str_contains($v['nome'], "\n") && $v['email'] === 'maria@exemplo.com', 'contato: tira quebra de linha (cabecalho) e normaliza e-mail');
+[$v2, $e2] = Contato::validar(['assunto' => 'xyz', 'nome' => '', 'email' => 'nao-e-email', 'telefone' => 'abc', 'mensagem' => 'oi']);
+ok($v2 === null && array_keys($e2) === ['assunto', 'nome', 'email', 'telefone', 'mensagem', 'aceite'], 'contato: aponta cada campo errado');
+$enviados = [];
+Contato::$enviarEmail = static function (string $para, string $assunto, string $corpo, string $resp) use (&$enviados): bool {
+    $enviados[] = [$para, $assunto, $corpo, $resp];
+
+    return true;
+};
+Contato::salvar($v, '9.9.9.9');
+ok($enviados === [], 'sem e-mail configurado: so guarda');
+ok(Contato::naoLidas() === 1 && Contato::listar()[0]['empresa'] === 'Loja Feliz', 'mensagem guardada');
+for ($i = 0; $i < Contato::MAX_POR_HORA - 1; $i++) {
+    ok(Contato::liberado('9.9.9.9'), "contato liberado $i");
+    Contato::salvar($v, '9.9.9.9');
+}
+ok(!Contato::liberado('9.9.9.9') && Contato::liberado('8.8.8.8'), 'limite de mensagens por hora por IP');
+$id1 = (int) Contato::listar()[0]['id'];
+Contato::marcarLida($id1, true);
+ok(Contato::naoLidas() === Contato::MAX_POR_HORA - 1, 'marca como lida');
+Contato::apagar($id1);
+ok(count(Contato::listar()) === Contato::MAX_POR_HORA - 1, 'apaga mensagem');
+ok((int) Db::pdo()->query("SELECT COUNT(*) FROM mensagens WHERE mensagem LIKE '%9.9.9.9%'")->fetchColumn() === 0, 'IP nao fica na mensagem');
+
+// ---- Painel ----
+$_SESSION = [];
+ok(!Admin::configurado() && Admin::entrar('qualquer', '7.7.7.7') === 'Senha incorreta.', 'painel sem senha configurada nao abre');
 
 // ---- YouTube ----
 $feed = '<?xml version="1.0" encoding="UTF-8"?><feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">'

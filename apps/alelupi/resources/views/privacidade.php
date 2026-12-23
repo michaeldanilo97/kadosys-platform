@@ -14,6 +14,8 @@ use Alelupi\App;
             <li>Não pedimos nome completo, e-mail, telefone, endereço, idade, foto nem localização.</li>
             <li>Um cookie de sessão mantém a criança conectada enquanto joga. Não usamos cookies de propaganda nem rastreadores.</li>
         </ul>
+        <h2>Contato de adultos</h2>
+        <p>Na página Contato e parcerias, pedimos nome, e-mail e, se quiser, empresa e telefone. Esses dados servem só para responder a mensagem e podem ser apagados a qualquer momento: basta pedir pelo mesmo canal.</p>
         <h2>Vídeos</h2>
         <p>Os vídeos tocam pelo modo de privacidade reforçada do YouTube (youtube-nocookie.com). O YouTube só é carregado quando alguém toca para assistir.</p>
         <h2>Autorização e exclusão</h2>

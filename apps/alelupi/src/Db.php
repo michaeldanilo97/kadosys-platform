@@ -60,6 +60,17 @@ final class Db
             feito_em TEXT NOT NULL,
             PRIMARY KEY (perfil_id, jogo, chave)
         )');
+        $pdo->exec('CREATE TABLE IF NOT EXISTS mensagens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            assunto TEXT NOT NULL,
+            nome TEXT NOT NULL,
+            empresa TEXT NULL,
+            email TEXT NOT NULL,
+            telefone TEXT NULL,
+            mensagem TEXT NOT NULL,
+            criado_em TEXT NOT NULL,
+            lida_em TEXT NULL
+        )');
         $pdo->exec('CREATE TABLE IF NOT EXISTS tentativas (
             chave TEXT PRIMARY KEY,
             falhas INTEGER NOT NULL,

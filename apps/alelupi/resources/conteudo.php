@@ -80,11 +80,30 @@ return [
         ]],
     ],
 
+    // Desenhos para pintar: arquivo resources/desenhos/<chave>.svg (areas com class="p").
+    'desenhos' => [
+        'criacao' => ['nome' => 'A Criação', 'video' => 1],
+        'arca' => ['nome' => 'A Arca de Noé', 'video' => 4],
+        'arcoiris' => ['nome' => 'O arco-íris da promessa', 'video' => 4],
+        'babel' => ['nome' => 'A Torre de Babel', 'video' => 5],
+        'moises' => ['nome' => 'Moisés no cestinho', 'video' => 7],
+        'ovelha' => ['nome' => 'Ovelhinha no campo', 'video' => null],
+    ],
+
+    // Assuntos do formulario de contato.
+    'assuntos' => [
+        'parceria' => 'Parceria ou patrocínio',
+        'igreja' => 'Igreja, escola ou ministério infantil',
+        'licenciamento' => 'Licenciamento e produtos',
+        'imprensa' => 'Imprensa',
+        'outro' => 'Outro assunto',
+    ],
+
     // Jogos da area das criancas. 'pronto' => false aparece como "em breve".
     'jogos' => [
         'quiz' => ['nome' => 'Quiz da Bíblia', 'emoji' => '❓', 'cor' => '#FF3B5C', 'pronto' => true, 'url' => '/cantinho/quiz'],
         'memoria' => ['nome' => 'Jogo da memória', 'emoji' => '🧠', 'cor' => '#1FA8FF', 'pronto' => true, 'url' => '/cantinho/memoria'],
-        'colorir' => ['nome' => 'Pintar a turma', 'emoji' => '🖍️', 'cor' => '#2ECC52', 'pronto' => false],
-        'quebra' => ['nome' => 'Quebra-cabeça', 'emoji' => '🧩', 'cor' => '#FF8A00', 'pronto' => false],
+        'pintar' => ['nome' => 'Pintar desenhos', 'emoji' => '🖍️', 'cor' => '#2ECC52', 'pronto' => true, 'url' => '/cantinho/pintar'],
+        'quebra' => ['nome' => 'Quebra-cabeça', 'emoji' => '🧩', 'cor' => '#FF8A00', 'pronto' => true, 'url' => '/cantinho/quebra-cabeca'],
     ],
 ];
