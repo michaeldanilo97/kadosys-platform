@@ -17,6 +17,21 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 257 - 2026-12-23
+
+**Alelupi: site do canal infantil (novo app em `apps/alelupi`).**
+
+- Site animado no estilo do canal (raios de sol, enfeites, letras arco-íris, fonte Baloo 2): início, vídeos, Turma do Alelupi, página para pais e igrejas e privacidade.
+- Vídeos puxados sozinhos do canal @CANAL-ALELUPI (feed público do YouTube, atualizado a cada hora), separando vídeos e Shorts, tocando no próprio site. Sem resposta do YouTube, mostra os 7 vídeos cadastrados.
+- Turma clicável: cada amigo acena e diz oi (com voz).
+- **Área das crianças**: cantinho com apelido, personagem e senha de 4 figurinhas, autorizado por um adulto; sem dados pessoais. **Quiz da Bíblia** (7 histórias, com voz e referência bíblica), **jogo da memória** (fácil e difícil), estrelas guardadas e espaço para os próximos jogos.
+- Banco SQLite criado sozinho em `apps/alelupi/storage` (não precisa criar banco no cPanel).
+- **Depois do deploy:** em Domínios, troque a raiz de alelupi.com.br para `/public_html/apps/alelupi/public`; rode o AutoSSL e ative o Force HTTPS.
+
+Testes: 122 verificações, 0 falhas.
+
+---
+
 ## Ajuste 256 - 2026-12-21
 
 **NeoCable: visual dos slides das TVs (fundo, logo, texto e transição) e identidade dos avisos.**
