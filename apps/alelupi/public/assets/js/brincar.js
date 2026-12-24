@@ -64,7 +64,7 @@
         palco.hidden = true; fim.hidden = false;
         $('[data-fim-titulo]', fim).textContent = titulo; $('[data-fim-texto]', fim).textContent = texto;
         $('[data-fim-estrelas]', fim).innerHTML = A.estrelasHtml(est);
-        A.som('vitoria'); A.falar(titulo + ' ' + texto); A.confete($('[data-confete]', fim));
+        A.som('vitoria'); A.falar([titulo.replace(/, .*!$/, '!'), texto]); A.confete($('[data-confete]', fim));
         A.guardar('brincar', chave, est);
         fim.scrollIntoView({ behavior: A.calmo ? 'auto' : 'smooth', block: 'center' });
     }
@@ -232,7 +232,7 @@
                 teclas.appendChild(b);
             });
             function escreve(v) { palavra.innerHTML = ''; por(palavra, cria('b', v ? 'cheia' : '', v || '?'), cria('span', '', P[i][0].slice(1))); }
-            function nova() { errou = false; emoji.textContent = P[i][1]; palavra.classList.remove('certa'); escreve(''); recado(dica, 'Pista ' + (i + 1) + ' de ' + P.length); emoji.style.animation = 'none'; void emoji.offsetWidth; emoji.style.animation = ''; A.falar(P[i][0].toLowerCase() + '. Que letra é?'); }
+            function nova() { errou = false; emoji.textContent = P[i][1]; palavra.classList.remove('certa'); escreve(''); recado(dica, 'Pista ' + (i + 1) + ' de ' + P.length); emoji.style.animation = 'none'; void emoji.offsetWidth; emoji.style.animation = ''; A.falar([P[i][0].toLowerCase(), 'Que letra é?']); }
             var ouvir = semMexer(cria('button', 'ouvir', '🔊'), 'Ouvir a palavra'); ouvir.addEventListener('click', function () { A.falar(P[i][0].toLowerCase()); });
             por(palco, por(painel, dica, emoji, por(cria('div', 'vogal-linha'), palavra, ouvir), teclas)); nova();
         });

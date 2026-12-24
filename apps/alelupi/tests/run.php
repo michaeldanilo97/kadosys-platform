@@ -15,6 +15,7 @@ spl_autoload_register(static function (string $c): void {
 
 use Alelupi\Admin;
 use Alelupi\App;
+use Alelupi\Amiguinho;
 use Alelupi\Contato;
 use Alelupi\Datas;
 use Alelupi\Db;
@@ -89,7 +90,39 @@ ok(Perfil::registrar($id, 'memoria', 'facil', 3) === 6, 'soma jogos diferentes')
 $cq = Perfil::conquistas($id);
 ksort($cq);
 ok($cq === ['memoria:facil' => 3, 'quiz:1' => 3], 'lista conquistas');
+// ---- Meu amiguinho ----
+$ag = 1_800_000_000;
+$bicho = ['nome' => ' Bob ', 'especie' => 'cachorro', 'cor' => 0, 'comida' => 80, 'banho' => 80, 'sono' => 80, 'alegria' => 200, 'carinho' => 3,
+    'roupa' => ['cabeca' => ['laco', 2], 'corpo' => ['tunica', 0], 'rosto' => ['bigode', 1], 'mao' => ['espada', 0], 'pes' => 'x', 'asa' => ['laco', 1]]];
+ok(Amiguinho::buscar($id) === null, 'comeca sem amiguinho');
+$g = Amiguinho::guardar($id, 0, $bicho, $ag);
+ok(is_array($g) && $g['nome'] === 'Bob' && $g['alegria'] === 100, 'guarda o amiguinho e limita as vontades');
+ok($g['roupa'] === ['cabeca' => ['laco', 2]], 'so guarda roupa que existe e esta liberada');
+ok(isset(Amiguinho::guardar($id, 45, $bicho, $ag)['roupa']['corpo']), 'estrelas liberam a tunica');
+$d1 = Amiguinho::buscar($id, $ag + 5 * 3600);
+ok($d1['comida'] === 60 && $d1['sono'] === 65, 'vontades caem devagar');
+$d2 = Amiguinho::buscar($id, $ag + 400 * 3600);
+ok($d2['comida'] === 15 && $d2['banho'] === 15 && $d2['nome'] === 'Bob', 'nunca zera nem vai embora');
+ok(Amiguinho::buscar($id, $ag - 9999)['comida'] === 80, 'relogio para tras nao muda nada');
+ok(Amiguinho::guardar($id, 0, ['carinho' => 9999] + $bicho, $ag)['carinho'] === 33, 'carinho sobe no maximo 30 por vez');
+ok(Amiguinho::guardar($id, 0, ['carinho' => 0] + $bicho, $ag)['carinho'] === 33, 'carinho nao volta para tras');
+foreach ([['nome' => 'a'], ['nome' => '<b>oi</b>'], ['nome' => ['x']], ['nome' => str_repeat('a', 15)], ['especie' => 'dragao'], ['cor' => 99], ['cor' => '1']] as $ruim) {
+    ok(is_string(Amiguinho::guardar($id, 0, $ruim + $bicho, $ag)), 'recusa ' . json_encode($ruim));
+}
+ok(Amiguinho::nivel(0) === 1 && Amiguinho::nivel(4) === 2 && Amiguinho::nivel(196) === 8, 'niveis');
+$arte = (string) file_get_contents(App::raiz('public/assets/js/amiguinho-arte.js'));
+$css = (string) file_get_contents(App::raiz('public/assets/css/amiguinho.css'));
+foreach ($c['amiguinho']['especies'] as $k => $_) {
+    ok(str_contains($arte, "        $k: {"), "bichinho $k desenhado");
+}
+foreach ($c['amiguinho']['roupas'] as $lugar => $itens) {
+    foreach ($itens as $k => $i) {
+        ok(($lugar === 'cena' ? str_contains($css, ".c-$k ") : str_contains($arte, "        $k: function")) && count($i) === 3, "roupa $lugar/$k desenhada");
+    }
+}
+
 Perfil::apagar($id);
+ok((int) Db::pdo()->query('SELECT COUNT(*) FROM amiguinhos')->fetchColumn() === 0, 'apagar o cantinho apaga o amiguinho');
 ok(Perfil::buscar($id) === null && (int) Db::pdo()->query('SELECT COUNT(*) FROM conquistas')->fetchColumn() === 0, 'apagar remove perfil e estrelas');
 
 // ---- Desenhos ----
@@ -122,6 +155,19 @@ foreach ($c['frases'] as $i => $f) {
 }
 foreach (['varinha', 'dourada', 'estrela', 'ari', 'lele', 'luna', 'pipo'] as $k) {
     ok(is_file(App::raiz("public/assets/img/cursor/$k.png")) && is_file(App::raiz("public/assets/img/cursor/$k-toque.png")), "ponteiro $k");
+}
+
+// ---- Vozes gravadas ----
+$chaveVoz = static fn (string $t): string => hash('fnv1a32', trim((string) preg_replace('/[^a-z0-9à-ÿ]+/u', ' ', mb_strtolower($t, 'UTF-8'))));
+$lista = (string) file_get_contents(App::raiz('public/assets/voz/lista.js'));
+$falas = array_merge(array_column($c['turma'], 'fala'), array_column($c['turma'], 'nome'), array_column($c['videos'], 'historia'), array_column($c['frases'], 0), array_values($c['amiguinho']['especies']));
+foreach ($c['quizzes'] as $q) {
+    foreach ($q['perguntas'] as $p) {
+        array_push($falas, $p['p'], ...array_column($p['opcoes'], 0));
+    }
+}
+foreach (array_unique($falas) as $f) {
+    ok(str_contains($lista, $chaveVoz($f)) && is_file(App::raiz('public/assets/voz/' . $chaveVoz($f) . '.mp3')), "voz gravada: $f");
 }
 
 // ---- Datas ----

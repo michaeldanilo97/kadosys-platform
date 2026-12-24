@@ -9,7 +9,7 @@ use PDO;
 /**
  * Banco SQLite em storage/alelupi.sqlite: nao precisa criar banco no cPanel.
  * Guarda so o necessario para a area das criancas (apelido, personagem,
- * senha de figurinhas cifrada e estrelas). Nenhum dado pessoal.
+ * senha de figurinhas cifrada, estrelas e o amiguinho). Nenhum dado pessoal.
  */
 final class Db
 {
@@ -59,6 +59,11 @@ final class Db
             vezes INTEGER NOT NULL DEFAULT 1,
             feito_em TEXT NOT NULL,
             PRIMARY KEY (perfil_id, jogo, chave)
+        )');
+        $pdo->exec('CREATE TABLE IF NOT EXISTS amiguinhos (
+            perfil_id INTEGER PRIMARY KEY REFERENCES perfis(id) ON DELETE CASCADE,
+            dados TEXT NOT NULL,
+            em INTEGER NOT NULL
         )');
         $pdo->exec('CREATE TABLE IF NOT EXISTS mensagens (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

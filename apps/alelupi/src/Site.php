@@ -35,6 +35,8 @@ final class Site
             'GET /cantinho/memoria' => 'memoria',
             'POST /cantinho/resultado' => 'resultado',
             'POST /cantinho/apagar' => 'apagar',
+            'GET /cantinho/amiguinho' => 'amiguinho',
+            'POST /cantinho/amiguinho' => 'amiguinhoGuardar',
             'GET /cantinho/pintar' => 'desenhos',
             'GET /cantinho/quebra-cabeca' => 'quebraCabeca',
             'GET /contato' => 'contatoForm',
@@ -198,7 +200,7 @@ final class Site
     {
         $p = $this->exigirPerfil();
         $this->render('cantinho/inicio', ['titulo' => 'Meu cantinho', 'pagina' => 'cantinho', 'perfil' => $p,
-            'conquistas' => Perfil::conquistas($p['id']), 'novo' => Sessao::aviso() === 'oba']);
+            'conquistas' => Perfil::conquistas($p['id']), 'novo' => Sessao::aviso() === 'oba', 'amiguinho' => Amiguinho::buscar($p['id']), 'scripts' => ['amiguinho-arte', 'amiguinho']]);
     }
 
     private function quizzes(): void
@@ -228,6 +230,39 @@ final class Site
         $this->render('cantinho/memoria', ['titulo' => 'Jogo da memória', 'pagina' => 'cantinho', 'perfil' => $p, 'conquistas' => Perfil::conquistas($p['id'])]);
     }
 
+    /** O bichinho da crianca: escolher, vestir e cuidar. */
+    private function amiguinho(): void
+    {
+        $p = $this->exigirPerfil();
+        $this->render('cantinho/amiguinho', ['titulo' => 'Meu amiguinho', 'pagina' => 'cantinho', 'perfil' => $p,
+            'amiguinho' => Amiguinho::buscar($p['id']), 'scripts' => ['amiguinho-arte', 'amiguinho']]);
+    }
+
+    private function amiguinhoGuardar(): void
+    {
+        $p = $this->perfil();
+        header('Content-Type: application/json; charset=utf-8');
+
+        if ($p === null) {
+            http_response_code(401);
+            echo json_encode(['ok' => false]);
+
+            return;
+        }
+
+        $dados = json_decode((string) ($_POST['dados'] ?? ''), true);
+        $r = is_array($dados) ? Amiguinho::guardar($p['id'], $p['estrelas'], $dados) : 'Não deu para guardar.';
+
+        if (is_string($r)) {
+            http_response_code(422);
+            echo json_encode(['ok' => false, 'erro' => $r], JSON_UNESCAPED_UNICODE);
+
+            return;
+        }
+
+        echo json_encode(['ok' => true, 'nivel' => $r['nivel'], 'carinho' => $r['carinho']]);
+    }
+
     /** Resultado de um jogo (JSON): guarda o melhor numero de estrelas. */
     private function resultado(): void
     {
@@ -246,6 +281,7 @@ final class Site
         $valido = ($jogo === 'quiz' && ctype_digit($chave) && isset(App::conteudo('quizzes')[(int) $chave]))
             || (in_array($jogo, ['memoria', 'quebra'], true) && in_array($chave, ['facil', 'dificil'], true))
             || ($jogo === 'pintar' && isset(App::conteudo('desenhos')[$chave]))
+            || ($jogo === 'amiguinho' && in_array($chave, App::conteudo('amiguinho')['cuidados'], true))
             || ($jogo === 'brincar' && isset(App::conteudo('brincadeiras')[$chave]));
 
         if (!$valido) {

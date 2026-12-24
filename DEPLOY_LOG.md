@@ -17,6 +17,23 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 260 - 2026-12-24
+
+**Site Alelupi: Meu amiguinho, vozes gravadas e os vídeos 23 e 24.**
+
+- **Meu amiguinho** (no cantinho): 8 bichinhos em 8 cores, com nome. Dá para dar comida, banho,
+  escovar os dentes, pôr para dormir, jogar bola, dançar, fazer carinho e tirar foto.
+- **40 roupas e acessórios** em 8 cores e 5 quartos. Parte já vem aberta; o resto abre com as
+  estrelas dos jogos ou cuidando dele.
+- **Voz nova**: as falas agora são gravadas, com voz mais natural. A voz robótica do aparelho saiu.
+- **O Circo da Gentileza** e **Hoje é o Seu Dia!** entraram no mapa e ganharam quiz.
+- O quiz agora lê as respostas na mesma ordem em que aparecem na tela.
+
+A tabela nova é criada sozinha; não precisa mexer no banco.
+Como conferir: entre no cantinho e toque em "Meu amiguinho".
+
+---
+
 ## Ajuste 259 - 2026-12-24
 
 **Site Alelupi: mapa das histórias, caixa mágica, ponteiro do mouse, 10 brincadeiras e 15 quizzes novos.**
