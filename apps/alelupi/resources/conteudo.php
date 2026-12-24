@@ -44,6 +44,8 @@ return [
         20 => ['musica' => 'O Detetive das Vogais', 'historia' => 'As vogais A E I O U', 'biblia' => 'Aprender as letras', 'duracao' => '3:20', 'imagem' => 'video-20.webp'],
         21 => ['musica' => 'Faltou a Dez', 'historia' => 'A ovelha perdida', 'biblia' => 'Lucas 15:3-7', 'duracao' => '2:36', 'imagem' => 'video-21.webp'],
         22 => ['musica' => 'Superpoder: Obedecer', 'historia' => 'Obedecer aos pais', 'biblia' => 'Efésios 6:1-3', 'duracao' => '3:18', 'imagem' => 'video-22.webp'],
+        23 => ['musica' => 'O Circo da Gentileza', 'historia' => 'As palavrinhas gentis', 'biblia' => 'Efésios 4:32', 'duracao' => '3:08', 'imagem' => 'video-23.webp'],
+        24 => ['musica' => 'Hoje é o Seu Dia', 'historia' => 'Parabéns para você', 'biblia' => 'Salmo 118:24', 'duracao' => '3:18', 'imagem' => 'video-24.webp'],
     ],
 
     'quizzes' => [
@@ -186,6 +188,18 @@ return [
             ['p' => 'Jesus, quando era menino, obedecia aos pais?', 'opcoes' => [['Não', '🙅'], ['Sim!', '👍'], ['Só no domingo', '📅']], 'certa' => 1, 'ref' => 'Lucas 2:51'],
             ['p' => 'Como é bom fazer as tarefas?', 'opcoes' => [['Reclamando', '😤'], ['Escondido', '🙈'], ['Sem reclamar', '😊']], 'certa' => 2, 'ref' => 'Filipenses 2:14'],
         ]],
+        23 => ['perguntas' => [
+            ['p' => 'O que a gente fala para passar?', 'opcoes' => [['Sai daí!', '😠'], ['Com licença!', '🦁'], ['Boa noite!', '🌙']], 'certa' => 1, 'ref' => 'Efésios 4:32'],
+            ['p' => 'E na hora de pedir?', 'opcoes' => [['Por favor!', '🤡'], ['Me dá logo!', '😤'], ['Tchau!', '👋']], 'certa' => 0, 'ref' => 'Mateus 7:12'],
+            ['p' => 'Você ganhou um presente. O que fala?', 'opcoes' => [['Só isso?', '🙄'], ['Nada', '🤐'], ['Obrigado!', '🐘']], 'certa' => 2, 'ref' => '1 Tessalonicenses 5:18'],
+            ['p' => 'E quando a gente erra com um amigo?', 'opcoes' => [['Desculpa!', '🤹'], ['Foi você!', '👉'], ['Eu fujo', '🏃']], 'certa' => 0, 'ref' => 'Efésios 4:32'],
+            ['p' => 'Como Deus quer que a gente seja?', 'opcoes' => [['Bravo', '😠'], ['Bondoso', '💛'], ['Bagunceiro', '🌪️']], 'certa' => 1, 'ref' => 'Efésios 4:32'],
+        ]],
+        24 => ['perguntas' => [
+            ['p' => 'Quem fez você?', 'opcoes' => [['Deus', '💛'], ['O padeiro', '🥖'], ['Um robô', '🤖']], 'certa' => 0, 'ref' => 'Salmo 139:13-14'],
+            ['p' => 'O que a gente faz no dia que Deus fez?', 'opcoes' => [['Fica triste', '😢'], ['Fica alegre!', '🎉'], ['Se esconde', '🙈']], 'certa' => 1, 'ref' => 'Salmo 118:24'],
+            ['p' => 'O que falar para Deus por mais um ano de vida?', 'opcoes' => [['Obrigado!', '🙏'], ['Quero mais bolo!', '🎂'], ['Até logo', '👋']], 'certa' => 0, 'ref' => '1 Tessalonicenses 5:18'],
+        ]],
     ],
 
     // Desenhos para pintar: arquivo resources/desenhos/<chave>.svg (areas com class="p").
@@ -199,7 +213,76 @@ return [
     ],
 
     // Desenho de cada parada no mapa (/mapa).
-    'icones' => [1 => '🌍', 2 => '🍎', 3 => '🐍', 4 => '🚢', 5 => '🗼', 6 => '🧥', 7 => '🧺', 8 => '⭐', 9 => '🌊', 10 => '👶', 11 => '🎆', 12 => '✋', 13 => '🧱', 14 => '🪨', 15 => '🐳', 16 => '🌙', 17 => '👑', 18 => '🌧️', 19 => '🥁', 20 => '🕵️', 21 => '🐑', 22 => '🦸'],
+    'icones' => [1 => '🌍', 2 => '🍎', 3 => '🐍', 4 => '🚢', 5 => '🗼', 6 => '🧥', 7 => '🧺', 8 => '⭐', 9 => '🌊', 10 => '👶', 11 => '🎆', 12 => '✋', 13 => '🧱', 14 => '🪨', 15 => '🐳', 16 => '🌙', 17 => '👑', 18 => '🌧️', 19 => '🥁', 20 => '🕵️', 21 => '🐑', 22 => '🦸', 23 => '🎪', 24 => '🎂'],
+
+    // Meu amiguinho (/cantinho/amiguinho): o desenho de cada chave fica em public/assets/js/amiguinho-arte.js.
+    'amiguinho' => [
+        'especies' => ['leao' => 'Leãozinho', 'ovelha' => 'Ovelhinha', 'elefante' => 'Elefantinho', 'passaro' => 'Passarinho', 'cachorro' => 'Cachorrinho', 'gato' => 'Gatinho', 'coelho' => 'Coelhinho', 'dino' => 'Dininho'],
+        'cores' => ['laranja', 'rosa', 'amarelo', 'verde', 'azul', 'roxo', 'branco', 'marrom'],
+        'cuidados' => ['comida', 'banho', 'sono', 'alegria', 'dentes'],
+        // Cada roupa: [nome, estrelas necessarias, nivel necessario]. Zero e zero = liberada desde o comeco.
+        'roupas' => [
+            'cabeca' => [
+                'laco' => ['Laço', 0, 0],
+                'bone' => ['Boné', 0, 0],
+                'festa' => ['Chapéu de festa', 0, 0],
+                'gorro' => ['Gorro de Natal', 0, 0],
+                'flores' => ['Coroa de flores', 0, 2],
+                'fones' => ['Fones de ouvido', 12, 0],
+                'cowboy' => ['Chapéu de detetive', 20, 0],
+                'coroa' => ['Coroa de rei', 35, 0],
+                'cartola' => ['Cartola do circo', 0, 5],
+                'antenas' => ['Antenas de estrela', 0, 8],
+            ],
+            'rosto' => [
+                'redondo' => ['Óculos redondos', 0, 0],
+                'nariz' => ['Nariz de palhaço', 0, 0],
+                'sol' => ['Óculos de sol', 6, 0],
+                'estrelas' => ['Óculos de estrela', 0, 3],
+                'mascara' => ['Máscara de herói', 24, 0],
+                'bigode' => ['Bigode', 0, 6],
+            ],
+            'corpo' => [
+                'camiseta' => ['Camiseta', 0, 0],
+                'listrada' => ['Blusa listrada', 0, 0],
+                'vestido' => ['Vestido', 0, 0],
+                'pijama' => ['Pijama', 0, 0],
+                'macacao' => ['Macacão', 9, 0],
+                'palhaco' => ['Roupa de palhaço', 15, 0],
+                'capachuva' => ['Capa de chuva', 0, 4],
+                'heroi' => ['Super-herói', 30, 0],
+                'tunica' => ['Túnica colorida de José', 45, 0],
+                'terno' => ['Terno chique', 0, 7],
+            ],
+            'costas' => [
+                'mochila' => ['Mochila', 0, 0],
+                'balao' => ['Balão', 0, 2],
+                'capa' => ['Capa de herói', 18, 0],
+                'asas' => ['Asas', 40, 0],
+            ],
+            'pes' => [
+                'tenis' => ['Tênis', 0, 0],
+                'botas' => ['Botas', 0, 0],
+                'pantufa' => ['Pantufas', 0, 3],
+                'patins' => ['Patins', 27, 0],
+            ],
+            'mao' => [
+                'flor' => ['Flor', 0, 0],
+                'pirulito' => ['Pirulito', 0, 2],
+                'varinha' => ['Varinha mágica', 10, 0],
+                'violao' => ['Violão', 21, 0],
+                'guardachuva' => ['Guarda-chuva', 0, 5],
+                'trofeu' => ['Troféu', 60, 0],
+            ],
+            'cena' => [
+                'estrelas' => ['Quarto de estrelas', 0, 0],
+                'nuvens' => ['Quarto de nuvens', 0, 0],
+                'circo' => ['Quarto do circo', 15, 0],
+                'mar' => ['Quarto do mar', 25, 0],
+                'arcoiris' => ['Quarto arco-íris', 0, 4],
+            ],
+        ],
+    ],
 
     // Frase do dia: a ideia do versiculo em palavras de crianca (nao e a citacao da Biblia) e a referencia.
     'frases' => [
@@ -261,6 +344,7 @@ return [
 
     // Jogos da area das criancas. 'pronto' => false aparece como "em breve".
     'jogos' => [
+        'amiguinho' => ['nome' => 'Meu amiguinho', 'emoji' => '🐾', 'cor' => '#FF5CC0', 'pronto' => true, 'url' => '/cantinho/amiguinho'],
         'quiz' => ['nome' => 'Quiz da Bíblia', 'emoji' => '❓', 'cor' => '#FF3B5C', 'pronto' => true, 'url' => '/cantinho/quiz'],
         'memoria' => ['nome' => 'Jogo da memória', 'emoji' => '🧠', 'cor' => '#1FA8FF', 'pronto' => true, 'url' => '/cantinho/memoria'],
         'pintar' => ['nome' => 'Pintar desenhos', 'emoji' => '🖍️', 'cor' => '#2ECC52', 'pronto' => true, 'url' => '/cantinho/pintar'],

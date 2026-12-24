@@ -7,6 +7,12 @@ use Alelupi\App;
     <p class="secao-sub">Escolha uma brincadeira. Não precisa entrar!</p>
 </section>
 <section class="secao">
+    <a class="mapa-convite ami-chamada" href="/cantinho/amiguinho">
+        <span class="mapa-convite-texto"><b>Meu amiguinho</b><span>Escolha um bichinho só seu: dê nome, roupa, comidinha e banho!</span><span class="botao botao-verde">🐾 Cuidar dele</span></span>
+        <span class="mapa-convite-trilha ami-emojis" aria-hidden="true">🦁 🐶 🐱 🐰</span>
+    </a>
+</section>
+<section class="secao">
     <div class="grade-jogos grade-brincar">
         <?php foreach (App::conteudo('brincadeiras') as $k => $b): ?>
             <a class="jogo" href="/brincar/<?= $k ?>" style="--cor:<?= $b['cor'] ?>">

@@ -177,7 +177,7 @@
     }
     bSom.addEventListener('click', function () {
         gravar('som', A.mudo() ? '1' : '0'); pintarChaves();
-        if (A.mudo()) { if ('speechSynthesis' in window) { window.speechSynthesis.cancel(); } } else { A.som('certo'); }
+        if (A.mudo()) { A.calar(); } else { A.som('certo'); }
     });
     bEf.addEventListener('click', function () { var off = raiz.classList.toggle('sem-efeitos'); gravar('efeitos', off ? '0' : '1'); pintarChaves(); ligarFundo(); });
 

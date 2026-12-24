@@ -33,10 +33,14 @@ $enfeites = [['⭐', 6, 12, 0], ['🎵', 88, 18, 2], ['❤️', 14, 62, 4], ['�
 <link rel="stylesheet" href="<?= App::asset('assets/css/site.css') ?>">
 <link rel="stylesheet" href="<?= App::asset('assets/css/magia.css') ?>">
 <script src="<?= App::asset('assets/js/tema.js') ?>"></script>
+<script src="<?= App::asset('assets/voz/lista.js') ?>" defer></script>
 <script src="<?= App::asset('assets/js/site.js') ?>" defer></script>
 <?php if (!$ehPainel): ?><script src="<?= App::asset('assets/js/magia.js') ?>" defer></script><?php endif; ?>
 <?php if (!empty($chave) && $pagina === 'brincar'): ?><script src="<?= App::asset('assets/js/oficina.js') ?>" defer></script>
 <script src="<?= App::asset('assets/js/brincar.js') ?>" defer></script><?php endif; ?>
+<?php if (!empty($scripts)): ?><link rel="stylesheet" href="<?= App::asset('assets/css/amiguinho.css') ?>">
+<?php foreach ($scripts as $s): ?><script src="<?= App::asset('assets/js/' . $s . '.js') ?>" defer></script>
+<?php endforeach; endif; ?>
 </head>
 <body class="pg-<?= App::e($pagina ?: 'outra') ?>" data-logado="<?= !empty($perfilAtual) ? '1' : '0' ?>">
 <div class="ceu" aria-hidden="true">

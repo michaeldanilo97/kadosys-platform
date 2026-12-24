@@ -5,7 +5,7 @@ use Alelupi\Sessao;
 
 $amigo = App::conteudo('turma')[$perfil['avatar']] ?? App::conteudo('turma')['alelupi'];
 // 3 estrelas por quiz, desenho, brincadeira e nivel de memoria e quebra-cabeca.
-$maxEstrelas = (count(App::conteudo('quizzes')) + count(App::conteudo('desenhos')) + count(App::conteudo('brincadeiras')) + 4) * 3;
+$maxEstrelas = (count(App::conteudo('quizzes')) + count(App::conteudo('desenhos')) + count(App::conteudo('brincadeiras')) + count(App::conteudo('amiguinho')['cuidados']) + 4) * 3;
 ?>
 <section class="secao cantinho">
     <?php if ($novo): ?>
@@ -20,6 +20,16 @@ $maxEstrelas = (count(App::conteudo('quizzes')) + count(App::conteudo('desenhos'
             <div class="barra-estrelas" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $maxEstrelas ?>" aria-valuenow="<?= (int) $perfil['estrelas'] ?>"><span style="width:<?= min(100, round($perfil['estrelas'] / $maxEstrelas * 100)) ?>%"></span></div>
         </div>
     </div>
+
+    <a class="ami-convite" href="/cantinho/amiguinho">
+        <?php if ($amiguinho): $menor = min($amiguinho['comida'], $amiguinho['banho'], $amiguinho['sono'], $amiguinho['alegria']); ?>
+            <span class="ami-convite-pet" data-ami-mini="<?= App::e(json_encode($amiguinho, JSON_UNESCAPED_UNICODE)) ?>"></span>
+            <span><b><?= App::e($amiguinho['nome']) ?></b><span><?= $menor < 45 ? 'Quer um carinho seu! Vamos cuidar?' : 'Está feliz e quer brincar com você!' ?></span><span class="botao botao-verde">🐾 Visitar</span></span>
+        <?php else: ?>
+            <span class="ami-convite-pet" data-ami-mini="<?= App::e(json_encode(['especie' => 'cachorro', 'cor' => 0, 'roupa' => ['cabeca' => ['festa', 1], 'corpo' => ['camiseta', 4]]])) ?>"></span>
+            <span><b>Escolha o seu amiguinho!</b><span>Dê um nome, vista, dê comidinha e banho.</span><span class="botao botao-verde">🐾 Quero o meu!</span></span>
+        <?php endif; ?>
+    </a>
 
     <h2 class="sub-secao centro">Do que vamos brincar?</h2>
     <div class="grade-jogos">
@@ -60,7 +70,7 @@ $maxEstrelas = (count(App::conteudo('quizzes')) + count(App::conteudo('desenhos'
             <summary>Para adultos: apagar este cantinho</summary>
             <form method="post" action="/cantinho/apagar">
                 <?= Sessao::campoCsrf() ?>
-                <p>Apaga o apelido e todas as estrelas. Para confirmar, digite <b>APAGAR</b>.</p>
+                <p>Apaga o apelido, o amiguinho e todas as estrelas. Para confirmar, digite <b>APAGAR</b>.</p>
                 <input name="confirmar" autocomplete="off" pattern="APAGAR" required aria-label="Digite APAGAR para confirmar">
                 <button class="botao botao-vermelho" type="submit">Apagar meu cantinho</button>
             </form>

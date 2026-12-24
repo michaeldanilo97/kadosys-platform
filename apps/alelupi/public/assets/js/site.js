@@ -9,21 +9,35 @@
     /** Som desligado na caixa magica (escolha guardada no aparelho). */
     function mudo() { try { return localStorage.getItem('alelupi:som') === '0'; } catch (e) { return false; } }
 
-    /* ---------- Voz (le em voz alta para quem ainda nao le) ---------- */
-    var vozPt = null;
-    function acharVoz() {
-        if (!('speechSynthesis' in window)) { return; }
-        var vozes = window.speechSynthesis.getVoices();
-        vozPt = vozes.filter(function (v) { return /pt[-_]BR/i.test(v.lang); })[0] || vozes.filter(function (v) { return /^pt/i.test(v.lang); })[0] || null;
+    /* ---------- Voz ----------
+       So toca falas gravadas (assets/voz, lista em lista.js). Frase sem gravacao fica em silencio:
+       nada de voz robotica do aparelho. Cada fala e achada pelo resumo (hash) do texto. */
+    var VOZ = window.AlelupiVoz || { v: '', k: '' }, tocador = null, fila = [], naFila = false;
+    function chaveVoz(t) {
+        var c = unescape(encodeURIComponent(t.normalize('NFC').toLowerCase().replace(/[^a-z0-9\u00e0-\u00ff]+/g, ' ').trim())), h = 0x811c9dc5;
+        for (var i = 0; i < c.length; i++) { h ^= c.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+        return ('0000000' + (h >>> 0).toString(16)).slice(-8);
     }
-    if ('speechSynthesis' in window) { acharVoz(); window.speechSynthesis.onvoiceschanged = acharVoz; }
+    function temVoz(t) { var c = chaveVoz(t); return VOZ.k.indexOf(c) > -1 ? c : null; }
+    function proximaFala() {
+        var c = fila.shift();
+        if (!c) { naFila = false; return; }
+        naFila = true; tocador.src = '/assets/voz/' + c + '.mp3?v=' + VOZ.v;
+        var r = tocador.play(); if (r && r.catch) { r.catch(function () { /* o navegador so toca depois de um toque na tela */ }); }
+    }
+    function calar() { fila = []; naFila = false; if (tocador) { tocador.pause(); } }
     function falar(texto) {
-        if (!('speechSynthesis' in window) || !texto || mudo()) { return; }
-        window.speechSynthesis.cancel();
-        var u = new SpeechSynthesisUtterance(texto);
-        u.lang = 'pt-BR'; u.rate = 0.95; u.pitch = 1.25;
-        if (vozPt) { u.voice = vozPt; }
-        window.speechSynthesis.speak(u);
+        if (!texto || mudo()) { return; }
+        var partes = [];
+        [].concat(texto).forEach(function (t) {
+            var c = temVoz(t);
+            if (c) { partes.push(c); return; }
+            (String(t).match(/[^.!?:]+[.!?:]*/g) || []).forEach(function (f) { var q = temVoz(f); if (q) { partes.push(q); } });
+        });
+        calar();
+        if (!partes.length) { if (window.AlelupiSemVoz) { window.AlelupiSemVoz.push(texto); } return; }
+        if (!tocador) { tocador = new Audio(); tocador.addEventListener('ended', proximaFala); tocador.addEventListener('error', function () { if (naFila) { proximaFala(); } }); }
+        fila = partes; proximaFala();
     }
 
     /* ---------- Sons curtinhos (sem arquivos) ---------- */
@@ -182,12 +196,13 @@
             capa.hidden = true; fim.hidden = true; jogo.hidden = false;
             pergunta();
         }
+        var ordem = [];
         function pergunta() {
             var p = dados.perguntas[atual];
             bolinhas.forEach(function (s, i) { s.classList.toggle('agora', i === atual); });
             texto.textContent = p.p; ref.textContent = ''; proxima.hidden = true;
             opcoes.innerHTML = '';
-            var ordem = embaralhar(p.opcoes.map(function (o, i) { return i; }));
+            ordem = embaralhar(p.opcoes.map(function (o, i) { return i; }));
             ordem.forEach(function (i) {
                 var o = p.opcoes[i], b = document.createElement('button');
                 b.type = 'button'; b.className = 'opcao';
@@ -197,7 +212,7 @@
                 opcoes.appendChild(b);
             });
             var pq = $('.quiz-pergunta', quiz); pq.style.animation = 'none'; void pq.offsetWidth; pq.style.animation = '';
-            falar(p.p + ' ' + p.opcoes.map(function (o) { return o[0]; }).join('? ') + '?');
+            falar([p.p].concat(ordem.map(function (i) { return p.opcoes[i][0]; })));
         }
         function responder(botao, certo, p) {
             $$('.opcao', opcoes).forEach(function (b) { b.disabled = true; });
@@ -209,7 +224,7 @@
                 som('errado');
                 var certa = p.opcoes[p.certa][0];
                 $$('.opcao', opcoes).forEach(function (b) { if (b.lastChild.textContent === certa) { b.classList.add('certa'); } });
-                falar('Quase! A resposta é: ' + certa);
+                falar(['Quase! A resposta é:', certa]);
             }
             ref.textContent = '📖 ' + p.ref;
             proxima.hidden = false; proxima.focus();
@@ -230,7 +245,7 @@
         $('[data-quiz-denovo]', quiz).addEventListener('click', comecar);
         $('[data-quiz-ouvir]', quiz).addEventListener('click', function () {
             var p = dados.perguntas[atual];
-            falar(p.p + ' ' + p.opcoes.map(function (o) { return o[0]; }).join('? ') + '?');
+            falar([p.p].concat(ordem.map(function (i) { return p.opcoes[i][0]; })));
         });
         proxima.addEventListener('click', function () {
             atual++;
@@ -432,7 +447,7 @@
     }
 
     /* ---------- Usado pela caixa magica (magia.js) e pelas brincadeiras (brincar.js) ---------- */
-    window.Alelupi = { falar: falar, som: som, confete: confete, guardar: guardar, estrelasHtml: estrelasHtml, embaralhar: embaralhar, contexto: contexto, mudo: mudo, calmo: calmo };
+    window.Alelupi = { falar: falar, calar: calar, som: som, confete: confete, guardar: guardar, estrelasHtml: estrelasHtml, embaralhar: embaralhar, contexto: contexto, mudo: mudo, calmo: calmo };
 
     /* ---------- Confirmacao (painel) ---------- */
     $$('form[data-confirmar]').forEach(function (f) {

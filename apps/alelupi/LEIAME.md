@@ -70,6 +70,20 @@ vogais, estátua, repete comigo e estoura balão. Ficam em `brincadeiras` no `co
 as maiores ficam em `oficina.js`. Cartões e cenas são feitos no aparelho e nada é enviado. Quem está
 no cantinho guarda até 3 estrelas em cada uma.
 
+## Meu amiguinho (`/cantinho/amiguinho`)
+
+Cada criança escolhe um bichinho, dá nome e cuida dele: comida, banho, dentes, sono, brincar
+e roupas. Fica na tabela `amiguinhos` (criada sozinha no SQLite). As vontades caem devagar e
+nunca zeram: ele sente saudade, mas não adoece nem some. Lista de bichos e roupas em
+`amiguinho` no `conteudo.php`; o desenho de cada um em `public/assets/js/amiguinho-arte.js`.
+
+## Vozes (`public/assets/voz`)
+
+O site só toca falas gravadas (MP3), nunca a voz do aparelho. O nome do arquivo é o resumo
+FNV-1a do texto em minúsculas, sem pontuação, e `lista.js` tem todos eles. **Frase nova fica
+muda até ser gravada**; o teste avisa quais faltam no conteúdo. Voz gerada com o modelo
+Supertonic (Supertone).
+
 ## Mapa (`/mapa`)
 
 Uma parada por vídeo de `videos`, com o desenho de `icones`. Vídeo novo no `conteudo.php`
