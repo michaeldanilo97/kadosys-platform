@@ -7,7 +7,7 @@ use Alelupi\Youtube;
 $nome = App::config('nome');
 $tituloPagina = ($titulo ?? null) ? $titulo . ' · ' . $nome : $nome . ' · ' . App::config('frase');
 $desc = $nome . ': ' . App::config('frase') . '. Histórias da Bíblia, na ordem, com música e animação para crianças. ' . App::config('slogan') . '.';
-$menu = ['inicio' => ['/', 'Início', '🏠'], 'videos' => ['/videos', 'Vídeos', '🎬'], 'brincar' => ['/brincar', 'Brincar', '🎈'], 'turma' => ['/turma', 'Turma', '🦁'], 'pais' => ['/pais', 'Pais', '💜'], 'contato' => ['/contato', 'Contato', '✉️']];
+$menu = ['inicio' => ['/', 'Início', '🏠'], 'videos' => ['/videos', 'Vídeos', '🎬'], 'mapa' => ['/mapa', 'Mapa', '🗺️'], 'brincar' => ['/brincar', 'Brincar', '🎈'], 'turma' => ['/turma', 'Turma', '🦁'], 'pais' => ['/pais', 'Pais', '💜'], 'contato' => ['/contato', 'Contato', '✉️']];
 $pagina ??= '';
 $tesouros = array_keys($menu);
 $ehPainel = str_starts_with((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/admin');
@@ -35,7 +35,8 @@ $enfeites = [['⭐', 6, 12, 0], ['🎵', 88, 18, 2], ['❤️', 14, 62, 4], ['�
 <script src="<?= App::asset('assets/js/tema.js') ?>"></script>
 <script src="<?= App::asset('assets/js/site.js') ?>" defer></script>
 <?php if (!$ehPainel): ?><script src="<?= App::asset('assets/js/magia.js') ?>" defer></script><?php endif; ?>
-<?php if (!empty($chave) && $pagina === 'brincar'): ?><script src="<?= App::asset('assets/js/brincar.js') ?>" defer></script><?php endif; ?>
+<?php if (!empty($chave) && $pagina === 'brincar'): ?><script src="<?= App::asset('assets/js/oficina.js') ?>" defer></script>
+<script src="<?= App::asset('assets/js/brincar.js') ?>" defer></script><?php endif; ?>
 </head>
 <body class="pg-<?= App::e($pagina ?: 'outra') ?>" data-logado="<?= !empty($perfilAtual) ? '1' : '0' ?>">
 <div class="ceu" aria-hidden="true">
@@ -86,6 +87,7 @@ $enfeites = [['⭐', 6, 12, 0], ['🎵', 88, 18, 2], ['❤️', 14, 62, 4], ['�
         </div>
         <nav aria-label="Rodapé">
             <a href="/videos">Vídeos</a>
+            <a href="/mapa">Mapa das histórias</a>
             <a href="/brincar">Brincar</a>
             <a href="/turma">A Turma</a>
             <a href="/pais">Pais e igrejas</a>

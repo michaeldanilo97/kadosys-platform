@@ -64,10 +64,16 @@ return [
 
 ## Brincadeiras abertas (`/brincar`)
 
-Sete brincadeiras sem precisar entrar: banda, bolo de aniversário, ovelhas, detetive das
+Dez brincadeiras sem precisar entrar: corrida, cartão, estúdio de adesivos, banda, bolo de aniversário, ovelhas, detetive das
 vogais, estátua, repete comigo e estoura balão. Ficam em `brincadeiras` no `conteudo.php`
-(nome, cor, dica) e em `public/assets/js/brincar.js` (o jogo, `JOGOS.<chave>`). Quem está
+(nome, cor, dica) e em `public/assets/js/brincar.js` (o jogo, `JOGOS.<chave>`);
+as maiores ficam em `oficina.js`. Cartões e cenas são feitos no aparelho e nada é enviado. Quem está
 no cantinho guarda até 3 estrelas em cada uma.
+
+## Mapa (`/mapa`)
+
+Uma parada por vídeo de `videos`, com o desenho de `icones`. Vídeo novo no `conteudo.php`
+precisa de um ícone com o mesmo número. As histórias assistidas ficam só no aparelho.
 
 ## Caixa mágica (botão do Alelupi no canto)
 

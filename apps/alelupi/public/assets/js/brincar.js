@@ -20,6 +20,13 @@
     function sorte(a, b) { return a + Math.random() * (b - a); }
     function semMexer(e, nome) { e.setAttribute('aria-label', nome); return e; }
 
+    /** Responde na hora do toque e tambem ao clique do teclado e do leitor de tela (sem contar duas vezes). */
+    function aoApertar(b, faz) {
+        var ultimo = -1e9;
+        b.addEventListener('pointerdown', function (ev) { ev.preventDefault(); ultimo = Date.now(); faz(); });
+        b.addEventListener('click', function () { if (Date.now() - ultimo > 700) { faz(); } });
+    }
+
     /* ---------- Som dos instrumentos (feito na hora, sem arquivos) ---------- */
     function nota(freq, quando, dur, tipo, vol) {
         if (A.mudo()) { return; }
@@ -46,7 +53,7 @@
             }
             if (!ruido) { ruido = c.createBuffer(1, c.sampleRate, c.sampleRate); var d = ruido.getChannelData(0); for (var i = 0; i < d.length; i++) { d[i] = Math.random() * 2 - 1; } }
             var s = c.createBufferSource(), f = c.createBiquadFilter(), dur = { caixa: 0.16, prato: 0.7, palma: 0.12, chocalho: 0.07 }[qual] || 0.1;
-            s.buffer = ruido; f.type = qual === 'prato' || qual === 'chocalho' ? 'highpass' : 'bandpass'; f.frequency.value = { caixa: 1800, prato: 6500, palma: 1200, chocalho: 7500 }[qual]; 
+            s.buffer = ruido; f.type = qual === 'prato' || qual === 'chocalho' ? 'highpass' : 'bandpass'; f.frequency.value = { caixa: 1800, prato: 6500, palma: 1200, chocalho: 7500 }[qual];
             g.gain.setValueAtTime(v * 0.7, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
             s.connect(f); f.connect(g); g.connect(c.destination); s.start(t, Math.random() * 0.2, dur + 0.05);
         } catch (e) { /* sem som */ }
@@ -92,16 +99,14 @@
             var b = semMexer(cria('button', 'tecla'), 'Nota ' + NOMES[i] + (i === 7 ? ' agudo' : ''));
             b.style.setProperty('--c', CORES[i]); b.style.setProperty('--h', (100 - i * 6) + '%');
             por(b, cria('b', '', String(i + 1)), cria('span', '', NOMES[i]));
-            b.addEventListener('pointerdown', function (ev) { ev.preventDefault(); toca(i); });
-            b.addEventListener('keydown', function (ev) { if (!ev.repeat && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); toca(i); } });
+            aoApertar(b, function () { toca(i); });
             mesa.appendChild(b); teclas.push(b);
         });
         var bat = cria('div', 'banda-bateria');
         [['bumbo', '🥁', 'Bumbo'], ['caixa', '🪘', 'Caixa'], ['prato', '🥏', 'Prato'], ['palma', '👏', 'Palma'], ['chocalho', '🪇', 'Chocalho']].forEach(function (x) {
             var b = cria('button', 'bateria'); por(b, cria('span', '', x[1]), cria('b', '', x[2]));
             var t = function () { bate(x[0]); pula(b); grava('b', x[0]); };
-            b.addEventListener('pointerdown', function (ev) { ev.preventDefault(); t(); });
-            b.addEventListener('keydown', function (ev) { if (!ev.repeat && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); t(); } });
+            aoApertar(b, t);
             bat.appendChild(b);
         });
         function pula(b) { b.classList.remove('tocou'); void b.offsetWidth; b.classList.add('tocou'); }
@@ -269,8 +274,7 @@
                 vidas--; coracoes.textContent = '❤️'.repeat(Math.max(0, vidas)) + '🤍'.repeat(3 - Math.max(0, vidas)); A.som('errado'); recado(dica, 'Ops, você mexeu!');
                 if (vidas <= 0) { acaba('Quase!', 'A estátua mexeu! Espere a música voltar para dançar.'); }
             }
-            botao.addEventListener('pointerdown', function (ev) { ev.preventDefault(); danca(); });
-            botao.addEventListener('keydown', function (ev) { if (!ev.repeat && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); danca(); } });
+            aoApertar(botao, danca);
             comeca();
         });
     };
@@ -291,7 +295,7 @@
                 pos++;
                 if (pos === seq.length) { vez = false; if (seq.length >= 10) { setTimeout(function () { terminar(3, 'Incrível!', 'Você repetiu 10 sons seguidos!'); }, 700); return; } recado(dica, 'Isso!'); setTimeout(mais, 900); }
             }
-            por(palco, dica, grade); seq = [Math.floor(Math.random() * 4)]; mais();
+            por(palco, dica, grade); mais();
         });
     };
 
@@ -307,8 +311,8 @@
                 if (!ativo || !ceu.isConnected) { return; }
                 var k = Math.random() < 0.45 ? alvo : Math.floor(Math.random() * 5), b = semMexer(cria('button', 'balao'), 'Balão ' + C[k][0].replace(/is$/, 'l').replace(/s$/, ''));
                 b.style.setProperty('--c', C[k][1]); b.style.left = sorte(2, 84) + '%'; b.style.animationDuration = sorte(5.5, 8) + 's';
-                b.addEventListener('pointerdown', function (ev) {
-                    ev.preventDefault(); if (!ativo || b.classList.contains('pum')) { return; }
+                aoApertar(b, function () {
+                    if (!ativo || b.classList.contains('pum')) { return; }
                     if (k === alvo) { certos++; bate('caixa', 0, 0.5); nota(440 + certos * 30, 0, 0.2, 'xilofone', 0.2); b.classList.add('pum'); setTimeout(function () { b.remove(); }, 260); }
                     else { erros++; A.som('errado'); b.classList.add('nao'); setTimeout(function () { b.classList.remove('nao'); }, 400); }
                     if (certos >= META) { ativo = false; clearTimeout(timer); setTimeout(function () { terminar(erros <= 2 ? 3 : (erros <= 6 ? 2 : 1), 'Pum! Pum! Pum!', 'Você estourou ' + META + ' balões das cores certas!'); }, 500); return; }
@@ -320,6 +324,10 @@
             troca(); solta();
         });
     };
+
+    /* ---------- Brincadeiras maiores (oficina.js) ---------- */
+    var EX = window.AlelupiExtras || {}, kit = { A: A, palco: palco, amigos: amigos, cria: cria, por: por, semMexer: semMexer, nota: nota, bate: bate, terminar: terminar, dezembro: new Date().getMonth() === 11 && new Date().getDate() <= 26 };
+    Object.keys(EX).forEach(function (k) { JOGOS[k] = function () { EX[k](kit); }; });
 
     recomecar = JOGOS[chave];
     if (recomecar) { recomecar(); }

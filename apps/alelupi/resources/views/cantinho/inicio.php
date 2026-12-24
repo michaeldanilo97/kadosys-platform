@@ -23,6 +23,10 @@ $maxEstrelas = (count(App::conteudo('quizzes')) + count(App::conteudo('desenhos'
 
     <h2 class="sub-secao centro">Do que vamos brincar?</h2>
     <div class="grade-jogos">
+        <a class="jogo" href="/mapa" style="--cor:#19BFBF">
+            <span class="jogo-emoji" aria-hidden="true">🗺️</span>
+            <span class="jogo-nome">Mapa das histórias</span>
+        </a>
         <?php foreach (App::conteudo('jogos') as $k => $j): ?>
             <?php if ($j['pronto']): ?>
                 <a class="jogo" href="<?= App::e($j['url']) ?>" style="--cor:<?= $j['cor'] ?>">

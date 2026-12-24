@@ -35,6 +35,7 @@ $ponteiros = ['varinha' => 'Varinha', 'estrela' => 'Estrela', 'ari' => 'Ari', 'l
             <button type="button" class="magia-op" data-efeitos aria-pressed="true"><span aria-hidden="true">✨</span> Efeitos</button>
         </div>
         <p class="magia-tesouro"><span aria-hidden="true">⭐</span> Estrelas escondidas: <b data-tesouro-conta>0</b> de <?= (int) $total ?><small data-tesouro-dica>Tem uma em cada página. Ache todas e ganhe a varinha dourada e o fundo arco-íris!</small></p>
+        <button type="button" class="botao botao-largo botao-azul magia-instalar" data-instalar hidden><span aria-hidden="true">📲</span> Colocar o Alelupi na tela</button>
         <button type="button" class="botao botao-largo botao-rosa" data-festa><span aria-hidden="true">🎉</span> Fazer uma festa!</button>
     </div>
 </div>

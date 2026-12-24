@@ -22,6 +22,7 @@ final class Site
             'GET /videos' => 'videos',
             'GET /turma' => 'turma',
             'GET /brincar' => 'brincar',
+            'GET /mapa' => 'mapa',
             'GET /pais' => 'pais',
             'GET /privacidade' => 'privacidade',
             'GET /entrar' => 'entrarForm',
@@ -86,6 +87,21 @@ final class Site
     private function turma(): void
     {
         $this->render('turma', ['titulo' => 'A Turma do Alelupi', 'pagina' => 'turma']);
+    }
+
+    /** Mapa com uma parada para cada historia. */
+    private function mapa(): void
+    {
+        $ids = [];
+
+        foreach (Youtube::videos()['videos'] as $v) {
+            if ($v['numero'] !== null && $v['id'] !== null) {
+                $ids[$v['numero']] ??= ['id' => $v['id'], 'titulo' => $v['titulo']];
+            }
+        }
+
+        $p = $this->perfil();
+        $this->render('mapa', ['titulo' => 'O caminho das histórias', 'pagina' => 'mapa', 'ids' => $ids, 'conquistas' => $p !== null ? Perfil::conquistas($p['id']) : []]);
     }
 
     /** Brincadeiras abertas, sem precisar entrar. */

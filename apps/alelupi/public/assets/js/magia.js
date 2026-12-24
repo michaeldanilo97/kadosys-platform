@@ -285,6 +285,52 @@
         });
     }
 
+    /* ---------- Historias ja assistidas e mapa ---------- */
+    var vistos = (ler('vistos') || '').split(',').filter(Boolean);
+    document.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-numero]');
+        if (!b || !(b.hasAttribute('data-video') || b.hasAttribute('data-ver'))) { return; }
+        var n = b.getAttribute('data-numero');
+        if (vistos.indexOf(n) < 0) { vistos.push(n); gravar('vistos', vistos.join(',')); }
+        pintarMapa();
+    });
+    var mapa = $('[data-mapa]'), ficha = $('[data-mapa-ficha]');
+    function pintarMapa() {
+        if (!mapa) { return; }
+        var P = $$('[data-parada]', mapa), prox = null;
+        P.forEach(function (p) {
+            var feito = vistos.indexOf(p.getAttribute('data-parada')) > -1 || parseInt(p.getAttribute('data-estrelas'), 10) > 0;
+            p.classList.toggle('feita', feito);
+            if (!feito && !prox) { prox = p; }
+        });
+        $('[data-mapa-conta]').textContent = P.filter(function (p) { return p.classList.contains('feita'); }).length;
+        var eu = $('[data-mapa-eu]', mapa), alvo = prox || $('[data-mapa-final]', mapa);
+        eu.style.left = alvo.style.left; eu.style.top = alvo.style.top; eu.hidden = false;
+        return prox;
+    }
+    if (mapa) {
+        var primeira = pintarMapa();
+        $$('[data-parada]', mapa).forEach(function (p) {
+            p.addEventListener('click', function () {
+                var d = JSON.parse(p.getAttribute('data-info'));
+                $('[data-f-img]', ficha).src = d.img; $('[data-f-nome]', ficha).textContent = d.nome; $('[data-f-musica]', ficha).textContent = 'Música: ' + d.musica; $('[data-f-biblia]', ficha).textContent = '📖 ' + d.biblia;
+                var q = $('[data-f-quiz]', ficha), v = $('[data-f-video]', ficha), l = $('[data-f-link]', ficha);
+                q.hidden = !d.quiz; q.href = d.quiz || '#';
+                v.hidden = !d.video; l.hidden = !!d.video; l.href = d.busca;
+                [v, l].forEach(function (b) { b.setAttribute('data-numero', d.n); });
+                if (d.video) { v.setAttribute('data-video', d.video); v.setAttribute('data-titulo', d.titulo); } else { v.removeAttribute('data-video'); }
+                A.som('clique'); A.falar(d.nome); ficha.showModal();
+            });
+        });
+        ficha.addEventListener('click', function (ev) { if (ev.target === ficha || ev.target.closest('[data-f-fechar], [data-f-video], [data-f-link]')) { ficha.close(); } });
+        $('[data-mapa-ir]').addEventListener('click', function () { $('[data-mapa-eu]', mapa).scrollIntoView({ behavior: A.calmo ? 'auto' : 'smooth', block: 'center' }); if (primeira) { A.som('certo'); } });
+    }
+
+    /* ---------- Colocar na tela do celular ---------- */
+    var convite = null, instalar = $('[data-instalar]');
+    window.addEventListener('beforeinstallprompt', function (ev) { ev.preventDefault(); convite = ev; instalar.hidden = false; });
+    instalar.addEventListener('click', function () { if (convite) { convite.prompt(); convite = null; instalar.hidden = true; } });
+
     /* ---------- Recadinho: ouvir e mandar ---------- */
     $$('[data-falar]').forEach(function (b) { b.addEventListener('click', function () { A.falar(b.getAttribute('data-falar')); }); });
     $$('[data-compartilhar]').forEach(function (b) {

@@ -48,6 +48,13 @@ $shorts = array_slice($yt['shorts'], 0, 4);
 </section>
 
 <section class="secao">
+    <a class="mapa-convite" href="/mapa">
+        <span class="mapa-convite-texto"><b>O caminho das histórias</b><span>Siga a trilha: são <?= count(App::conteudo('videos')) ?> paradas, da Criação ao Superpoder!</span><span class="botao botao-verde">🗺️ Abrir o mapa</span></span>
+        <span class="mapa-convite-trilha" aria-hidden="true"><?php foreach ([1, 4, 9, 14, 15] as $n): ?><img src="/assets/img/videos/video-<?= $n ?>.webp" alt="" loading="lazy" width="120" height="120"><?php endforeach; ?></span>
+    </a>
+</section>
+
+<section class="secao">
     <div class="secao-topo">
         <h2 class="titulo-secao"><?= App::arcoiris('Brinque agora!') ?></h2>
         <a class="botao botao-verde" href="/brincar">Ver todas</a>

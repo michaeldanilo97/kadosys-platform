@@ -198,6 +198,9 @@ return [
         'ovelha' => ['nome' => 'Ovelhinha no campo', 'video' => null],
     ],
 
+    // Desenho de cada parada no mapa (/mapa).
+    'icones' => [1 => '🌍', 2 => '🍎', 3 => '🐍', 4 => '🚢', 5 => '🗼', 6 => '🧥', 7 => '🧺', 8 => '⭐', 9 => '🌊', 10 => '👶', 11 => '🎆', 12 => '✋', 13 => '🧱', 14 => '🪨', 15 => '🐳', 16 => '🌙', 17 => '👑', 18 => '🌧️', 19 => '🥁', 20 => '🕵️', 21 => '🐑', 22 => '🦸'],
+
     // Frase do dia: a ideia do versiculo em palavras de crianca (nao e a citacao da Biblia) e a referencia.
     'frases' => [
         ['Deus fez você de um jeito muito especial!', 'Salmo 139:14'],
@@ -235,6 +238,9 @@ return [
 
     // Brincadeiras abertas (/brincar), sem precisar entrar. As estrelas so ficam guardadas para quem entrou no cantinho.
     'brincadeiras' => [
+        'corrida' => ['nome' => 'Corre, turma!', 'emoji' => '🏃', 'cor' => '#1FA8FF', 'dica' => 'Pule as pedras e pegue as letras A, L, E, L, U, P, I!'],
+        'cartao' => ['nome' => 'Fazer cartão', 'emoji' => '💌', 'cor' => '#FF3B5C', 'dica' => 'Faça um cartão com a turma e mande para quem você ama!'],
+        'estudio' => ['nome' => 'Estúdio de adesivos', 'emoji' => '🎨', 'cor' => '#FF8A00', 'dica' => 'Monte a sua cena com a turma e salve a imagem!'],
         'banda' => ['nome' => 'Banda do Alelupi', 'emoji' => '🎹', 'cor' => '#A24BFF', 'dica' => 'Toque as teclas coloridas ou siga as luzinhas para tocar uma música!'],
         'bolo' => ['nome' => 'Bolo de aniversário', 'emoji' => '🎂', 'cor' => '#FF5CC0', 'dica' => 'Escolha quantos anos você faz e assopre as velinhas!'],
         'ovelhas' => ['nome' => 'Cadê as ovelhas?', 'emoji' => '🐑', 'cor' => '#2ECC52', 'dica' => 'Ache as 10 ovelhas. A última está bem escondida!'],

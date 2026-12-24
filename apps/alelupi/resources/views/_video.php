@@ -8,7 +8,7 @@ $cor = ['#FF3B5C', '#FF8A00', '#2ECC52', '#1FA8FF', '#A24BFF', '#FF5CC0'][($v['n
 ?>
 <article class="video<?= $v['short'] ? ' video-short' : '' ?>" style="--cor:<?= $cor ?>" data-nome="<?= App::e(App::normalizar($v['titulo'] . ' ' . ($v['historia'] ?? ''))) ?>">
     <?php if ($v['id']): ?>
-        <button type="button" class="video-capa" data-video="<?= App::e($v['id']) ?>" data-titulo="<?= App::e($v['titulo']) ?>" data-short="<?= $v['short'] ? '1' : '0' ?>">
+        <button type="button" class="video-capa" data-video="<?= App::e($v['id']) ?>" data-titulo="<?= App::e($v['titulo']) ?>" data-short="<?= $v['short'] ? '1' : '0' ?>"<?= $v['numero'] && !$v['short'] ? ' data-numero="' . (int) $v['numero'] . '"' : '' ?>>
     <?php else: ?>
         <a class="video-capa" href="<?= App::e($v['url']) ?>" target="_blank" rel="noopener">
     <?php endif; ?>

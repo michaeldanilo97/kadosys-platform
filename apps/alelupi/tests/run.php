@@ -110,11 +110,12 @@ foreach (['Dança do Peixão! 🐳 Jonas | Abre e Fecha o Bocão | Alelupi' => 1
 }
 
 // ---- Brincadeiras, frases e ponteiros ----
-$js = (string) file_get_contents(App::raiz('public/assets/js/brincar.js'));
+$js = (string) file_get_contents(App::raiz('public/assets/js/brincar.js')) . file_get_contents(App::raiz('public/assets/js/oficina.js'));
 foreach ($c['brincadeiras'] as $k => $b) {
     ok(preg_match('/^[a-z]{1,20}$/', $k) === 1 && $b['nome'] !== '' && $b['dica'] !== '', "brincadeira $k cadastrada");
-    ok(str_contains($js, "JOGOS.$k = function"), "brincadeira $k existe no script");
+    ok(str_contains($js, "JOGOS.$k = function") || str_contains($js, "    E.$k = function"), "brincadeira $k existe no script");
 }
+ok(array_keys($c['icones']) === array_keys($c['videos']), 'cada parada do mapa tem desenho');
 ok(count($c['frases']) >= 31, 'uma frase para cada dia do mes');
 foreach ($c['frases'] as $i => $f) {
     ok(count($f) === 2 && preg_match('/ \d+:\d+(-\d+)?$/', $f[1]) === 1, "frase $i tem referencia");
