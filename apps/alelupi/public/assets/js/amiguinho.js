@@ -126,7 +126,9 @@
         pet.nivel = 1 + Math.floor(Math.sqrt(pet.carinho / 4)); pintaBarras(); guardar();
         if (pet.nivel > antes) { setTimeout(function () { diz(F.nivel, 'Oba! Eu cresci! Nível ' + pet.nivel + '!'); A.som('vitoria'); solta('⭐', 50, 35, 9); pula(); desenha(); }, 1500); }
     }
-    function conquista(k) { try { if (localStorage.getItem('alelupi:ami-' + k)) { return; } localStorage.setItem('alelupi:ami-' + k, '1'); } catch (e) { /* guarda de novo, sem problema */ } A.guardar('amiguinho', k, 3); }
+    /* Uma vez por visita: o servidor guarda por crianca e aceita repetido (o aparelho pode ser dividido entre irmaos). */
+    var ganhas = {};
+    function conquista(k) { if (!ganhas[k]) { ganhas[k] = true; A.guardar('amiguinho', k, 3); } }
 
     /* ---------- Carinho ---------- */
     function carinho() {
@@ -208,6 +210,7 @@
 
     /* ---------- Roupas ---------- */
     function guardaRoupa() {
+        var total = document.querySelector('[data-total-estrelas]'); if (total) { estrelas = parseInt(total.textContent, 10) || estrelas; }
         var caixa = cria('div', 'ami-caixa'), abas = cria('div', 'ami-lugares'), grade = cria('div', 'ami-roupas');
         Object.keys(LUGARES).forEach(function (k) { var b = cria('button', 'ficha' + (k === lugar ? ' ligada' : ''), LUGARES[k]); b.setAttribute('aria-pressed', k === lugar ? 'true' : 'false'); b.addEventListener('click', function () { lugar = k; A.som('clique'); bandejas(); }); abas.appendChild(b); });
         var atual = pet.roupa[lugar], tom = atual ? atual[1] : 0;
