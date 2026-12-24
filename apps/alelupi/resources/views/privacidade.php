@@ -13,6 +13,7 @@ use Alelupi\App;
             <li>Na área das crianças: só o <b>apelido</b>, o <b>personagem escolhido</b>, a <b>senha de figurinhas</b> (guardada de forma cifrada) e as <b>estrelas</b> ganhas nos jogos.</li>
             <li>Não pedimos nome completo, e-mail, telefone, endereço, idade, foto nem localização.</li>
             <li>Um cookie de sessão mantém a criança conectada enquanto joga. Não usamos cookies de propaganda nem rastreadores.</li>
+            <li>O fundo, o ponteiro do mouse, o som e as estrelas escondidas que a criança escolhe ou acha ficam só no próprio aparelho. As histórias já assistidas e o desenho do Estúdio também. Os nomes digitados no Bolo de aniversário e no cartão não são enviados nem guardados.</li>
         </ul>
         <h2>Contato de adultos</h2>
         <p>Na página Contato e parcerias, pedimos nome, e-mail e, se quiser, empresa e telefone. Esses dados servem só para responder a mensagem e podem ser apagados a qualquer momento: basta pedir pelo mesmo canal.</p>

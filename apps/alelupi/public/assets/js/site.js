@@ -6,6 +6,9 @@
     var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
     var calmo = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    /** Som desligado na caixa magica (escolha guardada no aparelho). */
+    function mudo() { try { return localStorage.getItem('alelupi:som') === '0'; } catch (e) { return false; } }
+
     /* ---------- Voz (le em voz alta para quem ainda nao le) ---------- */
     var vozPt = null;
     function acharVoz() {
@@ -15,7 +18,7 @@
     }
     if ('speechSynthesis' in window) { acharVoz(); window.speechSynthesis.onvoiceschanged = acharVoz; }
     function falar(texto) {
-        if (!('speechSynthesis' in window) || !texto) { return; }
+        if (!('speechSynthesis' in window) || !texto || mudo()) { return; }
         window.speechSynthesis.cancel();
         var u = new SpeechSynthesisUtterance(texto);
         u.lang = 'pt-BR'; u.rate = 0.95; u.pitch = 1.25;
@@ -25,9 +28,15 @@
 
     /* ---------- Sons curtinhos (sem arquivos) ---------- */
     var audio = null;
+    function contexto() {
+        audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+        if (audio.state === 'suspended') { audio.resume(); }
+        return audio;
+    }
     function som(tipo) {
+        if (mudo()) { return; }
         try {
-            audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+            contexto();
             var notas = { certo: [523, 659, 784, 1047], errado: [330, 262], clique: [880], vitoria: [523, 587, 659, 784, 880, 1047] }[tipo] || [660];
             notas.forEach(function (f, i) {
                 var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.1;
@@ -136,6 +145,7 @@
 
     /* ---------- Guardar resultado ---------- */
     function guardar(jogo, chave, estrelas) {
+        if (document.body.getAttribute('data-logado') !== '1') { return Promise.resolve(); }
         var csrf = $('#csrf');
         var corpo = new URLSearchParams({ jogo: jogo, chave: chave, estrelas: String(estrelas), _csrf: csrf ? csrf.value : '' });
         return fetch('/cantinho/resultado', { method: 'POST', body: corpo, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
@@ -420,6 +430,9 @@
         });
         $('[data-quebra-denovo]', qb).addEventListener('click', function () { fimQ.hidden = true; escolhaQ.hidden = false; });
     }
+
+    /* ---------- Usado pela caixa magica (magia.js) e pelas brincadeiras (brincar.js) ---------- */
+    window.Alelupi = { falar: falar, som: som, confete: confete, guardar: guardar, estrelasHtml: estrelasHtml, embaralhar: embaralhar, contexto: contexto, mudo: mudo, calmo: calmo };
 
     /* ---------- Confirmacao (painel) ---------- */
     $$('form[data-confirmar]').forEach(function (f) {

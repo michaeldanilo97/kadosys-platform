@@ -7,8 +7,10 @@ use Alelupi\Youtube;
 $nome = App::config('nome');
 $tituloPagina = ($titulo ?? null) ? $titulo . ' · ' . $nome : $nome . ' · ' . App::config('frase');
 $desc = $nome . ': ' . App::config('frase') . '. Histórias da Bíblia, na ordem, com música e animação para crianças. ' . App::config('slogan') . '.';
-$menu = ['inicio' => ['/', 'Início', '🏠'], 'videos' => ['/videos', 'Vídeos', '🎬'], 'turma' => ['/turma', 'Turma', '🦁'], 'pais' => ['/pais', 'Pais e igrejas', '💜'], 'contato' => ['/contato', 'Contato', '✉️']];
+$menu = ['inicio' => ['/', 'Início', '🏠'], 'videos' => ['/videos', 'Vídeos', '🎬'], 'mapa' => ['/mapa', 'Mapa', '🗺️'], 'brincar' => ['/brincar', 'Brincar', '🎈'], 'turma' => ['/turma', 'Turma', '🦁'], 'pais' => ['/pais', 'Pais', '💜'], 'contato' => ['/contato', 'Contato', '✉️']];
 $pagina ??= '';
+$tesouros = array_keys($menu);
+$ehPainel = str_starts_with((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/admin');
 $enfeites = [['⭐', 6, 12, 0], ['🎵', 88, 18, 2], ['❤️', 14, 62, 4], ['✨', 80, 70, 1], ['🎶', 46, 8, 3], ['⭐', 94, 44, 5], ['💜', 4, 88, 2.5], ['🌟', 64, 90, 1.5]];
 ?>
 <!DOCTYPE html>
@@ -29,9 +31,14 @@ $enfeites = [['⭐', 6, 12, 0], ['🎵', 88, 18, 2], ['❤️', 14, 62, 4], ['�
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preload" href="/assets/fonts/baloo2-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= App::asset('assets/css/site.css') ?>">
+<link rel="stylesheet" href="<?= App::asset('assets/css/magia.css') ?>">
+<script src="<?= App::asset('assets/js/tema.js') ?>"></script>
 <script src="<?= App::asset('assets/js/site.js') ?>" defer></script>
+<?php if (!$ehPainel): ?><script src="<?= App::asset('assets/js/magia.js') ?>" defer></script><?php endif; ?>
+<?php if (!empty($chave) && $pagina === 'brincar'): ?><script src="<?= App::asset('assets/js/oficina.js') ?>" defer></script>
+<script src="<?= App::asset('assets/js/brincar.js') ?>" defer></script><?php endif; ?>
 </head>
-<body class="pg-<?= App::e($pagina ?: 'outra') ?>">
+<body class="pg-<?= App::e($pagina ?: 'outra') ?>" data-logado="<?= !empty($perfilAtual) ? '1' : '0' ?>">
 <div class="ceu" aria-hidden="true">
     <div class="raios"></div>
     <?php foreach ($enfeites as [$e, $x, $y, $d]): ?>
@@ -42,6 +49,7 @@ $enfeites = [['⭐', 6, 12, 0], ['🎵', 88, 18, 2], ['❤️', 14, 62, 4], ['�
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
 <header class="topo">
+    <div class="topo-progresso" data-progresso aria-hidden="true"></div>
     <a class="topo-logo" href="/" aria-label="<?= App::e($nome) ?> - início">
         <img src="/assets/img/logo/logo-horizontal.webp" alt="<?= App::e($nome) ?>" width="700" height="215">
     </a>
@@ -63,6 +71,9 @@ $enfeites = [['⭐', 6, 12, 0], ['🎵', 88, 18, 2], ['❤️', 14, 62, 4], ['�
 
 <main id="conteudo">
 <?= $conteudo ?>
+<?php if (!$ehPainel && in_array($pagina, $tesouros, true)): ?>
+    <button type="button" class="tesouro tesouro-<?= App::e($pagina) ?>" data-tesouro="<?= App::e($pagina) ?>" aria-label="Estrela escondida"><span aria-hidden="true">⭐</span></button>
+<?php endif; ?>
 </main>
 
 <footer class="rodape">
@@ -76,6 +87,8 @@ $enfeites = [['⭐', 6, 12, 0], ['🎵', 88, 18, 2], ['❤️', 14, 62, 4], ['�
         </div>
         <nav aria-label="Rodapé">
             <a href="/videos">Vídeos</a>
+            <a href="/mapa">Mapa das histórias</a>
+            <a href="/brincar">Brincar</a>
             <a href="/turma">A Turma</a>
             <a href="/pais">Pais e igrejas</a>
             <a href="/contato">Contato e parcerias</a>
@@ -92,6 +105,7 @@ $enfeites = [['⭐', 6, 12, 0], ['🎵', 88, 18, 2], ['❤️', 14, 62, 4], ['�
         <p class="player-titulo" data-player-titulo></p>
     </div>
 </dialog>
+<?php if (!$ehPainel): ?><?= \Alelupi\View::parcial('_magia', ['total' => count($tesouros)]) ?><?php endif; ?>
 <input type="hidden" id="csrf" value="<?= Sessao::token() ?>">
 </body>
 </html>

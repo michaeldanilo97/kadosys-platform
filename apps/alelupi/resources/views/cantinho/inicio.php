@@ -4,8 +4,8 @@ use Alelupi\App;
 use Alelupi\Sessao;
 
 $amigo = App::conteudo('turma')[$perfil['avatar']] ?? App::conteudo('turma')['alelupi'];
-// 3 estrelas por quiz, desenho e nivel de memoria e quebra-cabeca.
-$maxEstrelas = (count(App::conteudo('quizzes')) + count(App::conteudo('desenhos')) + 4) * 3;
+// 3 estrelas por quiz, desenho, brincadeira e nivel de memoria e quebra-cabeca.
+$maxEstrelas = (count(App::conteudo('quizzes')) + count(App::conteudo('desenhos')) + count(App::conteudo('brincadeiras')) + 4) * 3;
 ?>
 <section class="secao cantinho">
     <?php if ($novo): ?>
@@ -23,6 +23,10 @@ $maxEstrelas = (count(App::conteudo('quizzes')) + count(App::conteudo('desenhos'
 
     <h2 class="sub-secao centro">Do que vamos brincar?</h2>
     <div class="grade-jogos">
+        <a class="jogo" href="/mapa" style="--cor:#19BFBF">
+            <span class="jogo-emoji" aria-hidden="true">🗺️</span>
+            <span class="jogo-nome">Mapa das histórias</span>
+        </a>
         <?php foreach (App::conteudo('jogos') as $k => $j): ?>
             <?php if ($j['pronto']): ?>
                 <a class="jogo" href="<?= App::e($j['url']) ?>" style="--cor:<?= $j['cor'] ?>">
@@ -36,6 +40,13 @@ $maxEstrelas = (count(App::conteudo('quizzes')) + count(App::conteudo('desenhos'
                     <span class="jogo-selo">Em breve!</span>
                 </div>
             <?php endif; ?>
+        <?php endforeach; ?>
+        <?php foreach (App::conteudo('brincadeiras') as $k => $b): ?>
+            <a class="jogo" href="/brincar/<?= $k ?>" style="--cor:<?= $b['cor'] ?>">
+                <span class="jogo-emoji" aria-hidden="true"><?= $b['emoji'] ?></span>
+                <span class="jogo-nome"><?= App::e($b['nome']) ?></span>
+                <?php if (!empty($conquistas['brincar:' . $k])): ?><span class="jogo-selo"><?= str_repeat('⭐', (int) $conquistas['brincar:' . $k]) ?></span><?php endif; ?>
+            </a>
         <?php endforeach; ?>
         <a class="jogo" href="/videos" style="--cor:#A24BFF">
             <span class="jogo-emoji" aria-hidden="true">🎬</span>
