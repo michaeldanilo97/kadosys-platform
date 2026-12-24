@@ -21,6 +21,7 @@ final class Site
             'GET /' => 'inicio',
             'GET /videos' => 'videos',
             'GET /turma' => 'turma',
+            'GET /brincar' => 'brincar',
             'GET /pais' => 'pais',
             'GET /privacidade' => 'privacidade',
             'GET /entrar' => 'entrarForm',
@@ -62,13 +63,19 @@ final class Site
             return;
         }
 
+        if ($metodo === 'GET' && preg_match('~^/brincar/([a-z]{1,20})$~', $caminho, $m)) {
+            $this->brincadeira($m[1]);
+
+            return;
+        }
+
         $this->erro(404, 'Essa página se escondeu! Vamos voltar para o começo?');
     }
 
     private function inicio(): void
     {
         $yt = Youtube::videos();
-        $this->render('inicio', ['titulo' => null, 'yt' => $yt, 'pagina' => 'inicio']);
+        $this->render('inicio', ['titulo' => null, 'yt' => $yt, 'pagina' => 'inicio', 'frase' => Datas::fraseDoDia(), 'proxima' => Datas::proxima()]);
     }
 
     private function videos(): void
@@ -79,6 +86,25 @@ final class Site
     private function turma(): void
     {
         $this->render('turma', ['titulo' => 'A Turma do Alelupi', 'pagina' => 'turma']);
+    }
+
+    /** Brincadeiras abertas, sem precisar entrar. */
+    private function brincar(): void
+    {
+        $this->render('brincar', ['titulo' => 'Brincar', 'pagina' => 'brincar']);
+    }
+
+    private function brincadeira(string $chave): void
+    {
+        $b = App::conteudo('brincadeiras')[$chave] ?? null;
+
+        if ($b === null) {
+            $this->erro(404, 'Essa brincadeira ainda não existe.');
+
+            return;
+        }
+
+        $this->render('brincadeira', ['titulo' => $b['nome'], 'pagina' => 'brincar', 'chave' => $chave, 'b' => $b]);
     }
 
     private function pais(): void
@@ -203,7 +229,8 @@ final class Site
         $chave = (string) ($_POST['chave'] ?? '');
         $valido = ($jogo === 'quiz' && ctype_digit($chave) && isset(App::conteudo('quizzes')[(int) $chave]))
             || (in_array($jogo, ['memoria', 'quebra'], true) && in_array($chave, ['facil', 'dificil'], true))
-            || ($jogo === 'pintar' && isset(App::conteudo('desenhos')[$chave]));
+            || ($jogo === 'pintar' && isset(App::conteudo('desenhos')[$chave]))
+            || ($jogo === 'brincar' && isset(App::conteudo('brincadeiras')[$chave]));
 
         if (!$valido) {
             http_response_code(422);

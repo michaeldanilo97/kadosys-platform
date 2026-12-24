@@ -17,7 +17,7 @@ A pasta `apps/alelupi/storage` precisa poder ser gravada pelo PHP (o padrão do 
 O site lê o feed público oficial do canal (`@CANAL-ALELUPI`, em `config/app.php`) e guarda a
 lista por 60 minutos. Vídeos e Shorts novos aparecem sozinhos; o site liga cada vídeo à
 história pelo nome da música no título. Se o YouTube não responder, mostra a última lista
-ou os 7 vídeos cadastrados em `resources/conteudo.php`.
+ou os vídeos cadastrados em `resources/conteudo.php`.
 
 Para trocar algo só no servidor (contatos, ID do canal), crie `config/app.local.php`:
 ```php
@@ -60,7 +60,30 @@ return [
   que pode ser pintada tem `class="p"`. Para criar um desenho novo, copie um
   arquivo, troque as formas e cadastre a chave em `desenhos` no `conteudo.php`. A
   pintura fica salva no próprio aparelho e pode ser baixada como imagem.
-- **Quebra-cabeça**: usa as imagens dos 7 vídeos, fácil (6 peças) ou difícil (12 peças).
+- **Quebra-cabeça**: usa as imagens dos vídeos, fácil (6 peças) ou difícil (12 peças).
+
+## Brincadeiras abertas (`/brincar`)
+
+Sete brincadeiras sem precisar entrar: banda, bolo de aniversário, ovelhas, detetive das
+vogais, estátua, repete comigo e estoura balão. Ficam em `brincadeiras` no `conteudo.php`
+(nome, cor, dica) e em `public/assets/js/brincar.js` (o jogo, `JOGOS.<chave>`). Quem está
+no cantinho guarda até 3 estrelas em cada uma.
+
+## Caixa mágica (botão do Alelupi no canto)
+
+- **Fundos**: automático, dia, noite, Natal, mar, doces e arco-íris. No automático, o site
+  fica de Natal de 1/12 a 6/1, vira noite das 19h às 6h e é dia no resto (`tema.js`).
+- **Ponteiro do mouse**: imagens em `public/assets/img/cursor/` (`nome.png` e `nome-toque.png`,
+  48x48) e as regras em `magia.css`.
+- **Estrelas escondidas**: uma em cada página do menu. Quem acha todas ganha a varinha
+  dourada e o fundo arco-íris.
+- Som e efeitos podem ser desligados. As escolhas ficam só no aparelho (localStorage).
+- Digitar "alelupi" no teclado faz uma festa.
+
+## Recadinho e contagem do início
+
+A frase do dia sai de `frases` no `conteudo.php` (texto em palavras de criança, não é
+citação, com a referência). A contagem mostra a próxima data especial (`src/Datas.php`).
 
 ## Privacidade (ECA / LGPD)
 A criança cria o cantinho só com apelido, personagem e senha de 4 figurinhas (cifrada),

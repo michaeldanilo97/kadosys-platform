@@ -17,6 +17,27 @@ https://SEUDOMINIO/DEPLOY_LOG.md
 
 ---
 
+## Ajuste 259 - 2026-12-24
+
+**Site Alelupi: caixa mágica, ponteiro do mouse, 7 brincadeiras e 15 quizzes novos.**
+
+- **Caixa mágica** (botão do Alelupi no canto): 7 fundos animados (o automático fica de
+  Natal até 6/1 e vira noite às 19h), 7 ponteiros de mouse, liga e desliga som e efeitos, e festa.
+- **Efeitos**: rastro de estrelas no mouse, brilho ao tocar, cartões que inclinam, barra
+  colorida, um amigo da turma que passa correndo. Respeita "reduzir movimento" do aparelho.
+- **Estrelas escondidas**: uma em cada página; achar as 6 libera a varinha dourada.
+- **Brincar** (`/brincar`, sem login): Banda, Bolo de aniversário, Cadê as ovelhas,
+  Detetive das vogais, Estátua, Repete comigo e Estoura balão. Quem entrou guarda estrelas.
+- **Início**: recadinho do dia, contagem para a próxima data e botão Surpresa (sorteia vídeo).
+- **Vídeos**: busca e filtros. Os vídeos 8 a 22 agora têm história, referência e quiz.
+- Tirado o "ative o sininho" da página inicial.
+
+Não tem banco para mexer. Como conferir depois do deploy:
+1. Abra `https://alelupi.com.br` e toque no Alelupi do canto da tela.
+2. Abra `https://alelupi.com.br/brincar/bolo` e assopre as velinhas.
+
+---
+
 ## Ajuste 258 - 2026-12-23
 
 **Site Alelupi: novos jogos e área de contato para empresas e parcerias.**

@@ -16,6 +16,7 @@ spl_autoload_register(static function (string $c): void {
 use Alelupi\Admin;
 use Alelupi\App;
 use Alelupi\Contato;
+use Alelupi\Datas;
 use Alelupi\Db;
 use Alelupi\Perfil;
 use Alelupi\Youtube;
@@ -103,6 +104,36 @@ foreach ($c['desenhos'] as $k => $d) {
 }
 ok(isset($c['jogos']['pintar']['url'], $c['jogos']['quebra']['url']) && $c['jogos']['pintar']['pronto'] && $c['jogos']['quebra']['pronto'], 'pintar e quebra-cabeca liberados');
 
+// ---- Titulos novos do canal ligados a historia certa ----
+foreach (['Dança do Peixão! 🐳 Jonas | Abre e Fecha o Bocão | Alelupi' => 15, 'Fecha o Olhinho 🌙 Música de Ninar | Alelupi' => 16, 'Dança de Davi! 👑 Imita os Passos | ALELUPI' => 17, 'Devagar... Acelera! 🌧️ Elias e a Chuva | Alelupi' => 18, 'A Banda do Alelupi! 🥁 Instrumentos Musicais' => 19, 'O Detetive das Vogais! 🕵️ A E I O U' => 20, 'Faltou a Dez! 🐑 A Ovelha Perdida' => 21, 'Superpoder: Obedecer! 🦸 Já Vou, Já Fui!' => 22] as $titulo => $n) {
+    ok(Youtube::enriquecer(['titulo' => $titulo, 'short' => false])['numero'] === $n, "titulo do video $n");
+}
+
+// ---- Brincadeiras, frases e ponteiros ----
+$js = (string) file_get_contents(App::raiz('public/assets/js/brincar.js'));
+foreach ($c['brincadeiras'] as $k => $b) {
+    ok(preg_match('/^[a-z]{1,20}$/', $k) === 1 && $b['nome'] !== '' && $b['dica'] !== '', "brincadeira $k cadastrada");
+    ok(str_contains($js, "JOGOS.$k = function"), "brincadeira $k existe no script");
+}
+ok(count($c['frases']) >= 31, 'uma frase para cada dia do mes');
+foreach ($c['frases'] as $i => $f) {
+    ok(count($f) === 2 && preg_match('/ \d+:\d+(-\d+)?$/', $f[1]) === 1, "frase $i tem referencia");
+}
+foreach (['varinha', 'dourada', 'estrela', 'ari', 'lele', 'luna', 'pipo'] as $k) {
+    ok(is_file(App::raiz("public/assets/img/cursor/$k.png")) && is_file(App::raiz("public/assets/img/cursor/$k-toque.png")), "ponteiro $k");
+}
+
+// ---- Datas ----
+ok(Datas::pascoa(2026) === '2026-04-05' && Datas::pascoa(2027) === '2027-03-28' && Datas::pascoa(2030) === '2030-04-21', 'calcula a Pascoa');
+$em = static fn (string $d): array => Datas::proxima((int) strtotime($d));
+ok($em('2026-12-24 23:50')['dias'] === 1 && $em('2026-12-24 23:50')['nome'] === 'o Natal', 'vespera de Natal: falta 1 dia');
+ok($em('2026-12-25 00:01')['dias'] === 0, 'Natal e hoje');
+ok($em('2026-12-26 10:00') === ['nome' => 'o Ano Novo', 'emoji' => '🎆', 'dias' => 6], 'depois do Natal conta para o Ano Novo');
+ok($em('2027-01-02 10:00')['nome'] === 'a Páscoa', 'depois do Ano Novo vem a Pascoa');
+ok($em('2027-05-09 08:00')['nome'] === 'o Dia das Mães' && $em('2027-05-09 08:00')['dias'] === 0, 'segundo domingo de maio');
+ok($em('2027-08-08 08:00')['nome'] === 'o Dia dos Pais' && $em('2027-08-08 08:00')['dias'] === 0, 'segundo domingo de agosto');
+ok(Datas::fraseDoDia((int) strtotime('2026-12-24 00:01')) === Datas::fraseDoDia((int) strtotime('2026-12-24 23:59')) && Datas::fraseDoDia((int) strtotime('2026-12-24 12:00')) !== Datas::fraseDoDia((int) strtotime('2026-12-25 12:00')), 'frase muda so quando muda o dia');
+
 // ---- Contato ----
 $boa = ['assunto' => 'parceria', 'nome' => "Maria\r\nBcc: x@y.com", 'empresa' => 'Loja Feliz', 'email' => 'Maria@Exemplo.com', 'telefone' => '(11) 99999-0000', 'mensagem' => 'Queremos patrocinar um episódio.', 'aceite' => '1'];
 [$v, $e] = Contato::validar($boa);
@@ -172,7 +203,7 @@ Youtube::$baixar = static fn (string $u): ?string => null;
 ok(Youtube::videos()['origem'] === 'guardado', 'YouTube fora do ar: usa a ultima lista');
 unlink($cache);
 $loc = Youtube::videos();
-ok($loc['origem'] === 'local' && count($loc['videos']) === 7 && $loc['videos'][0]['numero'] === 7, 'sem lista: mostra os 7 videos cadastrados');
+ok($loc['origem'] === 'local' && count($loc['videos']) === count($c['videos']) && $loc['videos'][0]['numero'] === array_key_last($c['videos']), 'sem lista: mostra os videos cadastrados');
 
 // limpeza
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
