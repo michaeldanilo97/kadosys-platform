@@ -34,7 +34,7 @@
 .ami-vitrine { height: 480px; padding: 1.6rem 1rem .6rem; background: radial-gradient(circle at 50% 100%, #FFE58A 0 34%, transparent 35%), linear-gradient(180deg, #9BE0FF, #E6F8FF); }
 .ami-criar h2 { color: var(--roxo); font-size: 1.4rem; margin: .2rem 0 .5rem; }
 .ami-especies { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; margin-bottom: 1rem; }
-.ami-op { position: relative; border: 3px solid #DCC8F5; border-radius: 20px; background: #FAF5FF; font: inherit; font-weight: 800; font-size: .95rem; line-height: 1.15; color: var(--roxo); padding: .4rem .2rem; cursor: pointer; display: grid; justify-items: center; transition: transform .15s; }
+.ami-op { position: relative; border: 3px solid #DCC8F5; border-radius: 20px; background: #FAF5FF; font: inherit; font-weight: 800; font-size: .95rem; line-height: 1.15; color: var(--roxo); padding: .4rem .2rem; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; transition: transform .15s; }
 .ami-op:hover { transform: translateY(-3px); }
 .ami-op .ami-svg { height: 88px; } .ami-op .ami-svg * { animation: none; }
 .ami-op[aria-pressed="true"] { border-color: var(--roxo); background: var(--amarelo-claro); box-shadow: 0 4px 0 var(--roxo); }
@@ -115,7 +115,7 @@
 .ami-chamada { background: linear-gradient(120deg, #FF7DB8, #A878F0); }
 @media (max-width: 760px) {
     .ami-criar { grid-template-columns: minmax(0, 1fr); } .ami-palco { height: 390px; } .ami-placa .ficha { padding: .1rem .7rem; min-height: 40px; } .ami-nome { font-size: 1.6rem; } .pg-cantinho .magia-botao { width: 58px; height: 58px; } .ami-vitrine { height: 330px; }
-    .ami-especies { gap: .35rem; } .ami-especies .ami-op { font-size: .74rem; border-radius: 14px; } .ami-especies .ami-svg { height: 74px; }
+    .ami-especies { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; } .ami-especies .ami-op { font-size: .84rem; }
     .ami-barras { grid-template-columns: 1fr 1fr; gap: .4rem .8rem; }
     .ami-comodo { font-size: .82rem; border-radius: 18px; border-width: 3px; } .ami-comodo span { font-size: 1.7rem; }
     .ami-comodos { gap: .35rem; }
